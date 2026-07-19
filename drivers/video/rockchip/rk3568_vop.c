@@ -179,11 +179,21 @@ static int rk3568_vop_remove(struct udevice *dev)
 
 static int rk3568_vop_probe(struct udevice *dev)
 {
+	struct rk_vop2_priv *priv = dev_get_priv(dev);
 	int ret;
 
 	/* Before relocation we don't need to do anything */
 	if (!(gd->flags & GD_FLG_RELOC))
 		return 0;
+
+	/*
+	 * rkvop2_initialize() touches the VOP registers, so the register
+	 * base must be resolved before it runs; rk_vop2_probe() sets it
+	 * again to the same value.
+	 */
+	priv->regs = dev_read_addr_ptr(dev);
+	if (!priv->regs)
+		return -EINVAL;
 
 	ret = rkvop2_initialize(dev);
 	if (ret)
