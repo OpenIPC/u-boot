@@ -12,6 +12,7 @@
 #include <asm/arch-rockchip/cru_rk3568.h>
 #include <asm/arch-rockchip/hardware.h>
 #include <asm/arch-rockchip/grf_rk3568.h>
+#include <power/regulator.h>
 #include "rk_hdmi.h"
 
 /* Default HDMI PHY reference rate to bring HPLL up for hot-plug detect */
@@ -47,10 +48,29 @@ static int rk3568_hdmi_of_to_plat(struct udevice *dev)
 	return rk_hdmi_of_to_plat(dev);
 }
 
-static const char * const rk3568_hdmi_reg_names[] = {
-	"avdd-0v9",
-	"avdd-1v8"
+static const char * const rk3568_hdmi_supplies[] = {
+	"avdd-0v9-supply",
+	"avdd-1v8-supply",
 };
+
+static void rk3568_hdmi_enable_supplies(struct udevice *dev)
+{
+	struct dm_regulator_uclass_plat *plat;
+	struct udevice *reg;
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(rk3568_hdmi_supplies); i++) {
+		if (device_get_supply_regulator(dev, rk3568_hdmi_supplies[i],
+						&reg))
+			continue;
+
+		plat = dev_get_uclass_plat(reg);
+		if (plat->min_uV)
+			regulator_set_value(reg, plat->min_uV);
+
+		regulator_set_enable(reg, true);
+	}
+}
 
 static int rk3568_hdmi_probe(struct udevice *dev)
 {
@@ -59,8 +79,7 @@ static int rk3568_hdmi_probe(struct udevice *dev)
 	struct rk3568_cru *cru = rockchip_get_cru();
 	struct clk ref_clk;
 
-	rk_hdmi_probe_regulators(dev, rk3568_hdmi_reg_names,
-				 ARRAY_SIZE(rk3568_hdmi_reg_names));
+	rk3568_hdmi_enable_supplies(dev);
 
 	/*
 	 * Ungate the HDMI controller clocks. The RK3568 clock driver does
