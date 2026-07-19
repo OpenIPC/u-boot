@@ -377,6 +377,10 @@ static ulong rk3568_pmuclk_get_rate(struct clk *clk)
 	case PCLK_PMU:
 		rate = rk3568_pmu_get_pmuclk(priv);
 		break;
+	case CLK_HDMI_REF:
+		rate = rockchip_pll_get_rate(&rk3568_pll_clks[HPLL],
+					     priv->pmucru, HPLL);
+		break;
 	default:
 		return -ENOENT;
 	}
@@ -407,6 +411,14 @@ static ulong rk3568_pmuclk_set_rate(struct clk *clk, ulong rate)
 					    priv->pmucru, HPLL, rate);
 		priv->hpll_hz = rockchip_pll_get_rate(&rk3568_pll_clks[HPLL],
 						      priv->pmucru, HPLL);
+		break;
+	case CLK_HDMI_REF:
+		/* clk_hdmi_ref is HPLL via PMU_CLKSEL_CON8 bit7 (0 = hpll) */
+		ret = rockchip_pll_set_rate(&rk3568_pll_clks[HPLL],
+					    priv->pmucru, HPLL, rate);
+		priv->hpll_hz = rockchip_pll_get_rate(&rk3568_pll_clks[HPLL],
+						      priv->pmucru, HPLL);
+		rk_clrsetreg(&priv->pmucru->pmu_clksel_con[8], BIT(7), 0);
 		break;
 	case CLK_RTC_32K:
 	case CLK_RTC32K_FRAC:
