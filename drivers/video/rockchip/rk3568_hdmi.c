@@ -7,11 +7,17 @@
 #include <dm.h>
 #include <dw_hdmi.h>
 #include <edid.h>
+#include <asm/arch-rockchip/clock.h>
+#include <asm/arch-rockchip/cru_rk3568.h>
 #include <asm/arch-rockchip/hardware.h>
 #include <asm/arch-rockchip/grf_rk3568.h>
 #include "rk_hdmi.h"
 
 #define RK3568_IO_DDC_IN_MSK             ((3 << 14) | (3 << (14 + 16)))
+
+/* CLKGATE_CON21: pclk_hdmi_host (b3), clk_hdmi_sfr (b4), clk_hdmi_cec (b5) */
+#define RK3568_HDMI_CLKGATE_CON		21
+#define RK3568_HDMI_CLKGATE_MSK		(0x7 << 3)
 
 static int rk3568_hdmi_enable(struct udevice *dev, int panel_bpp,
 			      const struct display_timing *edid)
@@ -41,9 +47,20 @@ static int rk3568_hdmi_probe(struct udevice *dev)
 {
 	struct rk_hdmi_priv *priv = dev_get_priv(dev);
 	struct rk3568_grf *grf = priv->grf;
+	struct rk3568_cru *cru = rockchip_get_cru();
 
 	rk_hdmi_probe_regulators(dev, rk3568_hdmi_reg_names,
 				 ARRAY_SIZE(rk3568_hdmi_reg_names));
+
+	/*
+	 * Ungate the HDMI controller clocks. The RK3568 clock driver does
+	 * not manage these gates, and clk_hdmi_sfr in particular must be
+	 * running for the PHY hot-plug-detect status to be valid; without it
+	 * the HPD poll times out and the controller is not probed.
+	 */
+	if (cru)
+		rk_clrreg(&cru->clkgate_con[RK3568_HDMI_CLKGATE_CON],
+			  RK3568_HDMI_CLKGATE_MSK);
 
 	writel(RK3568_IO_DDC_IN_MSK, &grf->vo_con1);
 
