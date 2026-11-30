@@ -160,6 +160,10 @@ static void hisfc350_map_iftype_and_clock(struct hisfc_spi *spi)
 }
 
 /*****************************************************************************/
+#if !(defined(HISFCV350_SUPPORT_REG_READ) \
+	|| defined(HISFCV350_SUPPORT_BUS_READ)) \
+	|| !(defined(HISFCV350_SUPPORT_REG_WRITE) \
+	|| defined(HISFCV350_SUPPORT_BUS_WRITE))
 static void hisfc350_dma_transfer(struct hisfc_host *host,
 	unsigned int spi_start_addr, unsigned char *dma_buffer,
 	unsigned char is_read, unsigned int size, unsigned char chipselect)
@@ -203,6 +207,7 @@ static void hisfc350_dma_transfer(struct hisfc_host *host,
 				(unsigned int)(dma_buffer + size));
 #endif
 }
+#endif
 
 /*****************************************************************************/
 #ifdef HISFCV350_SUPPORT_REG_READ
@@ -463,6 +468,8 @@ static int hisfc350_reg_erase_one_block(struct hisfc_host *host,
 }
 
 /*****************************************************************************/
+#if !(defined(HISFCV350_SUPPORT_REG_WRITE) \
+	|| defined(HISFCV350_SUPPORT_BUS_WRITE))
 static ssize_t hisfc350_dma_write(struct spi_flash *spiflash, loff_t to,
 	size_t len, const u_char *buf)
 {
@@ -564,6 +571,7 @@ static ssize_t hisfc350_dma_write(struct spi_flash *spiflash, loff_t to,
 fail:
 	return result;
 }
+#endif
 
 /*****************************************************************************/
 #ifdef HISFCV350_SUPPORT_REG_WRITE
@@ -607,8 +615,8 @@ static int hisfc350_reg_write_buf(struct hisfc_host *host,
 }
 
 /*****************************************************************************/
-static int hisfc350_reg_write(struct spi_flash *spiflash, u32 to, size_t len,
-	const void *buf)
+static ssize_t hisfc350_reg_write(struct spi_flash *spiflash, loff_t to,
+	size_t len, const u_char *buf)
 {
 	int num;
 	int result = -EIO;
@@ -768,8 +776,8 @@ int hisfc350_reg_erase(struct spi_flash *spiflash, u32 offset,
 
 /*****************************************************************************/
 #ifdef HISFCV350_SUPPORT_BUS_READ
-static int hisfc350_bus_read(struct spi_flash *spiflash, u32 from,
-		size_t len, void *buf)
+static ssize_t hisfc350_bus_read(struct spi_flash *spiflash, loff_t from,
+		size_t len, u_char *buf)
 {
 	int num;
 	int result = -EIO;
@@ -1107,6 +1115,10 @@ static int hisfc350_probe(struct hisfc_host *host)
 {
 	struct spi_flash *spiflash = host->spiflash;
 
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+	/* the v350 register set (hisfc300new.c) */
+	hisfc_write(host, HISFC350_VERSION_SEL, 1);
+#endif
 	host->set_system_clock(host, NULL, TRUE);
 	hisfc_write(host, HISFC350_TIMING, HISFC350_TIMING_TCSS(0x6)
 			| HISFC350_TIMING_TCSH(0x6)
@@ -1139,7 +1151,11 @@ static int hisfc350_version_check(void)
 {
 	unsigned long regval = readl(CONFIG_HISFC350_REG_BASE_ADDRESS
 		+ HISFC350_VERSION);
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+	return (regval == 0x300);
+#else
 	return (regval == 0x350);
+#endif
 }
 /*****************************************************************************/
 
@@ -1199,7 +1215,11 @@ static struct mtd_info_ex *hisfc350_getinfo(void)
 int hisfc350_spiflash_init(struct spi_flash **spiflash,
 	struct mtd_info_ex **spiinfo)
 {
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+	printf("Check spi flash controller v300... ");
+#else
 	printf("Check spi flash controller v350... ");
+#endif
 	if (!hisfc350_version_check()) {
 		printf("\n");
 		return 0;

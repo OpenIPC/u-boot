@@ -94,8 +94,9 @@
 #define CONFIG_HISFC350_BUFFER_BASE_ADDRESS SFC_MEM_BASE
 #define CONFIG_HISFC350_PERIPHERY_REGBASE   CRG_REG_BASE
 /* Hi3520DV200 boards carry their NOR on CS1 (the Xiongmai NBD6808T-PL,
- * whose kernel DT says flash@1, and the lab board): probe both, CS1 first */
-#ifdef CONFIG_TARGET_HI3520DV200
+ * whose kernel DT says flash@1, and the lab board): probe both, CS1 first.
+ * The godarm vendor U-Boot probes both chip selects too. */
+#if defined(CONFIG_TARGET_HI3520DV200) || defined(CONFIG_TARGET_HI3521V100_FAMILY)
 #define CONFIG_HISFC350_CHIP_NUM            2
 #else
 #define CONFIG_HISFC350_CHIP_NUM            1
