@@ -59,13 +59,13 @@ static int v200_mdio_read(int reg)
 	return readl(GMAC_GMII_DATA) & 0xffff;
 }
 
-static void v200_mdio_write(int reg, u16 val)
+static int v200_mdio_write(int reg, u16 val)
 {
 	if (v200_mdio_wait())
-		return;
+		return -1;
 	writel(val, GMAC_GMII_DATA);
 	writel(V200_PHY_ADDR << 11 | reg << 6 | 3, GMAC_GMII_ADDR);
-	v200_mdio_wait();
+	return v200_mdio_wait();
 }
 
 /*
@@ -75,7 +75,8 @@ static void v200_mdio_write(int reg, u16 val)
  * - for the Motorcomm YT8512 (0000:0128) write 0x67 to its extended
  *   register 0x50 (address in register 0x1e, data in 0x1f), which turns on
  *   its RMII reference clock output (bit 6).
- * Any other PHY is left as it is.
+ * Any other PHY is left as it is. The low 4 bits of the second ID word
+ * are the silicon revision: any revision of either model gets its set-up.
  */
 static void v200_phy_fixup(void)
 {
@@ -89,10 +90,12 @@ static void v200_phy_fixup(void)
 	id2 = v200_mdio_read(MII_PHYSID2);
 	printf("PHY id %04x:%04x\n", id1 & 0xffff, id2 & 0xffff);
 
-	if (id1 == 0x0000 && id2 == 0x0128) {
-		v200_mdio_write(0x1e, 0x50);
-		v200_mdio_write(0x1f, 0x67);
-	} else if (id1 == 0x001c && id2 == 0xc816) {
+	if (id1 < 0 || id2 < 0)
+		return;
+	if (id1 == 0x0000 && (id2 & 0xfff0) == 0x0120) {
+		if (v200_mdio_write(0x1e, 0x50) || v200_mdio_write(0x1f, 0x67))
+			printf("PHY: MDIO timeout, its RMII clock may be off\n");
+	} else if (id1 == 0x001c && (id2 & 0xfff0) == 0xc810) {
 		writel(0x130, XM_GPIO_BASE + 0xC48);
 	}
 }
