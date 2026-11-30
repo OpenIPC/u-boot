@@ -41,8 +41,9 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 # The split NOR layout: the kernel (OpenIPC/linux hisilicon-hi3520dv200) registers
 # its partitions from the images in the firmware area, no device tree.
 
-# Boot logo on VGA (no HDMI or JPEG on the Hi3520D, see drivers/video/hisilicon)
+# Boot logo on HDMI and VGA (no JPEG on the Hi3520D, see drivers/video/hisilicon)
 CONFIG_HI_VO=y
+CONFIG_HI3520D_HDMI=y
 CONFIG_CMD_HI_BOOTLOGO=y
 CONFIG_USE_PREBOOT=y
 CONFIG_PREBOOT="run showlogo"

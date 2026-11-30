@@ -240,10 +240,15 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 - The vendor's VO driver per die and its hdmi_v2 boot path drive VGA and
   HDMI together. HDMI reads no EDID; every wait (DDC, JPGD) is bounded.
 - The Hi3520D dies (the vendor's "hi3520d" U-Boot served Hi3520D and
-  Hi3515A) show the drawn logo on VGA only: their vendor HDMI driver is
-  Silicon Image's non-GPL code, and their vendor JPEG path is a software
-  decoder, so neither is here. hi3520av100 is not one of them (its own
-  DDR table; HiSilicon's Hi3520A is the Hi3521-family die) and has no logo.
+  Hi3515A) show the drawn logo only; their vendor JPEG path is a software
+  decoder. Their vendor HDMI driver is Silicon Image's non-GPL code and
+  is not here: `hi3520d_hdmi.c` (`HI3520D_HDMI`, Hi3520DV100/DV200 and
+  Hi3515AV100, the same die) is a clean-room start of the SiI9134 core
+  written from public sources (OMAP4's hdmi4_core in Linux, the SiI9134
+  data sheet, qemu-bench's model). Keep it that way: do not open or copy
+  the vendor tree's `product/hiosd/hdmi/` for it. hi3520av100 is not one
+  of them (its own DDR table; HiSilicon's Hi3520A is the Hi3521-family
+  die) and has no logo.
 - The picture is in the top 8 MiB of DRAM: `board_get_usable_ram_top()`
   keeps U-Boot below it, and it is the end of the MMZ that
   `load_hisilicon` gives the media heap (`mem=${osmem}` is the bottom).
