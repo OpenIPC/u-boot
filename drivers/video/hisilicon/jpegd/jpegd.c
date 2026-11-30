@@ -23,10 +23,14 @@ extern int LineBytes;
 extern int value_type;
 extern UINT32 LoadJpegFile(void *pImg);
 
-/* The length up to and including EOI, or 0 if there is none within max. */
-static ulong jpeg_length(const u8 *p, ulong max)
+/*
+ * The length up to and including EOI, or 0 if there is none within max
+ * or the frame is not baseline (*why says which).
+ */
+static ulong jpeg_length(const u8 *p, ulong max, const char **why)
 {
 	ulong i = 2, len;
+	u8 m;
 
 	if (max < 4 || p[0] != 0xff || p[1] != 0xd8)
 		return 0;
@@ -41,6 +45,15 @@ static ulong jpeg_length(const u8 *p, ulong max)
 		len = p[i + 2] << 8 | p[i + 3];
 		if (len < 2)
 			return 0;
+		/* SOF1 to SOF15 (not DHT, JPG or DAC): only SOF0 decodes */
+		m = p[i + 1];
+		if (m >= 0xc1 && m <= 0xcf && m != 0xc4 && m != 0xc8 &&
+		    m != 0xcc) {
+			*why = (m & 3) == 2 ?
+				"a progressive JPEG; only baseline ones show" :
+				"not a baseline JPEG; only baseline ones show";
+			return 0;
+		}
 		if (p[i + 1] == 0xda) {		/* SOS */
 			i += 2 + len;
 			break;
@@ -60,10 +73,11 @@ static ulong jpeg_length(const u8 *p, ulong max)
 int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
 		    ulong out_size, int *width, int *height, int *stride)
 {
-	ulong len = jpeg_length(jpeg, max);
+	const char *why = "no JPEG there";
+	ulong len = jpeg_length(jpeg, max, &why);
 
 	if (!len) {
-		printf("jpegd: no JPEG there\n");
+		printf("jpegd: %s\n", why);
 		return -EINVAL;
 	}
 	if ((ulong)jpeg & 0x7f || out & 0x7f) {
