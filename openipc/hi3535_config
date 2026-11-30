@@ -34,3 +34,6 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 # CONFIG_CMD_CREAD is not set
 # CONFIG_CMD_UGZIP is not set
 # CONFIG_DDR_TRAINING_V2 is not set
+
+# GbE: the TOE's GMACs (drivers/net/histmmac)
+CONFIG_NET_STMMAC_HI3536=y

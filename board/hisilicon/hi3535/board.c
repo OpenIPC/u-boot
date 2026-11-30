@@ -70,6 +70,12 @@ static void usb_clk_on(void)
 	udelay(100);
 }
 
+/* GbE: the TOE's two GMACs (drivers/net/histmmac) */
+int board_eth_init(struct bd_info *bis)
+{
+	return stmmac_initialize(bis);
+}
+
 int board_early_init_f(void)
 {
 	return 0;
