@@ -106,6 +106,7 @@ extern unsigned char * hilogo;
 
 extern  unsigned long jpeg_size;
 extern  unsigned long jpeg_out_size;
+extern  int jpeg_too_big;
 
 #define JPEGD_ALAIN(u32Val, u32Align)	((u32Val +u32Align -1)&(~(u32Align-1)))
 
@@ -279,7 +280,7 @@ UINT32 LoadJpegFile(void *pImg)
     if (!ImgWidth || !ImgHeight ||
         (unsigned long long)JPEGD_ALAIN(ImgWidth, 64) * JPEGD_ALAIN(ImgHeight, 16) * 2 > jpeg_out_size)
     {
-    	printf("jpegd: %ux%u does not fit the buffer\n", ImgWidth, ImgHeight);
+        jpeg_too_big = 1;
         return HI_ERROR;
     }
 

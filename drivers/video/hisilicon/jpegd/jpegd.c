@@ -17,6 +17,7 @@
 unsigned char *hilogo;
 unsigned long jpeg_size;
 unsigned long jpeg_out_size;
+int jpeg_too_big;		/* set when the picture exceeds out_size */
 
 extern UINT32 ImgWidth, ImgHeight;
 extern int LineBytes;
@@ -94,8 +95,14 @@ int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
 	invalidate_dcache_range(out, out + out_size);
 
 	/* it parses the headers and refuses a picture larger than out_size */
-	if (LoadJpegFile((void *)out))
-		return -EIO;
+	jpeg_too_big = 0;
+	if (LoadJpegFile((void *)out)) {
+		if (!jpeg_too_big)
+			return -EIO;
+		*width = ImgWidth;
+		*height = ImgHeight;
+		return -E2BIG;
+	}
 	invalidate_dcache_range(out, out + out_size);
 	/*
 	 * A greyscale JPEG (value_type 0) has luma only: the decoder writes

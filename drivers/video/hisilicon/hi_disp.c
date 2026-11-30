@@ -24,6 +24,7 @@
  */
 #include <common.h>
 #include <asm/global_data.h>
+#include <linux/delay.h>
 #include <hi_disp.h>
 
 DECLARE_GLOBAL_DATA_PTR;
@@ -78,6 +79,9 @@ static const struct hi_disp_mode {
 
 static int cur_w, cur_h;
 static bool gfx_on, video_on;
+/* the bytes the shown picture's layer reads */
+static phys_addr_t shown;
+static ulong shown_len;
 
 const char *hi_disp_mode_name(int i)
 {
@@ -150,6 +154,8 @@ int hi_disp_show_argb(phys_addr_t argb, int w, int h)
 	video_on = false;
 	start_gx(0, argb, w * 4, x, y, w, h);
 	gfx_on = true;
+	shown = argb;
+	shown_len = (ulong)w * h * 4;
 	return 0;
 }
 
@@ -171,6 +177,37 @@ int hi_disp_show_yuv(phys_addr_t luma, int w, int h, int stride)
 		start_videolayer(0, luma, luma + stride * ALIGN(h, 16), stride,
 				 x, y, w & ~1, h & ~1);
 	video_on = true;
+	shown = luma;
+	shown_len = (ulong)stride * ALIGN(h, 16) * 3 / 2;
+	return 0;
+}
+
+bool hi_disp_shows(phys_addr_t addr, ulong len)
+{
+	return (gfx_on || video_on) && addr < shown + shown_len &&
+	       shown < addr + len;
+}
+
+void hi_disp_hide(void)
+{
+	if (!gfx_on && !video_on)
+		return;
+	if (gfx_on)
+		stop_gx(0);
+	if (HI_VO_VIDEO && video_on)
+		stop_videolayer(0);
+	gfx_on = video_on = false;
+	shown_len = 0;
+	/* the layer stops at the next frame: wait for it (24 Hz and up) */
+	mdelay(50);
+}
+
+int hi_disp_size(int *width, int *height)
+{
+	if (!cur_w)
+		return -ENODEV;
+	*width = cur_w;
+	*height = cur_h;
 	return 0;
 }
 
@@ -178,11 +215,7 @@ void hi_disp_stop(void)
 {
 	if (!cur_w)
 		return;
-	if (gfx_on)
-		stop_gx(0);
-	if (HI_VO_VIDEO && video_on)
-		stop_videolayer(0);
-	gfx_on = video_on = false;
+	hi_disp_hide();
 	if (HI_VO_HDMI)
 		hdmi_stop();
 	stop_vo(HI_VO_DEV);
