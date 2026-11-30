@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
  * HDMI for the boot logo on the Hi3520D dies (Hi3520DV100, Hi3520DV200,
- * Hi3515AV100):
+ * Hi3515AV100) and the die they came from, Hi3521V100/Hi3520AV100
+ * ("godarm"):
  * start the SoC's HDMI transmitter on what the VO sends it, in HDMI mode
  * with an AVI InfoFrame, and stop it before Linux.
  *
@@ -34,6 +35,12 @@
  *   (hi3520D_hdmi.ko in OpenIPC/firmware, whose addresses, PHY included,
  *   are all 0x201fxxxx: an address seen in the binary, nothing of its code)
  *   put the block at 0x201f0000; so the values go to TX_PHY here.
+ * - On godarm the core is at 0x205d0000: HDMI_REG_BASE in its 3.0.y
+ *   kernel's mach-godarm platform.h, HDMI_REGS_ADDR in its VO driver
+ *   (godarm/vou_hal.c, whose HDMI_AV_Config_sep() writes the same PHY
+ *   values at 0x205d18xx, the PHY's offset here). Its VO driver releases
+ *   the transmitter's reset with PERCTL15 = 0x4c, not 0x0c; the rest of
+ *   the sequence is the Hi3520D's.
  * - The AVI InfoFrame layout is CEA-861-D's.
  * - Hi3535: the same core, at 0x20100000 (the Hi3535 data sheet's memory
  *   map, "HDMI register"; its vendor hi3535_hdmi.ko reads 0x20101804 and
@@ -61,6 +68,8 @@
 #define HDMI_IN_YCBCR444
 #define HDMI_CRG	0x2003003c	/* PERI_CRG15 */
 #define  HDMI_CRG_CKEN	(BIT(2) | BIT(3))	/* bus, pixel */
+#elif defined(CONFIG_TARGET_HI3521V100_FAMILY)
+#define TX_BASE		0x205d0000
 #else
 #define TX_BASE		0x201f0000
 #endif
@@ -170,8 +179,9 @@ void hi3520d_hdmi_stop(void)
 /*
  * Start HDMI on the timing VO's DHD0 already sends: start_vo with
  * VO_INTF_HDMI has released the transmitter's reset and enabled its bus and
- * pixel clocks (CRG PERCTL15 = 0x0c) and routed DHD0's RGB888 with its
- * syncs and DE to it (VOMUX), so the TMDS clock is the VO pixel clock.
+ * pixel clocks (CRG PERCTL15 = 0x0c, 0x4c on godarm) and routed DHD0's
+ * RGB888 with its syncs and DE to it (VOMUX), so the TMDS clock is the VO
+ * pixel clock.
  */
 int hi3520d_hdmi_start(int vic, int aspect)
 {
