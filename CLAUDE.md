@@ -242,8 +242,8 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 - The Hi3520D dies (the vendor's "hi3520d" U-Boot served Hi3520D and
   Hi3515A) show the drawn logo only; their vendor JPEG path is a software
   decoder. Their vendor HDMI driver is Silicon Image's non-GPL code and
-  is not here: `hi3520d_hdmi.c` (`HI3520D_HDMI`, Hi3520DV100/DV200; the
-  Hi3515AV100 stays on VGA) is a clean-room start of the SiI9134 core
+  is not here: `hi3520d_hdmi.c` (`HI3520D_HDMI`, Hi3520DV100/DV200 and
+  Hi3515AV100, the same die) is a clean-room start of the SiI9134 core
   written from public sources (OMAP4's hdmi4_core in Linux, the SiI9134
   data sheet, qemu-bench's model). Keep it that way: do not open or copy
   the vendor tree's `product/hiosd/hdmi/` for it. hi3520av100 is not one
