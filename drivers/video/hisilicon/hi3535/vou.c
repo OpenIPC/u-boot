@@ -156,7 +156,8 @@ int start_gx(unsigned int layer, unsigned addr, unsigned int strd,
     HAL_VIDEO_SetLayerDispRect(enLayer, &stDispRect);
     HAL_VIDEO_SetLayerVideoRect(enLayer, &stDispRect);
 
-    HAL_LAYER_SetLayerDataFmt(enLayer, HAL_INPUTFMT_ARGB_1555);
+    /* OpenIPC: the boot logo is ARGB8888, with no banding in its gradient */
+    HAL_LAYER_SetLayerDataFmt(enLayer, HAL_INPUTFMT_ARGB_8888);
     
     HAL_LAYER_EnableLayer(enLayer, HI_TRUE);
     HAL_LAYER_SetRegUp(enLayer);
