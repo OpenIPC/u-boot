@@ -31,6 +31,11 @@ endif
 
 obj-$(CONFIG_$(PHASE_)RAM) += sdram.o
 
+# OpenIPC: misc_init_r() runs the OpenIPC boot layer (U-Boot proper)
+ifndef CONFIG_XPL_BUILD
+obj-$(CONFIG_OPENIPC) += openipc.o
+endif
+
 obj-$(CONFIG_ROCKCHIP_PX30) += px30/
 obj-$(CONFIG_ROCKCHIP_RK3036) += rk3036/
 obj-$(CONFIG_ROCKCHIP_RK3066) += rk3066/
