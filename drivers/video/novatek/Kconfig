@@ -1,9 +1,11 @@
 config NVT_DISP
-	bool "Novatek NA51068 display: VGA output for a boot logo"
+	bool "Novatek NA51068 display: HDMI and VGA output for a boot logo"
 	depends on NVT_NA51068
 	help
-	  Starts LCD310 at a fixed mode on the VGA DAC and shows one
-	  full-screen 32-bit RGB picture on its first plane. LCD310, the
-	  clocks and the DAC are set up as the NT9832x SDK's U-Boot boot
-	  logo does (its GPL cmd_bootlogo.c). Everything is turned off
-	  before Linux starts.
+	  Starts LCD310 at a fixed mode on the VGA DAC and the HDMI
+	  transmitter and shows one full-screen 32-bit RGB picture on its
+	  first plane. LCD310, the clocks and the DAC are set up as the
+	  NT9832x SDK's U-Boot boot logo does (its GPL cmd_bootlogo.c); the
+	  HDMI transmitter by OpenIPC's own nvt_hdmi.c (the vendor's driver
+	  is not GPL): RGB, HDMI mode with an AVI InfoFrame, no EDID or
+	  audio. Everything is turned off before Linux starts.

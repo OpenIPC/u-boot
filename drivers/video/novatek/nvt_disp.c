@@ -12,10 +12,10 @@
  * 1080p and 1024x768 at fixed 1024x768 ARGB1555 input), the plane is 32-bit
  * RGB at the screen's size (no scaling), the display PLL is brought back to
  * 297 MHz when a mode divides it (the vendor only ever moved it away), and
- * the outputs can be turned off.
+ * the outputs can be turned off. HDMI is nvt_hdmi.c, OpenIPC's own.
  *
- * Nothing here waits on the hardware: a missing monitor only means nobody
- * sees the picture.
+ * Nothing here waits on the hardware, apart from HDMI's bounded wait for
+ * its pixel clock: a missing monitor only means nobody sees the picture.
  */
 #include <common.h>
 #include <asm/io.h>
@@ -343,6 +343,9 @@ int nvt_disp_show(phys_addr_t rgb, int width, int height)
 	if (width != cur->w || height != cur->h)
 		return -ERANGE;
 	lcd_start(cur, rgb);
+	/* VGA runs without it: a failed HDMI start is not fatal */
+	if (nvt_hdmi_start(cur->pclk, cur->vic, cur->aspect))
+		printf("bootlogo: HDMI did not start, VGA only\n");
 	return 0;
 }
 
@@ -350,6 +353,7 @@ void nvt_disp_stop(void)
 {
 	if (!cur)
 		return;
+	nvt_hdmi_stop();
 	lcd_enable(false);
 	clrbits_le32(LCD_BASE + CH0_CTRL, CH_EN);
 	setbits_le32(LCD_BASE + FUNC_CTRL, FUNC_UPDATE);
