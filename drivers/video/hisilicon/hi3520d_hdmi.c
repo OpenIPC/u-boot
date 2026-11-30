@@ -28,6 +28,11 @@
  *   clocks and reset in CRG PERCTL15, the pin mux, VOMUX feeding DHD0's
  *   RGB888 to HDMI) are HiSilicon's, from the VO driver in hi3520d/
  *   (vou_hal.c, its HDMI_AV_Config_sep() and the SYS_HAL_* functions).
+ *   That function names 0x205d18xx for the PHY values, but it is never
+ *   called, and its own HDMI_REGS_ADDR and the shipped vendor kernel module
+ *   (hi3520D_hdmi.ko in OpenIPC/firmware, whose addresses, PHY included,
+ *   are all 0x201fxxxx: an address seen in the binary, nothing of its code)
+ *   put the block at 0x201f0000; so the values go to TX_PHY here.
  * - The AVI InfoFrame layout is CEA-861-D's.
  *
  * Every wait is bounded and nothing depends on a monitor: no EDID, no
