@@ -11,6 +11,8 @@
  *   Hi3536DV100  DHD (dev 0)  G4 (Linux fb0)    VHD1
  *   Hi3536CV100  DHD0         G0 (Linux fb0)    VHD0
  *   Hi3536 V100  DHD0         G0 (Linux fb0)    VHD0  (VGA only)
+ *   Hi3521DV100  DHD0         G0 (Linux fb0)    VHD0  (and Hi3520DV400;
+ *                                                     Hi3536CV100's VO)
  *   Hi3520D      DHD0         G0 (Linux fb0)    -   (Hi3520DV100/DV200,
  *                                                    Hi3515AV100)
  *   Hi3535       DHD0         G0 (Linux fb0)    -
@@ -43,7 +45,8 @@ DECLARE_GLOBAL_DATA_PTR;
 #define HI_VO_DEV	VOU_DEV_DHD1
 #define HI_VO_VIDEO	1	/* the vendor's vou.c has startvl */
 #define HI_VO_HDMI	1
-#elif defined(CONFIG_TARGET_HI3536CV100)
+#elif defined(CONFIG_TARGET_HI3536CV100) || \
+	defined(CONFIG_TARGET_HI3521DV100_FAMILY)
 #include "hi3536c/hi3536c_vo.h"
 #define HI_VO_DEV	VOU_DEV_DHD0
 #define HI_VO_VIDEO	1
