@@ -226,7 +226,7 @@ either:
   rootfs;
 - the NOR offsets in `openipc-common.h`.
 
-## Boot logo (Hi3536DV100, Hi3536CV100, Hi3520DV100/DV200, Hi3515AV100)
+## Boot logo (Hi3536DV100, Hi3536CV100, Hi3520DV100/DV200, Hi3515AV100, Hi3521V100, Hi3520AV100)
 
 The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 `cmd/ms_bootlogo.c`): same command, env and default.
@@ -246,9 +246,13 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   Hi3515AV100, the same die) is a clean-room start of the SiI9134 core
   written from public sources (OMAP4's hdmi4_core in Linux, the SiI9134
   data sheet, qemu-bench's model). Keep it that way: do not open or copy
-  the vendor tree's `product/hiosd/hdmi/` for it. hi3520av100 is not one
-  of them (its own DDR table; HiSilicon's Hi3520A is the Hi3521-family
-  die) and has no logo.
+  the vendor tree's `product/hiosd/hdmi/` for it.
+- Hi3521V100 and Hi3520AV100 are one die, the vendor's "godarm", which
+  the Hi3520D was derived from (see "The godarm die" below). Its VO is
+  `godarm/` (the vendor's product/hiosd/vo/godarm), and its HDMI the same
+  SiI core at 0x205d0000, started by `hi3520d_hdmi.c` too. Drawn logo
+  only: its vendor U-Boot decodes JPEG in software and has no driver for
+  the die's JPGD (0x10170000).
 - The picture is in the top 8 MiB of DRAM: `board_get_usable_ram_top()`
   keeps U-Boot below it, and it is the end of the MMZ that
   `load_hisilicon` gives the media heap (`mem=${osmem}` is the bottom).
@@ -258,6 +262,29 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 - `HI_VO`, `HI_JPEGD`, `CMD_HI_BOOTLOGO`, `USE_PREBOOT` in
   `openipc/<soc>_config`; `showlogo`/`preboot` are added to a saved env
   that lacks them, without saving (`openipc_helper()`).
+
+## The godarm die (Hi3521V100, Hi3520AV100)
+
+The Hi3521 SDK (V1.0.8.1) builds one U-Boot for both (`godarm_config`
+and `godcare_config` differ only in where `CONFIG_GODARM` is defined);
+only the DDR table differs: `hi3521v100_reginfo.bin` is
+`reg_info_930_310_620_ddr0_slow.bin`, `hi3520av100_reginfo.bin`
+`reg_info_Hi3520A_930_310_620_ddr.bin`. They build on the Hi3520D's board
+and first stage (`TARGET_HI3520DV100_FAMILY`; godarm's start.S,
+lowlevel_init and timer are the Hi3520D's), and `TARGET_HI3521V100_FAMILY`
+marks what differs:
+
+- clocks: bus = APLL / 6 (310 MHz), timers and UART at bus / 2; the UART
+  clock select is CRG 0xe4 bit 13, not 14;
+- SPI NOR: the controller before HISFC350 (`hisfc300new` in the SDK):
+  VERSION reads 0x300, VERSION_SEL = 1 selects the v350 registers, no
+  DMA, so `hisfc350` writes through the command buffer and reads through
+  the memory window; 24 or 100 MHz;
+- Ethernet: a Synopsys GMAC behind the TOE ("TNK"), one MAC, RGMII,
+  through `drivers/net/histmmac` (the Hi3536 V100's port of the vendor
+  stmmac driver) with `sys_godarm.c`: the link goes into CRG 0xec with the
+  MAC interface held in reset (0xcc bit 5);
+- VO and HDMI, above. MACH_TYPE_GODARM is 8000, the Hi3520D's number.
 
 ## Conventions
 
