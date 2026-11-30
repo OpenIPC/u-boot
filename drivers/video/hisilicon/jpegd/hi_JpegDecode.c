@@ -336,64 +336,31 @@ int InitTag(void)
                     return FUNC_FORMAT_ERROR;
                 }
 
-                qt_table_index = *(lp + 2) & 0x0f;
-
-                if (qt_table_index >= 3)
+                /*
+                 * OpenIPC: tables of 1 + 64 bytes (Pq/Tq, then 8-bit
+                 * values) while a whole one is left in the segment, and
+                 * at least one. The vendor read 64 bytes whatever the
+                 * length, and a table past the last whole one.
+                 */
+                if (llength < 2 + 65)
                 {
-                    printf("qt_table_index err %d\n", qt_table_index);
                     return FUNC_FORMAT_ERROR;
                 }
-
-                lptemp = lp + 3;
-
-                if (llength < 80)
+                while (temp2 + 65 <= llength)
                 {
+                    lptemp = lp + temp2;
+                    qt_table_index = *lptemp++;
+                    /* 8-bit precision, tables 0 to 2 */
+                    if (qt_table_index >= 3)
+                    {
+                        printf("qt_table_index err %d\n", qt_table_index);
+                        return FUNC_FORMAT_ERROR;
+                    }
                     for(i = 0;i < 64;i++)
                     {
-                        #ifdef HARD_DEC
                         qt_table[qt_table_index][*(unzig_zag+i)] = (int)(*(lptemp++));
-                        #else
-                        qt_table[qt_table_index][i] = (int)(*(lptemp++));
-                        #endif
-                       // printf("%d  %d,", *(unzig_zag+i), qt_table[qt_table_index][*(unzig_zag+i)]);
                     }
-                    
-                }
-                else
-                {
-                    #if 1
-                    while(temp2 < llength)
-                    {
-                 //       printf("qt_table_index  %d\n",qt_table_index);
-                        for(i = 0;i < 64;i++)
-                        {
-                            //qt_table[qt_table_index][**(Zig_Zag)] = (int)(*(lptemp++));
-                            qt_table[qt_table_index][*(unzig_zag+i)] = (int)(*(lptemp++));
-                        }
-                        if (temp2 + 65 >= llength)
-                        {
-                            break;
-                        }
-                        qt_table_index = (*(lptemp++)) & 0x0f;
-                        if(qt_table_index >= 3)
-                        {
-                  //          printf("qt_table_index err %d\n",qt_table_index);
-                            break;
-                        }
-                        temp2 += 65;
-                    }
-                    #else
-       
-                    for(i = 0;i < 64;i++)
-                    {
-                        qt_table[qt_table_index][i] = (int)(*(lptemp++));
-                    }
-                    qt_table_index = (*(lptemp++)) & 0x0f;
-                    for(i = 0;i < 64;i++)
-                    {
-                        qt_table[qt_table_index][i] = (int)(*(lptemp++));
-                    }
-                    #endif
+                    temp2 += 65;
                 }
   			    lp += llength; 
                 break;
@@ -603,6 +570,8 @@ int InitTag(void)
                 break;
             case M_DRI:
     			llength = MAKEWORD(*(lp + 1),*lp);
+    			if (llength < 4)
+    				return FUNC_FORMAT_ERROR;
     			restart = MAKEWORD(*(lp + 3),*(lp + 2));
     			lp += llength;
                 break;
