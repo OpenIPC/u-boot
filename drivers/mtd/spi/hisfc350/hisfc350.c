@@ -61,8 +61,8 @@ extern struct spi_info hisfc350_spi_info_table[];
 #  include "hisfc350_hi3516a.c"
 #endif
 
-#ifdef CONFIG_HI3536
-#include "hisfc350_hi3536.c"
+#ifdef CONFIG_TARGET_HI3536V100
+#  include "hisfc350_hi3536.c"
 #endif
 
 #ifndef GET_SFC_ADDR_MODE
