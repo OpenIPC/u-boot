@@ -277,8 +277,12 @@ UINT32 LoadJpegFile(void *pImg)
 
     /* OpenIPC: the decoder writes stride x height (luma) and up to as much
      * chroma; never past the buffer the caller has */
-    if (!ImgWidth || !ImgHeight ||
-        (unsigned long long)JPEGD_ALAIN(ImgWidth, 64) * JPEGD_ALAIN(ImgHeight, 16) * 2 > jpeg_out_size)
+    if (!ImgWidth || !ImgHeight)
+    {
+    	printf("jpegd: a JPEG of %ux%u\n", ImgWidth, ImgHeight);
+        return HI_ERROR;
+    }
+    if ((unsigned long long)JPEGD_ALAIN(ImgWidth, 64) * JPEGD_ALAIN(ImgHeight, 16) * 2 > jpeg_out_size)
     {
         jpeg_too_big = 1;
         return HI_ERROR;

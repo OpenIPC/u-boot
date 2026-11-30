@@ -71,23 +71,55 @@ static ulong jpeg_length(const u8 *p, ulong max, const char **why)
 	return 0;
 }
 
-int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
-		    ulong out_size, int *width, int *height, int *stride)
+/* The stream's checks, ahead of the decoder; its length back. */
+static ulong jpeg_start(const void *jpeg, ulong max, ulong out_size)
 {
 	const char *why = "no JPEG there";
 	ulong len = jpeg_length(jpeg, max, &why);
 
 	if (!len) {
 		printf("jpegd: %s\n", why);
-		return -EINVAL;
+		return 0;
 	}
-	if ((ulong)jpeg & 0x7f || out & 0x7f) {
-		printf("jpegd: the JPEG and the output must be 128-byte aligned\n");
-		return -EINVAL;
+	if ((ulong)jpeg & 0x7f) {
+		printf("jpegd: the JPEG must be 128-byte aligned\n");
+		return 0;
 	}
 	hilogo = (unsigned char *)jpeg;
 	jpeg_size = len;
 	jpeg_out_size = out_size;
+	jpeg_too_big = 0;
+	return len;
+}
+
+int hi_jpegd_info(const void *jpeg, ulong max, int *width, int *height,
+		  ulong *need)
+{
+	/*
+	 * LoadJpegFile() with no room parses and checks the headers and
+	 * stops at the size check, before the decoder: a JPEG it takes
+	 * comes back as "too big", with its size.
+	 */
+	if (!jpeg_start(jpeg, max, 0) || !LoadJpegFile(NULL) ||
+	    !jpeg_too_big)
+		return -EINVAL;
+	*width = ImgWidth;
+	*height = ImgHeight;
+	*need = (ulong)ALIGN(ImgWidth, 64) * ALIGN(ImgHeight, 16) * 2;
+	return 0;
+}
+
+int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
+		    ulong out_size, int *width, int *height, int *stride)
+{
+	ulong len = jpeg_start(jpeg, max, out_size);
+
+	if (!len)
+		return -EINVAL;
+	if (out & 0x7f) {
+		printf("jpegd: the output must be 128-byte aligned\n");
+		return -EINVAL;
+	}
 	/* the decoder reads the stream and writes the picture by DMA */
 	flush_dcache_range((ulong)jpeg & ~(ARCH_DMA_MINALIGN - 1),
 			   ALIGN((ulong)jpeg + len, ARCH_DMA_MINALIGN));
@@ -95,10 +127,11 @@ int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
 	invalidate_dcache_range(out, out + out_size);
 
 	/* it parses the headers and refuses a picture larger than out_size */
-	jpeg_too_big = 0;
 	if (LoadJpegFile((void *)out)) {
 		if (!jpeg_too_big)
 			return -EIO;
+		printf("jpegd: %ux%u does not fit in %lu bytes\n", ImgWidth,
+		       ImgHeight, out_size);
 		*width = ImgWidth;
 		*height = ImgHeight;
 		return -E2BIG;

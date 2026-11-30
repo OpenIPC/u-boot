@@ -48,5 +48,11 @@ int hi_logo_draw(u32 *argb, int w, int h);
  */
 int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
 		    ulong out_size, int *width, int *height, int *stride);
+/*
+ * The baseline JPEG at jpeg checked as hi_jpegd_decode() checks it, without
+ * decoding: its size, and the output room the decoder needs, come back.
+ */
+int hi_jpegd_info(const void *jpeg, ulong max, int *width, int *height,
+		  ulong *need);
 
 #endif

@@ -123,25 +123,24 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 	base = hi_disp_buf();
 	if (addr) {
 #ifdef CONFIG_HI_JPEGD
-		ulong room;
+		ulong room, need;
 		const void *jpeg = map_sysmem(hextoul(addr, NULL), JPEG_MAX);
 
-		/* a free half if the picture fits one, else the whole buffer */
-		buf = pick(base, 1, &room, &hidden);
-		ret = hi_jpegd_decode(jpeg, JPEG_MAX, buf, room, &w, &h,
-				      &stride);
-		if (ret == -E2BIG && room < HI_DISP_BUF_SIZE) {
-			buf = pick(base, HI_DISP_BUF_SIZE, &room, &hidden);
-			ret = hi_jpegd_decode(jpeg, JPEG_MAX, buf, room, &w,
-					      &h, &stride);
-		}
-		if (ret == -E2BIG)
-			printf("jpegd: %ux%u is larger than the buffer\n", w, h);
-		if (!ret && (w > dw || h > dh)) {
+		/*
+		 * Every check before anything on screen is touched: the
+		 * headers and the size against the mode first, then the
+		 * room it needs: a free half, else the whole buffer.
+		 */
+		if (hi_jpegd_info(jpeg, JPEG_MAX, &w, &h, &need))
+			return CMD_RET_FAILURE;
+		if (w > dw || h > dh) {
 			printf("bootlogo: JPEG %ux%u is larger than %s\n", w, h,
 			       mode);
-			ret = -ERANGE;
+			return CMD_RET_FAILURE;
 		}
+		buf = pick(base, need, &room, &hidden);
+		ret = hi_jpegd_decode(jpeg, JPEG_MAX, buf, room, &w, &h,
+				      &stride);
 		if (ret) {
 			/*
 			 * What was on screen is still there, unless the
