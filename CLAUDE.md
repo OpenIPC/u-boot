@@ -4,8 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this branch is
 
-`openipc-hisilicon` is OpenIPC's U-Boot for 38 HiSilicon and Goke IP-camera
-SoCs. It is **mainline U-Boot v2022.10** with HiSilicon/XMedia vendor SDK code
+`openipc-hisilicon` is OpenIPC's U-Boot for 39 HiSilicon and Goke IP-camera
+and NVR SoCs. It is **mainline U-Boot v2022.10** with HiSilicon/XMedia vendor SDK code
 grafted on, plus OpenIPC's own boot layer. CI and user-facing docs live on the
 `openipc` branch:
 
@@ -53,7 +53,7 @@ directories. Mainline U-Boot has no counterpart for them.
 | DDR training | `drivers/ddr/{hisilicon,xmedia,vendor}` (`vendor/` is the newer-SDK one, used by `ARCH_BSP`) |
 | SPI flash (FMC, plus HISFC350 on old parts) | `drivers/mtd/fmc_*.c`, `drivers/mtd/spi/{fmc100,hisfc350}`, `drivers/mtd/spi/vendor_spi_nor.c`, `include/fmc_common.h`, `fmc_spi_ids.h` |
 | NAND: SPI-NAND through FMC, and the HINFC301 parallel controller on V1 parts | `drivers/mtd/nand/raw/{fmc100,hinfc301}`, `nfc_common.c` |
-| Ethernet MACs | `drivers/net/{hisfv300,sfv300,femac,higmacv300,gmacv300,ftgmac030}` |
+| Ethernet MACs | `drivers/net/{hisfv300,sfv300,femac,higmacv300,gmacv300,ftgmac030,histmmac}` (`histmmac`: the Hi3536 V100's Synopsys GMAC + TNK) |
 | MMC/SDHCI | `drivers/mmc/{himci*,bsp_*,xm7*}.c` |
 | USB | `drivers/phy/{hibvt,xmedia}`, `drivers/usb/gadget/udc3` |
 | HW gunzip | `lib/hw_dec`, plus `cmd/hwzimage.c` and `cmd/cmd_ugzip.c` |
@@ -166,6 +166,11 @@ each SDK generation packages its image differently. The SoCs whose boot ROM
 starts a signed GSL (cv610/cv608, hi3519dv500) are rows of `BOOTIMG_TABLE`
 instead -- SoC, DDR binning, DDR table, arch, packer, GSL source -- built by
 the one `build_bootimg`.
+`hi3536v100` is the Hi3536 V100 (quad Cortex-A17, DDR at 0x40000000, SDK
+V2.0.2.0), a die of its own: not `hi3536dv100`/`hi3536cv100`. Its first
+stage (`arch/arm/cpu/armv7/hi3536v100`) runs the SDK's reg_info table from
+an 8 KiB blank zone, then the SDK's SVB, DDR PLL init and DDR training.
+
 Several SoCs share one board and binary and differ only in fragment and
 reginfo. For example, `hi3516cv100`/`hi3518*v100` all build
 `u-boot-hi3518ev100.bin`.
@@ -226,7 +231,7 @@ either:
   rootfs;
 - the NOR offsets in `openipc-common.h`.
 
-## Boot logo (Hi3536DV100, Hi3536CV100, Hi3520DV100/DV200, Hi3515AV100)
+## Boot logo (Hi3536DV100, Hi3536CV100, Hi3536 V100, Hi3520DV100/DV200, Hi3515AV100)
 
 The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 `cmd/ms_bootlogo.c`): same command, env and default.
@@ -249,6 +254,9 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   the vendor tree's `product/hiosd/hdmi/` for it. hi3520av100 is not one
   of them (its own DDR table; HiSilicon's Hi3520A is the Hi3521-family
   die) and has no logo.
+- The Hi3536 V100 (`hi3536v100/`) shows both pictures, on VGA only: its
+  vendor HDMI driver (`product/hiosd/hdmi/hi3536`) is Silicon Image's
+  non-GPL code too, and is not here. Its JPGD is `jpegd/`'s.
 - The picture is in the top 8 MiB of DRAM: `board_get_usable_ram_top()`
   keeps U-Boot below it, and it is the end of the MMZ that
   `load_hisilicon` gives the media heap (`mem=${osmem}` is the bottom).
