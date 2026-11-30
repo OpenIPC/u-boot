@@ -20,6 +20,7 @@ unsigned long jpeg_out_size;
 
 extern UINT32 ImgWidth, ImgHeight;
 extern int LineBytes;
+extern int value_type;
 extern UINT32 LoadJpegFile(void *pImg);
 
 /* The length up to and including EOI, or 0 if there is none within max. */
@@ -82,6 +83,19 @@ int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
 	if (LoadJpegFile((void *)out))
 		return -EIO;
 	invalidate_dcache_range(out, out + out_size);
+	/*
+	 * A greyscale JPEG (value_type 0) has luma only: the decoder writes
+	 * no chroma, and the video layer, which shows 4:2:0, would take
+	 * whatever the buffer held. Neutral chroma makes it grey.
+	 */
+	if (value_type == 0) {
+		ulong c = out + (ulong)LineBytes * ALIGN(ImgHeight, 16);
+		ulong n = (ulong)LineBytes * ALIGN(ImgHeight, 16) / 2;
+
+		memset((void *)c, 0x80, n);
+		flush_dcache_range(c & ~(ARCH_DMA_MINALIGN - 1),
+				   ALIGN(c + n, ARCH_DMA_MINALIGN));
+	}
 	*width = ImgWidth;
 	*height = ImgHeight;
 	*stride = LineBytes;
