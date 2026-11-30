@@ -52,9 +52,9 @@ int stop_vo(unsigned int dev);
 int start_gx(unsigned int layer, unsigned int addr, unsigned int strd,
 	     unsigned int x, unsigned int y, unsigned int w, unsigned int h);
 int stop_gx(unsigned int layer);
-int start_videolayer(unsigned int layer, unsigned int addr, unsigned int strd,
-		     unsigned int x, unsigned int y, unsigned int w,
-		     unsigned int h);
+int start_videolayer(unsigned int layer, unsigned int addr,
+		     unsigned int caddr, unsigned int strd, unsigned int x,
+		     unsigned int y, unsigned int w, unsigned int h);
 int stop_videolayer(unsigned int layer);
 int hdmi_display(unsigned int vosync, unsigned int input, unsigned int output);
 void hdmi_stop(void);
@@ -166,7 +166,10 @@ int hi_disp_show_yuv(phys_addr_t luma, int w, int h, int stride)
 		stop_gx(0);
 	gfx_on = false;
 	if (HI_VO_VIDEO)
-		start_videolayer(0, luma, stride, x, y, w & ~1, h & ~1);
+		/* chroma where the decoder put it: after the luma of the
+		 * whole height rounded up to 16, not of the even height shown */
+		start_videolayer(0, luma, luma + stride * ALIGN(h, 16), stride,
+				 x, y, w & ~1, h & ~1);
 	video_on = true;
 	return 0;
 }
