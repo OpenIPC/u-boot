@@ -6,7 +6,11 @@
 #include "mdio.h"
 #include "ctrl.h"
 #include "stmmac.h"
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+#include "sys_godarm.h"
+#else
 #include "sys_hi3536.h"
+#endif
 
 #define MII_BUSY		0x00000001
 #define MII_WRITE		0x00000002

@@ -12,7 +12,11 @@
 #include "stmmac.h"
 #include "ctrl.h"
 #include "mdio.h"
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+#include "sys_godarm.h"
+#else
 #include "sys_hi3536.h"
+#endif
 #include <cpu_func.h>
 #include <env.h>
 #include <netdev.h>
