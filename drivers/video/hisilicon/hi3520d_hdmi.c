@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
  * HDMI for the boot logo on the Hi3520D dies (Hi3520DV100, Hi3520DV200,
- * Hi3515AV100):
+ * Hi3515AV100) and the Hi3521A die (Hi3521A, Hi3520DV300):
  * start the SoC's HDMI transmitter on what the VO sends it, in HDMI mode
  * with an AVI InfoFrame, and stop it before Linux.
  *
@@ -36,6 +36,21 @@
  *   put the block at 0x201f0000; so the values go to TX_PHY here.
  * - The AVI InfoFrame layout is CEA-861-D's.
  *
+ * The Hi3521A die has the same transmitter at 0x13010000:
+ *
+ * - The Hi3521A/Hi3520DV300 data sheet (Issue 02) maps "HDMI register"
+ *   at 0x1301_0000, 64 KB, and its PERI_CRG14 (CRG+0x38) holds the HDMI
+ *   TX clocks (bus, CEC, ID, MHL, OS, AS: all on at reset, 0x3f) and
+ *   its two soft resets (bits 8, 9), which HiSilicon's VO driver here
+ *   (hi3521a/vou_hal.c, SYS_HAL_HdmiResetSel()) releases when start_vo
+ *   is given VO_INTF_HDMI.
+ * - The SDK carries one Silicon Image driver for the Hi3520D and this
+ *   die, and the shipped hi3521a_hdmi.ko reaches the PHY at
+ *   0x13011800..0x13011818 (addresses seen in the binary, nothing of its
+ *   code): the Hi3520D's +0x1800. The register pages are taken to sit as
+ *   on the Hi3520D, and the PHY values are the Hi3520D's; on this die
+ *   they are the least certain part of all.
+ *
  * Every wait is bounded and nothing depends on a monitor: no EDID, no
  * HDCP, no audio. The mode goes out as RGB 4:4:4, full range, with the
  * mode's CEA-861 VIC (0 for the VESA modes).
@@ -46,7 +61,11 @@
 #include <linux/delay.h>
 #include <linux/errno.h>
 
+#ifdef CONFIG_TARGET_HI3521A_FAMILY
+#define TX_BASE		0x13010000
+#else
 #define TX_BASE		0x201f0000
+#endif
 #define TX_P0(r)	(TX_BASE + (r) * 4)		/* I2C page 0x72 */
 #define TX_P1(r)	(TX_BASE + 0x400 + (r) * 4)	/* I2C page 0x7a */
 #define TX_PHY(r)	(TX_BASE + 0x1800 + (r) * 4)
@@ -145,10 +164,11 @@ void hi3520d_hdmi_stop(void)
 }
 
 /*
- * Start HDMI on the timing VO's DHD0 already sends: start_vo with
+ * Start HDMI on the timing VO's HD device already sends: start_vo with
  * VO_INTF_HDMI has released the transmitter's reset and enabled its bus and
- * pixel clocks (CRG PERCTL15 = 0x0c) and routed DHD0's RGB888 with its
- * syncs and DE to it (VOMUX), so the TMDS clock is the VO pixel clock.
+ * pixel clocks (Hi3520D CRG PERCTL15 = 0x0c; Hi3521A PERI_CRG14 bits 8, 9
+ * cleared, its clocks on from reset) and routed the device's RGB888 with
+ * its syncs and DE to it (VOMUX), so the TMDS clock is the VO pixel clock.
  */
 int hi3520d_hdmi_start(int vic, int aspect)
 {

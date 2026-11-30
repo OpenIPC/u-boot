@@ -2263,6 +2263,20 @@ config TARGET_HI3536CV100
 	help
 	  Support for HiSilicon Hi3536CV100 platform.
 
+config TARGET_HI3521A
+	bool "Support HI3521A"
+	select CPU_V7A
+	select TARGET_HI3521A_FAMILY
+	help
+	  Support for HiSilicon Hi3521A platform.
+
+config TARGET_HI3520DV300
+	bool "Support HI3520DV300"
+	select CPU_V7A
+	select TARGET_HI3521A_FAMILY
+	help
+	  Support for HiSilicon Hi3520DV300 platform (the Hi3521A die).
+
 config TARGET_HI3536DV100
 	bool "Support HI3536DV100"
 	select CPU_V7A
@@ -2348,6 +2362,9 @@ config TARGET_HI3536DV100_FAMILY
 	bool
 
 config TARGET_HI3536CV100_FAMILY
+	bool
+
+config TARGET_HI3521A_FAMILY
 	bool
 
 config TARGET_HI3520DV100_FAMILY
@@ -2606,6 +2623,7 @@ source "board/hisilicon/hi3518ev100/Kconfig"
 source "board/hisilicon/hi3516av100/Kconfig"
 source "board/hisilicon/hi3536dv100/Kconfig"
 source "board/hisilicon/hi3536c/Kconfig"
+source "board/hisilicon/hi3521a/Kconfig"
 source "board/hisilicon/hi3520dv100/Kconfig"
 source "board/hisilicon/hi3519v101/Kconfig"
 source "board/hisilicon/hi3516av200/Kconfig"

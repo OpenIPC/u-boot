@@ -1979,6 +1979,11 @@ static char ohci_inited = 0;
 
 int usb_lowlevel_init(int index, enum usb_init_type init, void **controller)
 {
+	/* the controller's clocks, resets and PHY (a no-op unless the
+	   board has them to set, as the HiSilicon NVR ones do) */
+	if (board_usb_init(index, init))
+		return -1;
+
 	memset(&gohci, 0, sizeof(ohci_t));
 
 	/* align the storage */
@@ -2029,6 +2034,7 @@ int usb_lowlevel_stop(int index)
 	/* TODO release any interrupts, etc. */
 	/* call hc_release_ohci() here ? */
 	hc_reset(&gohci);
+	board_usb_cleanup(index, USB_INIT_HOST);
 
 	/* This driver is no longer initialised. It needs a new low-level
 	 * init (board/cpu) before it can be used again. */

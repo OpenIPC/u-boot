@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this branch is
 
-`openipc-hisilicon` is OpenIPC's U-Boot for 38 HiSilicon and Goke IP-camera
+`openipc-hisilicon` is OpenIPC's U-Boot for 40 HiSilicon and Goke IP-camera
 SoCs. It is **mainline U-Boot v2022.10** with HiSilicon/XMedia vendor SDK code
 grafted on, plus OpenIPC's own boot layer. CI and user-facing docs live on the
 `openipc` branch:
@@ -29,7 +29,7 @@ History on top of `v2022.10`:
 - **`1ba97e9c9e4` "OpenIPC HiSilicon baseline"**: one squashed commit that
   imports all the vendor code.
 - After it come ~40 OpenIPC commits:
-  - SoC family ports (cv200, cv300, 18ev100, 16av100, 3536, 3520d, 3519v101,
+  - SoC family ports (cv200, cv300, 18ev100, 16av100, 3536, 3520d, 3521a, 3519v101,
     xmorca);
   - the recovery and env work;
   - flash IDs ported from u-boot-xmedia;
@@ -226,7 +226,7 @@ either:
   rootfs;
 - the NOR offsets in `openipc-common.h`.
 
-## Boot logo (Hi3536DV100, Hi3536CV100, Hi3520DV100/DV200, Hi3515AV100)
+## Boot logo (Hi3536DV100, Hi3536CV100, Hi3520DV100/DV200, Hi3515AV100, Hi3521A, Hi3520DV300)
 
 The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 `cmd/ms_bootlogo.c`): same command, env and default.
@@ -249,6 +249,10 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   the vendor tree's `product/hiosd/hdmi/` for it. hi3520av100 is not one
   of them (its own DDR table; HiSilicon's Hi3520A is the Hi3521-family
   die) and has no logo.
+- The Hi3521A die (Hi3521A, Hi3520DV300) has the Hi3536s' JPGD and the
+  Hi3520D's Silicon Image HDMI core (at 0x13010000): its vendor HDMI
+  driver is not here either, and `hi3520d_hdmi.c` starts it the same
+  way. The same rule holds for its `product/hiosd/hdmi/hi3521a`.
 - The picture is in the top 8 MiB of DRAM: `board_get_usable_ram_top()`
   keeps U-Boot below it, and it is the end of the MMZ that
   `load_hisilicon` gives the media heap (`mem=${osmem}` is the bottom).
