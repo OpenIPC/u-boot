@@ -29,6 +29,11 @@
     #define JPGD_IRQ_NUM				      (63)
 	#define JPGD_REG_BASEADDR			      (0x13110000)
 	#define JPGD_CRG_REG_PHYADDR		      (0x120400a0)
+#elif defined(CONFIG_TARGET_HI3536V100)
+	/* the vendor's CONFIG_HI3536 entry */
+	#define JPGD_IRQ_NUM				      (71)
+	#define JPGD_REG_BASEADDR			      (0x13060000)
+	#define JPGD_CRG_REG_PHYADDR		      (0x12040064)
 #else
 #error "JPGD: unknown SoC"
 #endif
