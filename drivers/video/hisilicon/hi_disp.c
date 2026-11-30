@@ -25,6 +25,7 @@
  */
 #include <common.h>
 #include <asm/global_data.h>
+#include <linux/delay.h>
 #include <hi_disp.h>
 
 DECLARE_GLOBAL_DATA_PTR;
@@ -83,6 +84,15 @@ static const struct hi_disp_mode {
 
 static int cur_w, cur_h;
 static bool gfx_on, video_on;
+/* the bytes the shown picture's layer reads */
+static phys_addr_t shown;
+static ulong shown_len;
+/* the last picture shown, for hi_disp_unhide() */
+static struct {
+	bool video;
+	phys_addr_t addr;
+	int w, h, stride;
+} last;
 
 const char *hi_disp_mode_name(int i)
 {
@@ -151,13 +161,30 @@ int hi_disp_start(const char *mode, int *width, int *height)
 	return 0;
 }
 
+/* whether a w x h picture can be shown at sw x sh */
+static int fits(int sw, int sh, int w, int h)
+{
+	if (w < 16 || h < 16 || (w & 1) || (h & 1))
+		return -EINVAL;
+	if (w > sw || h > sh)
+		return -ERANGE;
+	return 0;
+}
+
+int hi_disp_fits(const char *mode, int w, int h)
+{
+	int sw, sh;
+
+	return hi_disp_mode_size(mode, &sw, &sh) ?: fits(sw, sh, w, h);
+}
+
 /* the picture's place on the screen, centred, even as the layers need */
 static int place(int w, int h, int *x, int *y)
 {
-	if (!cur_w || w < 16 || h < 16 || (w & 1) || (h & 1))
-		return -EINVAL;
-	if (w > cur_w || h > cur_h)
-		return -ERANGE;
+	int ret = cur_w ? fits(cur_w, cur_h, w, h) : -EINVAL;
+
+	if (ret)
+		return ret;
 	*x = (cur_w - w) / 2 & ~1;
 	*y = (cur_h - h) / 2 & ~1;
 	return 0;
@@ -174,6 +201,12 @@ int hi_disp_show_argb(phys_addr_t argb, int w, int h)
 	video_on = false;
 	start_gx(0, argb, w * 4, x, y, w, h);
 	gfx_on = true;
+	shown = argb;
+	shown_len = (ulong)w * h * 4;
+	last.video = false;
+	last.addr = argb;
+	last.w = w;
+	last.h = h;
 	return 0;
 }
 
@@ -195,6 +228,51 @@ int hi_disp_show_yuv(phys_addr_t luma, int w, int h, int stride)
 		start_videolayer(0, luma, luma + stride * ALIGN(h, 16), stride,
 				 x, y, w & ~1, h & ~1);
 	video_on = true;
+	shown = luma;
+	shown_len = (ulong)stride * ALIGN(h, 16) * 3 / 2;
+	last.video = true;
+	last.addr = luma;
+	last.w = w;
+	last.h = h;
+	last.stride = stride;
+	return 0;
+}
+
+bool hi_disp_shows(phys_addr_t addr, ulong len)
+{
+	return (gfx_on || video_on) && addr < shown + shown_len &&
+	       shown < addr + len;
+}
+
+void hi_disp_hide(void)
+{
+	if (!gfx_on && !video_on)
+		return;
+	if (gfx_on)
+		stop_gx(0);
+	if (HI_VO_VIDEO && video_on)
+		stop_videolayer(0);
+	gfx_on = video_on = false;
+	shown_len = 0;
+	/* the layer stops at the next frame: wait for it (24 Hz and up) */
+	mdelay(50);
+}
+
+int hi_disp_unhide(void)
+{
+	if (!cur_w || !last.w)
+		return -ENODEV;
+	return last.video ?
+		hi_disp_show_yuv(last.addr, last.w, last.h, last.stride) :
+		hi_disp_show_argb(last.addr, last.w, last.h);
+}
+
+int hi_disp_size(int *width, int *height)
+{
+	if (!cur_w)
+		return -ENODEV;
+	*width = cur_w;
+	*height = cur_h;
 	return 0;
 }
 
@@ -202,15 +280,12 @@ void hi_disp_stop(void)
 {
 	if (!cur_w)
 		return;
-	if (gfx_on)
-		stop_gx(0);
-	if (HI_VO_VIDEO && video_on)
-		stop_videolayer(0);
-	gfx_on = video_on = false;
+	hi_disp_hide();
 	if (HI_VO_HDMI)
 		hdmi_off();
 	stop_vo(HI_VO_DEV);
 	cur_w = cur_h = 0;
+	last.w = 0;
 }
 
 /*
