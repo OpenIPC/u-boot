@@ -17,6 +17,7 @@
 
 #include <common.h>
 #include <command.h>
+#include <linux/delay.h>
 #include <malloc.h>
 //#include <devices.h>
 #include <version.h>
@@ -903,7 +904,6 @@ HI_VOID VOU_DRV_Open(HI_S32 VoDev)
     VO_CSC_S stCSC;
     HAL_DISP_SYNCINV_S stInv = {0};
 
-	printf("OpenDev  vo:%d intf_type:%d out_sync:%d\n",VoDev, g_stHalDevCfg[VoDev].enIntfType,g_stHalDevCfg[VoDev].enOutSync);
     //HAL_DISP_SetIntfEnable(VoDev, HI_FALSE);
     if (VO_INTF_CVBS & g_stHalDevCfg[VoDev].enIntfType)
     {
