@@ -23,6 +23,7 @@ obj-$(CONFIG_VIDEO_LOGO) += u_boot_logo.o
 endif
 
 obj-${CONFIG_EXYNOS_FB} += exynos/
+obj-$(CONFIG_HI_VO) += hisilicon/
 obj-${CONFIG_VIDEO_ROCKCHIP} += rockchip/
 obj-${CONFIG_VIDEO_STM32} += stm32/
 obj-${CONFIG_VIDEO_TEGRA124} += tegra124/

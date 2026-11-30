@@ -36,3 +36,9 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 # CONFIG_CMD_CREAD is not set
 # CONFIG_CMD_UGZIP is not set
 # CONFIG_DDR_TRAINING_V2 is not set
+
+# Boot logo on VGA (no HDMI or JPEG on the Hi3520D, see drivers/video/hisilicon)
+CONFIG_HI_VO=y
+CONFIG_CMD_HI_BOOTLOGO=y
+CONFIG_USE_PREBOOT=y
+CONFIG_PREBOOT="run showlogo"
