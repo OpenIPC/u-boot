@@ -24,6 +24,8 @@ build:
     - { soc: hi3516cv300, kinds: "nor nand", files: "output/u-boot-hi3516cv300-*.bin" }
     - { soc: hi3521dv100, kinds: "nor nand", files: "output/u-boot-hi3521dv100-*.bin" }
     - { soc: hi3520dv400, kinds: "nor nand", files: "output/u-boot-hi3520dv400-*.bin" }
+    - { soc: hi3521a, kinds: "nor nand", files: "output/u-boot-hi3521a-*.bin" }
+    - { soc: hi3520dv300, kinds: "nor nand", files: "output/u-boot-hi3520dv300-*.bin" }
     # Goke GK7206V1 (Lotus xmorca). Released without a smoke leg:
     # qemu-hisilicon has no model that boots them from flash yet.
     - { soc: gk7206v11a, kinds: "nor nand", files: "output/u-boot-gk7206v11a-*.bin" }
@@ -75,6 +77,8 @@ smoke:
     - hi3536dv100
     - hi3521dv100
     - hi3520dv400
+    - hi3521a
+    - hi3520dv300
     - hi3516av100
     - hi3516dv100
     - hi3518av100
@@ -337,6 +341,18 @@ owners:
     paths:
       - openipc/hi3520dv400_config
       - openipc/hi3520dv400_reginfo.bin
+  hi3521a:
+    config: hi3521a
+    board: hisilicon/hi3521a
+    paths:
+      - openipc/hi3521a_config
+      - openipc/hi3521a_reginfo.bin
+  hi3520dv300:
+    config: hi3521a
+    board: hisilicon/hi3521a
+    paths:
+      - openipc/hi3520dv300_config
+      - openipc/hi3520dv300_reginfo.bin
   hi3516av100:
     config: hi3516av100
     board: hisilicon/hi3516av100
