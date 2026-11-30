@@ -362,7 +362,7 @@ build_soc() {
             build_nor_ddr ${soc} u-boot-hi3516cv300.bin ;;
         hi3516av200|hi3519v101)
             build_nor_splice ${soc} u-boot-${soc}.bin ;;
-        hi3515av100|hi3520av100|hi3520dv100|hi3520dv200)
+        hi3515av100|hi3520av100|hi3521v100|hi3520dv100|hi3520dv200)
             build_nor_splice ${soc} u-boot-hi3520d.bin ;;
         hi3536cv100)
             build_nor_splice ${soc} u-boot-hi3536c.bin ;;
@@ -391,7 +391,7 @@ ALL_SOCS="hi3516cv500 hi3516dv300 hi3516av300 \
           hi3516cv200 hi3518ev200 \
           hi3516cv300 hi3516ev100 \
           hi3516av200 hi3519v101 \
-          hi3515av100 hi3520av100 hi3520dv100 hi3520dv200 \
+          hi3515av100 hi3520av100 hi3521v100 hi3520dv100 hi3520dv200 \
           hi3536cv100 hi3536dv100 \
           hi3516av100 hi3516dv100 \
           hi3518av100 hi3518cv100 hi3518ev100 hi3516cv100 \
