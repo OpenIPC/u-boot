@@ -49,6 +49,7 @@ obj-$(CONFIG_NET_HISFV300) += hisfv300/
 obj-$(CONFIG_NET_FEMAC) += femac/
 obj-$(CONFIG_FTGMAC030) += ftgmac030/
 obj-$(CONFIG_NET_HIGMACV300) += higmacv300/
+obj-$(CONFIG_NET_STMMAC_HI3536) += histmmac/
 obj-$(CONFIG_KS8851_MLL) += ks8851_mll.o
 obj-$(CONFIG_KSZ9477) += ksz9477.o
 obj-$(CONFIG_MACB) += macb.o
