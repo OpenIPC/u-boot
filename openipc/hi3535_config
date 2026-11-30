@@ -37,3 +37,10 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 
 # GbE: the TOE's GMACs (drivers/net/histmmac)
 CONFIG_NET_STMMAC_HI3536=y
+
+# Boot logo on HDMI and VGA (no JPEG: the vendor U-Boot decodes it in software)
+CONFIG_HI_VO=y
+CONFIG_HI3520D_HDMI=y
+CONFIG_CMD_HI_BOOTLOGO=y
+CONFIG_USE_PREBOOT=y
+CONFIG_PREBOOT="run showlogo"

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this branch is
 
-`openipc-hisilicon` is OpenIPC's U-Boot for 38 HiSilicon and Goke IP-camera
+`openipc-hisilicon` is OpenIPC's U-Boot for 39 HiSilicon and Goke IP-camera
 SoCs. It is **mainline U-Boot v2022.10** with HiSilicon/XMedia vendor SDK code
 grafted on, plus OpenIPC's own boot layer. CI and user-facing docs live on the
 `openipc` branch:
@@ -226,7 +226,7 @@ either:
   rootfs;
 - the NOR offsets in `openipc-common.h`.
 
-## Boot logo (Hi3536DV100, Hi3536CV100, Hi3520DV100/DV200, Hi3515AV100)
+## Boot logo (Hi3536DV100, Hi3536CV100, Hi3520DV100/DV200, Hi3515AV100, Hi3535)
 
 The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 `cmd/ms_bootlogo.c`): same command, env and default.
@@ -249,6 +249,15 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   the vendor tree's `product/hiosd/hdmi/` for it. hi3520av100 is not one
   of them (its own DDR table; HiSilicon's Hi3520A is the Hi3521-family
   die) and has no logo.
+- Hi3535 (`hi3535/`, its own VDP register file at 0x205c0000) is drawn
+  logo only too, on DHD0 and G0: its vendor U-Boot decodes JPEG in
+  software and its vou.c has no video layer path (the die has a JPGD at
+  0x20670000, whose layout against `jpegd/` is not checked). Its HDMI is
+  the same SiI core as the Hi3520D's, at 0x20100000 per the data sheet
+  (the vendor vou_hal.c's 0x201f0000 is a Hi3520D leftover, GPIO10 here),
+  fed YCbCr 4:4:4 on a 30-bit bus, so `hi3520d_hdmi.c` sends YCbCr and
+  enables the HDMI clocks in PERI_CRG15 under `CONFIG_TARGET_HI3535`. Its
+  vendor HDMI driver is Silicon Image's too: same rule.
 - The picture is in the top 8 MiB of DRAM: `board_get_usable_ram_top()`
   keeps U-Boot below it, and it is the end of the MMZ that
   `load_hisilicon` gives the media heap (`mem=${osmem}` is the bottom).
