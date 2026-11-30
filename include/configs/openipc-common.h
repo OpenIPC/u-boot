@@ -333,9 +333,27 @@
 /* bootcmd is "run bootflash": CONFIG_BOOTCOMMAND, a Kconfig symbol since
  * mainline v2022.04 (openipc/openipc_config) */
 
+/*
+ * Boot logo (CONFIG_CMD_RK_BOOTLOGO, as the HiSilicon and SigmaStar NVRs'
+ * CONFIG_CMD_HI_BOOTLOGO / CONFIG_CMD_MS_BOOTLOGO), from preboot: the
+ * OpenIPC logo drawn by bootlogo. To show a picture instead, load it into
+ * RAM and pass its address, e.g.
+ *   setenv showlogo 'tftp ${baseaddr} logo.bmp && bootlogo ${baseaddr} || bootlogo'
+ * "setenv showlogo true" turns the logo off; $dispmode picks the mode.
+ * The kernel's command line does not change either way.
+ */
+#if defined(CONFIG_CMD_HI_BOOTLOGO) || defined(CONFIG_CMD_MS_BOOTLOGO) || \
+    defined(CONFIG_CMD_RK_BOOTLOGO)
+#define OPENIPC_ENV_LOGO \
+	"showlogo=bootlogo\0"
+#else
+#define OPENIPC_ENV_LOGO ""
+#endif
+
 /* CFG_EXTRA_ENV_SETTINGS: mainline's name for it since v2023.01 */
 #define CFG_EXTRA_ENV_SETTINGS \
 	OPENIPC_ENV_COMMON \
+	OPENIPC_ENV_LOGO \
 	OPENIPC_ENV_MEDIUM
 
 #endif /* __OPENIPC_COMMON_H */
