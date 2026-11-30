@@ -1,0 +1,31 @@
+config HI_VO
+	bool "HiSilicon NVR display: HDMI and VGA output for a boot logo"
+	depends on TARGET_HI3536DV100 || TARGET_HI3536CV100 || \
+		   TARGET_HI3520DV100 || TARGET_HI3520DV200 || TARGET_HI3515AV100
+	help
+	  Starts the video output device at a fixed mode on HDMI and VGA
+	  and shows one picture on a graphics or video layer, with the
+	  vendor's VO and HDMI TX drivers from its U-Boot 2010.06, trimmed
+	  to a boot picture (no HDCP, CEC, MHL, EDID or audio). Hi3536DV100,
+	  Hi3536CV100 and the Hi3520D dies (Hi3520DV100, Hi3520DV200,
+	  Hi3515AV100), which the vendor's "hi3520d" U-Boot served; those
+	  on VGA only (their vendor HDMI driver is not GPL).
+
+config HI_JPEGD
+	bool "Hi3536DV100/Hi3536CV100 hardware JPEG decoder for the boot logo"
+	depends on HI_VO && (TARGET_HI3536DV100 || TARGET_HI3536CV100)
+	help
+	  bootlogo <addr> decodes a baseline JPEG with the SoC's JPEG
+	  decoder (JPGD) and shows it on the video layer, centred. Not on
+	  the Hi3520D: its vendor U-Boot has no video layer path and decodes
+	  JPEG in software.
+
+config CMD_HI_BOOTLOGO
+	bool "bootlogo: the OpenIPC logo, or a JPEG, on HDMI/VGA"
+	depends on HI_VO
+	help
+	  bootlogo [mode]: draw the OpenIPC logo (from its outlines, no
+	  picture file) on HDMI and VGA. bootlogo <addr> [mode]: decode the
+	  baseline JPEG at addr and show it instead (needs HI_JPEGD; mode:
+	  $dispmode, else 720p60, which most monitors accept). bootlogo off
+	  turns the output off; it is turned off before Linux starts.

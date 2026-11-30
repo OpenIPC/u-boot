@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * bootlogo: a picture on the HDMI and VGA outputs of HiSilicon NVR SoCs
+ * (Hi3536DV100, Hi3536CV100; Hi3520DV100/DV200 and Hi3515AV100 on VGA only,
+ * without JPEG), as on the SigmaStar SSR621Q
+ * (cmd/ms_bootlogo.c on openipc-sigmastar): same command, same env.
+ *
+ *   bootlogo [mode]          the OpenIPC logo, drawn at the mode's size
+ *   bootlogo <addr> [mode]   a baseline JPEG at addr (loaded there by any
+ *                            command: sf read, tftp, fatload ...; 128-byte
+ *                            aligned, as ${baseaddr}), decoded by the
+ *                            SoC's JPEG decoder, at most the screen's size,
+ *                            centred
+ *   bootlogo modes           the modes
+ *   bootlogo off             the outputs off
+ *
+ * mode: 720p60 (default, or $dispmode: the mode the most monitors accept),
+ * 720p50, 1080p60, 1080p50, 1280x1024, 1024x768, 1440x900.
+ *
+ * The picture lives in the top 8 MiB of DRAM (hi_disp_buf()), and the
+ * outputs are turned off before Linux starts: see hi_disp.c.
+ */
+#include <common.h>
+#include <command.h>
+#include <env.h>
+#include <mapmem.h>
+#include <cpu_func.h>
+#include <hi_disp.h>
+
+#define JPEG_MAX	SZ_4M
+
+static int is_mode(const char *s)
+{
+	int w, h;
+
+	return !hi_disp_mode_size(s, &w, &h);
+}
+
+static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
+		       char *const argv[])
+{
+	const char *mode = NULL, *addr = NULL;
+	phys_addr_t buf;
+	int w, h, dw, dh, stride = 0, i, ret;
+
+	if (argc > 1 && !strcmp(argv[1], "modes")) {
+		for (i = 0; hi_disp_mode_name(i); i++)
+			printf("%s\n", hi_disp_mode_name(i));
+		return 0;
+	}
+	if (argc > 1 && !strcmp(argv[1], "off")) {
+		hi_disp_stop();
+		return 0;
+	}
+	for (i = 1; i < argc; i++) {
+		if (is_mode(argv[i]))
+			mode = argv[i];
+		else if (!addr)
+			addr = argv[i];
+		else
+			return CMD_RET_USAGE;
+	}
+	if (!mode)
+		mode = env_get("dispmode");
+	if (!mode)
+		mode = "720p60";
+	if (hi_disp_mode_size(mode, &dw, &dh)) {
+		printf("bootlogo: unknown mode %s (bootlogo modes)\n", mode);
+		return CMD_RET_FAILURE;
+	}
+#ifndef CONFIG_HI_JPEGD
+	if (addr) {
+		printf("bootlogo: built without the JPEG decoder\n");
+		return CMD_RET_FAILURE;
+	}
+#endif
+
+	buf = hi_disp_buf();
+	if (addr) {
+#ifdef CONFIG_HI_JPEGD
+		if (hi_jpegd_decode(map_sysmem(hextoul(addr, NULL), JPEG_MAX),
+				    JPEG_MAX, buf, HI_DISP_BUF_SIZE, &w, &h,
+				    &stride))
+			return CMD_RET_FAILURE;
+		if (w > dw || h > dh) {
+			printf("bootlogo: JPEG %ux%u is larger than %s\n", w, h,
+			       mode);
+			return CMD_RET_FAILURE;
+		}
+#endif
+	} else {
+		w = dw;
+		h = dh;
+		if (hi_logo_draw(map_sysmem(buf, HI_DISP_BUF_SIZE), w, h)) {
+			printf("bootlogo: drawing failed\n");
+			return CMD_RET_FAILURE;
+		}
+		/* the display reads it by DMA */
+		flush_dcache_range(buf, buf + w * h * 4);
+	}
+
+	if (hi_disp_start(mode, &dw, &dh))
+		return CMD_RET_FAILURE;
+	ret = addr ? hi_disp_show_yuv(buf, w, h, stride) :
+		     hi_disp_show_argb(buf, w, h);
+	if (ret) {
+		printf("bootlogo: %ux%u cannot be shown on %s\n", w, h, mode);
+		return CMD_RET_FAILURE;
+	}
+	printf("bootlogo: %s %ux%u on %s\n", addr ? "JPEG" : "OpenIPC logo",
+	       w, h, mode);
+	return 0;
+}
+
+U_BOOT_CMD(bootlogo, 3, 0, do_bootlogo,
+	   "boot logo on HDMI and VGA (HiSilicon NVR)",
+	   "[mode]         - the OpenIPC logo\n"
+	   "bootlogo <addr> [mode]  - the baseline JPEG at addr\n"
+	   "bootlogo modes          - the output modes (default $dispmode, else 720p60)\n"
+	   "bootlogo off            - the outputs off (done before Linux starts)");

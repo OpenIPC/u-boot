@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * The hardware JPEG decoder (JPGD) for the boot logo: the vendor's decoder
+ * (hi_JpegDecode.c) given the picture's address and length, where the
+ * vendor's decjpg command took them from $jpeg_addr, $jpeg_size and $vobuf.
+ * The length is found by walking the file to its end-of-image marker, so
+ * no size has to be passed, as with the SigmaStar boot logo.
+ */
+#include <common.h>
+#include <cpu_func.h>
+#include <asm/cache.h>
+#include <hi_disp.h>
+#include <linux/kernel.h>
+#include "hi_type.h"
+
+/* read by hi_JpegDecode.c */
+unsigned char *hilogo;
+unsigned long jpeg_size;
+unsigned long jpeg_out_size;
+
+extern UINT32 ImgWidth, ImgHeight;
+extern int LineBytes;
+extern UINT32 LoadJpegFile(void *pImg);
+
+/* The length up to and including EOI, or 0 if there is none within max. */
+static ulong jpeg_length(const u8 *p, ulong max)
+{
+	ulong i = 2, len;
+
+	if (max < 4 || p[0] != 0xff || p[1] != 0xd8)
+		return 0;
+	/* the marker segments, up to the start of scan */
+	for (;;) {
+		if (i + 4 > max || p[i] != 0xff)
+			return 0;
+		if (p[i + 1] == 0xff) {		/* fill byte */
+			i++;
+			continue;
+		}
+		len = p[i + 2] << 8 | p[i + 3];
+		if (len < 2)
+			return 0;
+		if (p[i + 1] == 0xda) {		/* SOS */
+			i += 2 + len;
+			break;
+		}
+		i += 2 + len;
+	}
+	/* the entropy-coded data: 0xff is stuffed, RSTn may occur */
+	for (; i + 1 < max; i++) {
+		if (p[i] != 0xff || p[i + 1] == 0 || p[i + 1] == 0xff ||
+		    (p[i + 1] >= 0xd0 && p[i + 1] <= 0xd7))
+			continue;
+		return p[i + 1] == 0xd9 ? i + 2 : 0;
+	}
+	return 0;
+}
+
+int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
+		    ulong out_size, int *width, int *height, int *stride)
+{
+	ulong len = jpeg_length(jpeg, max);
+
+	if (!len) {
+		printf("jpegd: no JPEG there\n");
+		return -EINVAL;
+	}
+	if ((ulong)jpeg & 0x7f || out & 0x7f) {
+		printf("jpegd: the JPEG and the output must be 128-byte aligned\n");
+		return -EINVAL;
+	}
+	hilogo = (unsigned char *)jpeg;
+	jpeg_size = len;
+	jpeg_out_size = out_size;
+	/* the decoder reads the stream and writes the picture by DMA */
+	flush_dcache_range((ulong)jpeg & ~(ARCH_DMA_MINALIGN - 1),
+			   ALIGN((ulong)jpeg + len, ARCH_DMA_MINALIGN));
+	flush_dcache_range(out, out + out_size);
+	invalidate_dcache_range(out, out + out_size);
+
+	/* it parses the headers and refuses a picture larger than out_size */
+	if (LoadJpegFile((void *)out))
+		return -EIO;
+	invalidate_dcache_range(out, out + out_size);
+	*width = ImgWidth;
+	*height = ImgHeight;
+	*stride = LineBytes;
+	return 0;
+}
