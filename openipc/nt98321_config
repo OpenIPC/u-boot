@@ -9,3 +9,8 @@ CONFIG_MMC_SDHCI=y
 CONFIG_SKIP_LOWLEVEL_INIT_ONLY=y
 # /nvt_memory_cfg/uboot in openipc/na51068.dtsi, the SDK boards'
 CONFIG_SYS_TEXT_BASE=0x1E000000
+# The boot logo on HDMI and VGA (drivers/video/novatek), from preboot
+CONFIG_NVT_DISP=y
+CONFIG_CMD_NVT_BOOTLOGO=y
+CONFIG_USE_PREBOOT=y
+CONFIG_PREBOOT="run showlogo"

@@ -269,7 +269,8 @@ bash build.sh nt98566-nand  # the SPI NAND image (NAND_SOCS: nt98560 nt98562 nt9
   `olddefconfig`. There are no `configs/*_defconfig` for these targets.
 - The loader uses `LOADER_CROSS_COMPILE`: `arm-none-eabi-` if there is one,
   else `CROSS_COMPILE` (refused for the NT98528/529).
-- U-Boot is ~233 KiB, ~94 KiB packed (NA51068: 242 KiB, 98 KiB), in the 128 KiB slot;
+- U-Boot is ~233 KiB, ~94 KiB packed (NA51068 with the boot logo: 247 KiB,
+  101 KiB), in the 128 KiB slot;
   `nvt-image.py` fails the build if a part does not fit. Check the packed
   size after enabling anything.
 - nt98332 and nt98633 are AArch64: `CROSS_COMPILE_A64`, default
@@ -535,11 +536,44 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
 - **NAND:** the qemu machine picks NAND for a 128/256 MiB image; NT98321
   boards usually boot from SPI NAND, which needs a SPI020 NAND driver and
   a UBI layout: not done.
+- **Boot logo** (`NVT_DISP`, `CMD_NVT_BOOTLOGO`, `drivers/video/novatek`,
+  `cmd/nvt_bootlogo.c`): the same `bootlogo` as the HiSilicon NVRs'
+  (`openipc-hisilicon`, `cmd/hi_bootlogo.c`) and the SSR621Q's:
+  `preboot=run showlogo`, `showlogo=bootlogo`, the OpenIPC logo drawn at
+  the output's size (`nvt_logo.c`, the outlines from
+  `openipc/tools/logo/gen-logo.py ... nvt`) as 32-bit RGB on LCD310's
+  plane 0, out on VGA and HDMI; `$dispmode` picks the mode (720p60 by
+  default; `bootlogo modes`), `setenv showlogo true` turns it off. No
+  JPEG: the SoC's JPEG codec has no driver here. No CVBS (LCD210 and
+  the TVE100's encoder are not set up).
+  - LCD310, its clocks and resets, the display PLL and the VGA DAC are set
+    up as the SDK's U-Boot `common/cmd_bootlogo.c` does (GPL-2.0+); the
+    plane is the screen's size, so neither scaler scales.
+  - HDMI (`nvt_hdmi.c`) is OpenIPC's own: the SDK's HDMI driver
+    (`common/nvthdmi`, HDAL `kdrv_videoout/hdmi`) is "All rights
+    reserved" Novatek code; do not open or copy it for this file. The
+    controller's registers are in the data sheet
+    (`NT9832x_DataSheet_Register_Map.pdf`, "HDMI-TX"); the PHY's
+    (0x200-0x3FC, 0x600-0x7FC) are not, and their values are what the
+    SDK's U-Boot was seen writing in qemu-bench (its `nvt-hdmi` model with
+    `trace=on`) for 720p, 1080p and 1024x768. Two TMDS clock ranges; the
+    threshold between 74.25 and 148.5 MHz is a guess (100 MHz), so
+    1280x1024 and 1440x900 on HDMI are the least sure. HDMI reads no EDID
+    and its one wait (the pixel clock) is bounded at 100 ms.
+  - The picture is the 8 MiB below U-Boot (`0x1D800000`), past `osmem`,
+    in the media pool, as U-Boot itself is. `board_quiesce_devices()`
+    turns LCD310 and HDMI off before Linux.
+  - `openipc_helper()` gives an environment saved by an older U-Boot
+    `showlogo` and `preboot`, without saving (as on `openipc-hisilicon`).
 - **Verified under qemu** (`-M nt98323` / `nt98321`, real loader): two-boot
   smoke; `sf` read/erase/write at odd offsets (16 and 32 MiB); `saveenv` +
   `reset`; dhcp, ping, 3 MB tftp on both MACs; SD `mmc read/write`,
   `fatls`, recovery of `uImage.<soc>.img`; the SDK's kernel 4.9.118 +
-  NT9852x ramdisk to a shell with `${fdtaddr}`. **On silicon:** nothing.
+  NT9852x ramdisk to a shell with `${fdtaddr}`; the boot logo (the machine's
+  LCD310 and HDMI models, from qemu-bench `novatek/na51068-display`):
+  every mode by screendump, `bootlogo off`, the output off at `bootm`,
+  `showlogo true`, an old environment given the logo. **On silicon:**
+  nothing.
 
 ## Things to keep
 
