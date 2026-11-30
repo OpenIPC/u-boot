@@ -8,6 +8,10 @@
 #define HISFC350_CRG48_RST			(1 << 0)
 #define HISFC350_CRG48_CLKEN			(1 << 1)
 #define HISFC350_CRG48_CLK_24M			(0 << 2) /* 24M */
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+/* godarm (hisfc300new_godarm.c): 24 or 100 MHz, no 4-byte boot strap */
+#define HISFC350_CRG48_CLK_100M			(1 << 2) /* 100M */
+#else
 #define HISFC350_CRG48_CLK_75M		((0 << 3) | (1 << 2)) /* 75M */
 #define HISFC350_CRG48_CLK_112M		((1 << 3) | (1 << 2)) /* 112M */
 #define SFC_ADDR_MODE_MASK (0x8000)
@@ -17,6 +21,7 @@
 	start_up_mode = readl(REG_BASE_SCTL + SFC_ADDR_MODE_REG);\
 	start_up_mode &= SFC_ADDR_MODE_MASK;\
 	start_up_mode; })
+#endif
 
 /*****************************************************************************/
 static void hisfc350_set_system_clock(struct hisfc_host *host,
@@ -43,8 +48,12 @@ static void hisfc350_get_best_clock(unsigned int *clock)
 #define CLK_2X(_clk)	(((_clk) + 1) >> 1)
 	unsigned int sysclk[] = {
 		CLK_2X(24),	HISFC350_CRG48_CLK_24M,
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+		CLK_2X(100),	HISFC350_CRG48_CLK_100M,
+#else
 		CLK_2X(74),	HISFC350_CRG48_CLK_75M,
 		CLK_2X(112),	HISFC350_CRG48_CLK_112M,
+#endif
 		0, 0,
 	};
 #undef CLK_2X
