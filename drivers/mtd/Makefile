@@ -24,6 +24,8 @@ obj-$(CONFIG_TARGET_HI3536DV100_FAMILY) += fmc_hi3536dv100.o
 obj-$(CONFIG_TARGET_HI3536CV100_FAMILY) += fmc_hi3536c.o
 # the vendor's hifmc_hi3521d.c and hifmc_hi3520dv400.c are its hi3536c one
 obj-$(CONFIG_TARGET_HI3521DV100_FAMILY) += fmc_hi3536c.o
+# the same FMC clock register, PERI_CRG29 on the Hi3521A
+obj-$(CONFIG_TARGET_HI3521A_FAMILY) += fmc_hi3536c.o
 obj-$(CONFIG_TARGET_XM72010300) += fmc_xm72010300.o
 obj-$(CONFIG_TARGET_XM72050200) += fmc_xm72050200.o
 obj-$(CONFIG_TARGET_XM72050300) += fmc_xm72050300.o
