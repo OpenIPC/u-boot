@@ -2229,6 +2229,14 @@ config TARGET_HI3520AV100
 	help
 	  Support for HiSilicon Hi3520AV100 platform.
 
+config TARGET_HI3521V100
+	bool "Support HI3521V100"
+	select CPU_V7A
+	select TARGET_HI3520DV100_FAMILY
+	select TARGET_HI3521V100_FAMILY
+	help
+	  Support for HiSilicon Hi3521V100 platform.
+
 config TARGET_HI3520DV200
 	bool "Support HI3520DV200"
 	select CPU_V7A
