@@ -456,6 +456,10 @@ static void tftp_handler(uchar *pkt, unsigned dest, struct in_addr sip,
 	    tftp_state != STATE_RECV_WRQ && tftp_state != STATE_SEND_WRQ)
 		return;
 
+	/* An upload takes replies from its server only */
+	if (tftp_put_active && sip.s_addr != tftp_remote_ip.s_addr)
+		return;
+
 	if (len < 2)
 		return;
 	len -= 2;
@@ -470,14 +474,34 @@ static void tftp_handler(uchar *pkt, unsigned dest, struct in_addr sip,
 	case TFTP_ACK:
 #ifdef CONFIG_CMD_TFTPPUT
 		if (tftp_put_active) {
+			int block;
+
+			/* No block number: not an ACK */
+			if (len < 2)
+				break;
+			block = ntohs(*s);
+
+			if (tftp_state == STATE_SEND_WRQ) {
+				/*
+				 * ACK 0, not an OACK: the server took none of
+				 * our options. Send it the data, from now on
+				 * to the port it answered from.
+				 */
+				if (block != 0)
+					break;
+				tftp_state = STATE_DATA;
+				tftp_remote_port = src;
+			}
+
 			if (tftp_put_final_block_sent) {
-				tftp_complete();
+				/* Done when the last block is acknowledged */
+				if (block == tftp_cur_block)
+					tftp_complete();
 			} else {
 				/*
 				 * Move to the next block. We want our block
 				 * count to wrap just like the other end!
 				 */
-				int block = ntohs(*s);
 				int ack_ok = (tftp_cur_block == block);
 
 				tftp_prev_block = tftp_cur_block;
@@ -825,7 +849,8 @@ void tftp_start(enum proto_t protocol)
 	net_set_timeout_handler(timeout_ms, tftp_timeout_handler);
 	net_set_udp_handler(tftp_handler);
 #ifdef CONFIG_CMD_TFTPPUT
-	net_set_icmp_handler(icmp_handler);
+	if (tftp_put_active)
+		net_set_icmp_handler(icmp_handler);
 #endif
 	tftp_remote_port = WELL_KNOWN_PORT;
 	timeout_count = 0;
