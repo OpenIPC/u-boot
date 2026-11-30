@@ -295,7 +295,8 @@ jobs:
   # qemu-hisilicon machine model and asserts it prints a u-boot banner.
   # Every SoC with a machine model is a hard gate on publish; the ones
   # without (hi3518ev200, hi3516ev100, hi3515av100, hi3520av100,
-  # hi3520dv100, gk7201v300, gk7206v11a, gk7206v12a) have no smoke leg.
+  # hi3520dv100, hi3535, gk7201v300, gk7206v11a, gk7206v12a) have no smoke
+  # leg.
   qemu_smoke:
     needs: [resolve, build, qemu]
     if: needs.resolve.outputs.needs_smoke == 'true'
