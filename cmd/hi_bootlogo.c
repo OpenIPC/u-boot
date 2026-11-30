@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
  * bootlogo: a picture on the HDMI and VGA outputs of HiSilicon NVR SoCs
- * (Hi3536DV100, Hi3536CV100; Hi3520DV100/DV200 and Hi3515AV100 without
- * JPEG), as on the SigmaStar SSR621Q
+ * (Hi3536DV100, Hi3536CV100, Hi3521DV100/Hi3520DV400; Hi3520DV100/DV200
+ * and Hi3515AV100 without JPEG), as on the SigmaStar SSR621Q
  * (cmd/ms_bootlogo.c on openipc-sigmastar): same command, same env.
  *
  *   bootlogo [mode]          the OpenIPC logo, drawn at the mode's size
