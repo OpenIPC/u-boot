@@ -81,6 +81,20 @@
 
 #define CONFIG_SYS_FAULT_ECHO_LINK_DOWN
 
+/*
+ * GbE: the TOE's Synopsys GMACs at 0x12020000 (DMA at +0x1000; MAC 1 at
+ * +0x4000), RGMII PHYs at 1 and 2 (the vendor hi3535.h, which has no
+ * STMMAC_SINGLE_MAC)
+ */
+#ifdef CONFIG_NET_STMMAC_HI3536
+#define CONFIG_TNK
+#define CFG_CLK_BUS                 get_bus_clk()
+#define STMMAC_GMACADDR             0x12020000
+#define STMMAC_DMAADDR              (STMMAC_GMACADDR + 0x1000)
+#define STMMAC_PHYADDR0             1
+#define STMMAC_PHYADDR1             2
+#endif
+
 /* USB OHCI */
 #ifdef CONFIG_USB_OHCI_NEW
 #define CONFIG_SYS_USB_OHCI_REGS_BASE   0x10030000
