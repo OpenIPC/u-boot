@@ -164,8 +164,23 @@
 
 #define CONFIG_BOOTCOMMAND "run bootflash"
 
+/*
+ * Boot logo (NA51068, CONFIG_CMD_NVT_BOOTLOGO), from preboot, as on the
+ * HiSilicon NVRs and SigmaStar's SSR621Q: the OpenIPC logo drawn by
+ * bootlogo. "setenv showlogo true" turns the logo off; $dispmode picks the
+ * mode. The kernel's command line does not change either way.
+ */
+#ifdef CONFIG_CMD_NVT_BOOTLOGO
+#define OPENIPC_ENV_LOGO \
+	"showlogo=bootlogo\0"
+#else
+#define OPENIPC_ENV_LOGO ""
+#endif
+
+/* OPENIPC_ENV_MEDIUM ends in bootargs, with no NUL: it stays last */
 #define CONFIG_EXTRA_ENV_SETTINGS \
 	OPENIPC_ENV_COMMON \
+	OPENIPC_ENV_LOGO \
 	OPENIPC_ENV_MEDIUM
 
 #endif /* __OPENIPC_COMMON_H */
