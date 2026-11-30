@@ -173,6 +173,14 @@ HI_S32 HDMI_AV_Config_sep(HI_VOID)
     HI_U8 u8Demux      = 0;
     HI_U8 u8Upsmp      = 0;
     HI_U8 u8Csc        = 1;
+    /*
+     * OpenIPC: this function is not called anywhere (its call in
+     * vou_drv.c is commented out). The four PHY writes below name
+     * 0x205d18xx, but the rest of it, and the vendor's shipped HDMI module
+     * (hi3520D_hdmi.ko: every address it builds is 0x201fxxxx, PHY
+     * included), have the transmitter at HDMI_REGS_ADDR, 0x201f0000; the
+     * boot logo's hi3520d_hdmi.c takes these values at 0x201f18xx.
+     */
     HI_RegWrite32(0x28, 0xffffffff, IO_ADDRESS(0x205d1804));
     HI_RegWrite32(0x60, 0xffffffff, IO_ADDRESS(0x205d1820));
     HI_RegWrite32(0xa9, 0xffffffff, IO_ADDRESS(0x205d1808));
