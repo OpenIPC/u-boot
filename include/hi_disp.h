@@ -34,6 +34,9 @@ void hi_disp_stop(void);
 bool hi_disp_shows(phys_addr_t addr, ulong len);
 /* The layers off, the device running: nothing is read from the buffer. */
 void hi_disp_hide(void);
+/* The last picture shown before hi_disp_hide() shown again: only if its
+ * bytes were not written since. */
+int hi_disp_unhide(void);
 /* The running mode's size; -ENODEV when the output is off. */
 int hi_disp_size(int *width, int *height);
 

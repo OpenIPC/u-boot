@@ -82,6 +82,12 @@ static bool gfx_on, video_on;
 /* the bytes the shown picture's layer reads */
 static phys_addr_t shown;
 static ulong shown_len;
+/* the last picture shown, for hi_disp_unhide() */
+static struct {
+	bool video;
+	phys_addr_t addr;
+	int w, h, stride;
+} last;
 
 const char *hi_disp_mode_name(int i)
 {
@@ -156,6 +162,10 @@ int hi_disp_show_argb(phys_addr_t argb, int w, int h)
 	gfx_on = true;
 	shown = argb;
 	shown_len = (ulong)w * h * 4;
+	last.video = false;
+	last.addr = argb;
+	last.w = w;
+	last.h = h;
 	return 0;
 }
 
@@ -179,6 +189,11 @@ int hi_disp_show_yuv(phys_addr_t luma, int w, int h, int stride)
 	video_on = true;
 	shown = luma;
 	shown_len = (ulong)stride * ALIGN(h, 16) * 3 / 2;
+	last.video = true;
+	last.addr = luma;
+	last.w = w;
+	last.h = h;
+	last.stride = stride;
 	return 0;
 }
 
@@ -202,6 +217,15 @@ void hi_disp_hide(void)
 	mdelay(50);
 }
 
+int hi_disp_unhide(void)
+{
+	if (!cur_w || !last.w)
+		return -ENODEV;
+	return last.video ?
+		hi_disp_show_yuv(last.addr, last.w, last.h, last.stride) :
+		hi_disp_show_argb(last.addr, last.w, last.h);
+}
+
 int hi_disp_size(int *width, int *height)
 {
 	if (!cur_w)
@@ -220,6 +244,7 @@ void hi_disp_stop(void)
 		hdmi_stop();
 	stop_vo(HI_VO_DEV);
 	cur_w = cur_h = 0;
+	last.w = 0;
 }
 
 /*

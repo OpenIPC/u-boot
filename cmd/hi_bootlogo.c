@@ -61,12 +61,17 @@ static phys_addr_t pick(phys_addr_t buf, ulong len, ulong *room, bool *hidden)
 static int draw(phys_addr_t base, int w, int h, phys_addr_t *at, bool *hidden)
 {
 	ulong room;
-	phys_addr_t buf = pick(base, (ulong)w * h * 4, &room, hidden);
+	bool hid = false;
+	phys_addr_t buf = pick(base, (ulong)w * h * 4, &room, &hid);
 
 	if (hi_logo_draw(map_sysmem(buf, room), w, h)) {
 		printf("bootlogo: drawing failed\n");
+		/* it fails before writing a pixel: what it hid is intact */
+		if (hid)
+			hi_disp_unhide();
 		return -ENOMEM;
 	}
+	*hidden |= hid;
 	/* the display reads it by DMA */
 	flush_dcache_range(buf, buf + w * h * 4);
 	*at = buf;
