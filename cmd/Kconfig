@@ -2362,6 +2362,16 @@ config CMD_2048
 	  This needs ANSI support on your terminal to work. It is not fully
 	  functional on a video device.
 
+config CMD_RK_BOOTLOGO
+	bool "bootlogo: the OpenIPC logo on HDMI (Rockchip NVR)"
+	depends on VIDEO_ROCKCHIP && (ROCKCHIP_RK3568 || ROCKCHIP_RK3588)
+	help
+	  The OpenIPC boot logo of OpenIPC's NVRs (HiSilicon's hi_bootlogo,
+	  SigmaStar's ms_bootlogo) on the VOP2 and HDMI of the RK3588 and
+	  RK3568: the logo drawn at the output's size, or a BMP from memory,
+	  at a fixed mode ($dispmode, 720p60 by default). The OpenIPC
+	  environment runs it from preboot (showlogo).
+
 config CMD_BMP
 	bool "Enable 'bmp' command"
 	depends on VIDEO

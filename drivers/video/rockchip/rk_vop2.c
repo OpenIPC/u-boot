@@ -15,6 +15,7 @@
 #include <log.h>
 #include <regmap.h>
 #include <reset.h>
+#include <rk_disp.h>
 #include <syscon.h>
 #include <video.h>
 #include <asm/global_data.h>
@@ -409,7 +410,12 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 		return ret;
 	}
 
-	ret = display_read_timing(disp, &timing);
+	/* the mode bootlogo asked for, else the display's own */
+	ret = -ENOENT;
+	if (IS_ENABLED(CONFIG_CMD_RK_BOOTLOGO))
+		ret = rk_disp_get_timing(&timing);
+	if (ret)
+		ret = display_read_timing(disp, &timing);
 	if (ret) {
 		debug("%s: Failed to read timings\n", __func__);
 		return ret;
