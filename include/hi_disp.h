@@ -30,6 +30,12 @@ int hi_disp_show_argb(phys_addr_t argb, int width, int height);
 int hi_disp_show_yuv(phys_addr_t luma, int width, int height, int stride);
 /* Turn the output off: layers, HDMI TX, the device. No-op if it is off. */
 void hi_disp_stop(void);
+/* Whether the layers scan any of [addr, addr + len). */
+bool hi_disp_shows(phys_addr_t addr, ulong len);
+/* The layers off, the device running: nothing is read from the buffer. */
+void hi_disp_hide(void);
+/* The running mode's size; -ENODEV when the output is off. */
+int hi_disp_size(int *width, int *height);
 
 /* Draw the OpenIPC logo on navy into an ARGB8888 frame (pitch w * 4). */
 int hi_logo_draw(u32 *argb, int w, int h);
@@ -37,7 +43,8 @@ int hi_logo_draw(u32 *argb, int w, int h);
 /*
  * Decode the baseline JPEG at jpeg (128-byte aligned; at most max bytes
  * are read) with the hardware decoder into out (out_size bytes), as YUV
- * 4:2:0 semi-planar. Its size and luma stride come back.
+ * 4:2:0 semi-planar. Its size and luma stride come back. -E2BIG: it
+ * needs more than out_size, and nothing was written.
  */
 int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
 		    ulong out_size, int *width, int *height, int *stride);

@@ -18,7 +18,10 @@
  * 720p50, 1080p60, 1080p50, 1280x1024, 1024x768, 1440x900.
  *
  * The picture lives in the top 8 MiB of DRAM (hi_disp_buf()), and the
- * outputs are turned off before Linux starts: see hi_disp.c.
+ * outputs are turned off before Linux starts: see hi_disp.c. A new picture
+ * goes to the half the shown one leaves free (pick()), so a failed decode
+ * leaves the screen as it was; one that needs the whole buffer hides the
+ * shown picture first, and the drawn logo comes back if it fails.
  */
 #include <common.h>
 #include <command.h>
@@ -28,6 +31,47 @@
 #include <hi_disp.h>
 
 #define JPEG_MAX	SZ_4M
+
+/*
+ * Where to write a picture of len bytes: clear of what the layers read
+ * now, so that no picture is ever seen half written. The half of the
+ * buffer the shown picture leaves free, else the whole buffer with the
+ * layers off (*hidden set). The room there comes back in *room.
+ */
+static phys_addr_t pick(phys_addr_t buf, ulong len, ulong *room, bool *hidden)
+{
+	const ulong half = HI_DISP_BUF_SIZE / 2;
+
+	if (len <= half && hi_disp_shows(buf, HI_DISP_BUF_SIZE)) {
+		*room = half;
+		if (!hi_disp_shows(buf, half))
+			return buf;
+		if (!hi_disp_shows(buf + half, half))
+			return buf + half;
+	}
+	if (hi_disp_shows(buf, HI_DISP_BUF_SIZE)) {
+		hi_disp_hide();
+		*hidden = true;
+	}
+	*room = HI_DISP_BUF_SIZE;
+	return buf;
+}
+
+/* The drawn logo at w x h, written where pick() says; its address back. */
+static int draw(phys_addr_t base, int w, int h, phys_addr_t *at, bool *hidden)
+{
+	ulong room;
+	phys_addr_t buf = pick(base, (ulong)w * h * 4, &room, hidden);
+
+	if (hi_logo_draw(map_sysmem(buf, room), w, h)) {
+		printf("bootlogo: drawing failed\n");
+		return -ENOMEM;
+	}
+	/* the display reads it by DMA */
+	flush_dcache_range(buf, buf + w * h * 4);
+	*at = buf;
+	return 0;
+}
 
 static int is_mode(const char *s)
 {
@@ -40,7 +84,8 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 		       char *const argv[])
 {
 	const char *mode = NULL, *addr = NULL;
-	phys_addr_t buf;
+	phys_addr_t base, buf;
+	bool hidden = false;
 	int w, h, dw, dh, stride = 0, i, ret;
 
 	if (argc > 1 && !strcmp(argv[1], "modes")) {
@@ -75,28 +120,46 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 	}
 #endif
 
-	buf = hi_disp_buf();
+	base = hi_disp_buf();
 	if (addr) {
 #ifdef CONFIG_HI_JPEGD
-		if (hi_jpegd_decode(map_sysmem(hextoul(addr, NULL), JPEG_MAX),
-				    JPEG_MAX, buf, HI_DISP_BUF_SIZE, &w, &h,
-				    &stride))
-			return CMD_RET_FAILURE;
-		if (w > dw || h > dh) {
+		ulong room;
+		const void *jpeg = map_sysmem(hextoul(addr, NULL), JPEG_MAX);
+
+		/* a free half if the picture fits one, else the whole buffer */
+		buf = pick(base, 1, &room, &hidden);
+		ret = hi_jpegd_decode(jpeg, JPEG_MAX, buf, room, &w, &h,
+				      &stride);
+		if (ret == -E2BIG && room < HI_DISP_BUF_SIZE) {
+			buf = pick(base, HI_DISP_BUF_SIZE, &room, &hidden);
+			ret = hi_jpegd_decode(jpeg, JPEG_MAX, buf, room, &w,
+					      &h, &stride);
+		}
+		if (ret == -E2BIG)
+			printf("jpegd: %ux%u is larger than the buffer\n", w, h);
+		if (!ret && (w > dw || h > dh)) {
 			printf("bootlogo: JPEG %ux%u is larger than %s\n", w, h,
 			       mode);
+			ret = -ERANGE;
+		}
+		if (ret) {
+			/*
+			 * What was on screen is still there, unless the
+			 * decoder needed its memory: then the drawn logo
+			 * comes back rather than a blank or half picture.
+			 */
+			if (hidden && !hi_disp_size(&w, &h) &&
+			    !draw(base, w, h, &buf, &hidden) &&
+			    !hi_disp_show_argb(buf, w, h))
+				printf("bootlogo: the OpenIPC logo again\n");
 			return CMD_RET_FAILURE;
 		}
 #endif
 	} else {
 		w = dw;
 		h = dh;
-		if (hi_logo_draw(map_sysmem(buf, HI_DISP_BUF_SIZE), w, h)) {
-			printf("bootlogo: drawing failed\n");
+		if (draw(base, w, h, &buf, &hidden))
 			return CMD_RET_FAILURE;
-		}
-		/* the display reads it by DMA */
-		flush_dcache_range(buf, buf + w * h * 4);
 	}
 
 	if (hi_disp_start(mode, &dw, &dh))

@@ -137,7 +137,8 @@ HI_VOID JPEG_HDEC_Uboot_SetDC(JHUFF_TBL * dat)
 				{
 					/** calculate the number of node **/
 					sum_syms +=syms; 
-					while(syms--)
+					/* OpenIPC: InitTag() allows 12 symbols; never past [12] */
+					while(syms-- && temp < 12)
 					{
 						/** calclulate the value of iHuffsize **/
 						dc_hufflen[cnt][temp] = u32Index + 1;
@@ -151,6 +152,8 @@ HI_VOID JPEG_HDEC_Uboot_SetDC(JHUFF_TBL * dat)
 				
 			}
 
+			if (sum_syms > 12)
+				sum_syms = 12;	/* OpenIPC: as stored above */
 			/** sort */
 			/** from less to large about iHuffVal[] **/
 			for(u32Index = 0; u32Index < sum_syms; u32Index++)
@@ -177,6 +180,7 @@ HI_VOID JPEG_HDEC_Uboot_SetDC(JHUFF_TBL * dat)
 					if(dc_sym[0][u32Index] >= 12)
 					{
 						//ERREXIT(cinfo, JERR_BAD_HUFF_TABLE); /*lint !e740 ignore by y00181162, because this is needed */  
+						continue;	/* OpenIPC: hdc_tab has 12 */
 					}
 					*(hdc_tab + dc_sym[0][u32Index]) = \
 							  ( (*(hdc_tab + dc_sym[0][u32Index])) & 0xfffff000 ) \
@@ -193,6 +197,7 @@ HI_VOID JPEG_HDEC_Uboot_SetDC(JHUFF_TBL * dat)
 						if(dc_sym[cnt][u32Index] >= 12)
 						{
 							//ERREXIT(cinfo, JERR_BAD_HUFF_TABLE); /*lint !e740 ignore by y00181162, because this is needed */  
+							continue;	/* OpenIPC: hdc_tab has 12 */
 						}
 						*(hdc_tab + dc_sym[cnt][u32Index]) = \
 							  ( (*(hdc_tab + dc_sym[1][u32Index])) & 0xff000fff ) \

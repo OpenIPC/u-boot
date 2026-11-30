@@ -106,6 +106,7 @@ extern unsigned char * hilogo;
 
 extern  unsigned long jpeg_size;
 extern  unsigned long jpeg_out_size;
+extern  int jpeg_too_big;
 
 #define JPEGD_ALAIN(u32Val, u32Align)	((u32Val +u32Align -1)&(~(u32Align-1)))
 
@@ -185,7 +186,7 @@ int Jpeg_HDEDC_Uboot(void)
 
      JPEG_HDEC_WriteReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_SAMPLINGFACTOR,
      SampRate_Y_H << 20 | SampRate_Y_V<< 16 | SampRate_U_H << 12 | 
-     SampRate_U_V<< 8 | SampRate_V_V<< 4 | SampRate_V_V
+     SampRate_U_V<< 8 | SampRate_V_H<< 4 | SampRate_V_V
      );       
  
     for(l = 0; l < 64; l++)
@@ -279,7 +280,7 @@ UINT32 LoadJpegFile(void *pImg)
     if (!ImgWidth || !ImgHeight ||
         (unsigned long long)JPEGD_ALAIN(ImgWidth, 64) * JPEGD_ALAIN(ImgHeight, 16) * 2 > jpeg_out_size)
     {
-    	printf("jpegd: %ux%u does not fit the buffer\n", ImgWidth, ImgHeight);
+        jpeg_too_big = 1;
         return HI_ERROR;
     }
 
@@ -523,9 +524,27 @@ int InitTag(void)
                             code_len_table[huftabindex][i] = (int)(*(lptemp++));
     						ccount = ccount + code_len_table[huftabindex][i];
     					}
-    					if (ccount > 256 || ccount == 0)
+    					/*
+    					 * OpenIPC: what the JPGD's tables hold, as
+    					 * JPEG_HDEC_Uboot_SetDC/SetAC fill them: a DC
+    					 * table has at most 12 symbols, 0 to 11 (its
+    					 * arrays are [12] and indexed by the symbol); an
+    					 * AC table at most 162, the baseline alphabet.
+    					 */
+    					if (ccount == 0 || ccount > (huftab1 ? 162 : 12))
+    					{
+    						printf("jpegd: bad Huffman table\n");
     						return FUNC_FORMAT_ERROR;
+    					}
     					JPG_NEED(lp, ccount + 17 + 1);
+    					for (i = 0; !huftab1 && i < ccount; i++)
+    					{
+    						if (lptemp[i] > 11)
+    						{
+    							printf("jpegd: bad Huffman table\n");
+    							return FUNC_FORMAT_ERROR;
+    						}
+    					}
     					ccount = ccount + 17;
     					j = 0;
     					for(i = 0;i < 16;i++)
