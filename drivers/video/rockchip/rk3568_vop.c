@@ -71,22 +71,26 @@ static void rk3568_enable_output(struct udevice *dev,
 {
 	struct rk_vop2_priv *priv = dev_get_priv(dev);
 	struct rk3568_vop_sysctrl *sysctrl = priv->regs + VOP2_SYSREG_OFFSET;
-	u32 reg;
+	u32 reg = readl(&sysctrl->dsp_en);
 
 	switch (mode) {
 	case VOP_MODE_EDP:
+		reg &= ~M_EDP_INFACE_MUX;
 		reg |= M_EDP_OUT_EN | V_EDP_INFACE_MUX(port);
 		break;
 
 	case VOP_MODE_HDMI:
+		reg &= ~M_HDMI_INFACE_MUX;
 		reg |= M_HDMI_OUT_EN | V_HDMI_INFACE_MUX(port);
 		break;
 
 	case VOP_MODE_MIPI:
+		reg &= ~M_MIPI_INFACE_MUX;
 		reg |= M_MIPI_OUT_EN | V_MIPI_INFACE_MUX(port);
 		break;
 
 	case VOP_MODE_LVDS:
+		reg &= ~M_LVDS_INFACE_MUX;
 		reg |= M_LVDS_OUT_EN | V_LVDS_INFACE_MUX(port);
 		break;
 
