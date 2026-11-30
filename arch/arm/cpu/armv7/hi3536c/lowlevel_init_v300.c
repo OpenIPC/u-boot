@@ -19,7 +19,8 @@
 
 #include <asm/arch/platform.h>
 #include <config.h>
-#ifdef CONFIG_DDR_TRAINING_V2
+#include "first_stage_training.h"
+#ifdef HI_FIRST_STAGE_TRAINING
 #include <ddr_interface.h>
 #endif
 
@@ -119,6 +120,7 @@ static inline void delay(unsigned int num)
 #define CPU_VOL_REG		(0x04 + PWM_REG_BASE)
 #define CORE_VOL_REG	PWM_REG_BASE
 
+#define HPM_VER_REG		0x12121000
 #define HPM_CORE_DATA	0x12122000
 #define HPM_CPU_DATA	0x1212200c
 
@@ -141,6 +143,146 @@ static void get_hpm_iddq_value(unsigned int addr,
 		asm ("b .");
 }
 
+/*
+ * The vendor builds one U-Boot per die (SDK Hi3536CV100; Hi3521DV100
+ * V2.0.4.0 for hi3521d and hi3520dv400): the voltage tables differ.
+ */
+#if defined(CONFIG_TARGET_HI3520DV400)
+static void set_hpm_iddq_volt(unsigned int hpm,
+		unsigned int iddq, unsigned int sel)
+{
+	if (sel == 0) {
+		if (hpm <= 215)
+			writel(0xc7, CPU_VOL_REG);
+		else if (hpm <= 239)
+			writel(0x1100c7, CPU_VOL_REG);
+		else if (hpm <= 264)
+			writel(0x2b00c7, CPU_VOL_REG);
+		else if (hpm <= 276)
+			writel(0x3b00c7, CPU_VOL_REG);
+		else
+			writel(0x5000c7, CPU_VOL_REG);
+	} else if (sel == 1) {
+		if (hpm <= 216)
+			writel(0x00c7, CORE_VOL_REG);
+		else if (hpm <= 241)
+			writel(0x1b00c7, CORE_VOL_REG);
+		else if (hpm <= 257)
+			writel(0x2f00c7, CORE_VOL_REG);
+		else if (hpm <= 275)
+			writel(0x3d00c7, CORE_VOL_REG);
+		else
+			writel(0x4300c7, CORE_VOL_REG);
+	} else
+		asm ("b .");
+}
+
+void start_svb(void)
+{
+	unsigned int cpu_hpm;
+	unsigned int core_hpm;
+	unsigned int cpu_iddq;
+	unsigned int core_iddq;
+
+	/*
+	 * Read and judge the value get from HPM and IDDQ
+	 */
+	get_hpm_iddq_value(HPM_CPU_DATA, &cpu_hpm, &cpu_iddq);
+	get_hpm_iddq_value(HPM_CORE_DATA, &core_hpm, &core_iddq);
+
+	/*
+	 * Set the voltage about HPM and IDDQ
+	 * 0: CPU
+	 * 1: CORE
+	 */
+	set_hpm_iddq_volt(cpu_hpm, cpu_iddq, 0);
+	set_hpm_iddq_volt(core_hpm, core_iddq, 1);
+}
+#elif defined(CONFIG_TARGET_HI3521DV100)
+static void set_hpm_iddq_volt(unsigned int hpm,
+		unsigned int iddq, unsigned int sel,
+		unsigned int hpm_version)
+{
+	if (hpm_version == 0x00 && sel == 0) {
+		if (hpm <= 209)
+			writel(0xc7, CPU_VOL_REG);
+		else if (hpm <= 234)
+			writel(0x700c7, CPU_VOL_REG);
+		else if (hpm <= 265)
+			writel(0x2200c7, CPU_VOL_REG);
+		else if (hpm <= 283)
+			writel(0x4200c7, CPU_VOL_REG);
+		else
+			writel(0x5700c7, CPU_VOL_REG);
+	} else if (hpm_version == 0x00 && sel == 1) {
+		if (hpm <= 205)
+			writel(0xc7, CORE_VOL_REG);
+		else if (hpm <= 225)
+			writel(0x1500c7, CORE_VOL_REG);
+		else if (hpm <= 255)
+			writel(0x2a00c7, CORE_VOL_REG);
+		else if (hpm <= 270)
+			writel(0x3f00c7, CORE_VOL_REG);
+		else
+			writel(0x5a00c7, CORE_VOL_REG);
+	} else if (hpm_version == 0x01 && sel == 0) {
+		if (hpm <= 230)
+			writel(0xc7, CPU_VOL_REG);
+		else if (hpm <= 259)
+			writel(0x1600c7, CPU_VOL_REG);
+		else if (hpm <= 277)
+			writel(0x3500c7, CPU_VOL_REG);
+		else
+			writel(0x4a00c7, CPU_VOL_REG);
+	} else if (hpm_version == 0x01 && sel == 1) {
+		if (hpm <= 234)
+			writel(0xc7, CORE_VOL_REG);
+		else if (hpm <= 264)
+			writel(0x1300c7, CORE_VOL_REG);
+		else if (hpm <= 279)
+			writel(0x2800c7, CORE_VOL_REG);
+		else
+			writel(0x4a00c7, CORE_VOL_REG);
+	} else
+		asm ("b .");
+}
+
+void start_svb(void)
+{
+	unsigned int cpu_hpm;
+	unsigned int core_hpm;
+	unsigned int cpu_iddq;
+	unsigned int core_iddq;
+	unsigned int hpm_ver = readl(HPM_VER_REG);
+
+	/*
+	 * Read and judge the value get from HPM and IDDQ
+	 */
+	get_hpm_iddq_value(HPM_CPU_DATA, &cpu_hpm, &cpu_iddq);
+	get_hpm_iddq_value(HPM_CORE_DATA, &core_hpm, &core_iddq);
+
+	/* get the HPM version: bit[1:0] */
+	hpm_ver &= 0x3;
+
+	if (0x00 == hpm_ver) {
+		/*
+		 * Set the voltage about HPM and IDDQ
+		 * 0: CPU
+		 * 1: CORE
+		 */
+			set_hpm_iddq_volt(cpu_hpm, cpu_iddq, 0, hpm_ver);
+			set_hpm_iddq_volt(core_hpm, core_iddq, 1, hpm_ver);
+	} else if (0x01 == hpm_ver) {
+		/*
+		 * Set the voltage about HPM and IDDQ
+		 * 0: CPU
+		 * 1: CORE
+		 */
+			set_hpm_iddq_volt(cpu_hpm, cpu_iddq, 0, hpm_ver);
+			set_hpm_iddq_volt(core_hpm, core_iddq, 1, hpm_ver);
+	}
+}
+#else
 static void set_hpm_iddq_volt(unsigned int hpm,
 		unsigned int iddq, unsigned int sel)
 {
@@ -192,6 +334,7 @@ void start_svb(void)
 	set_hpm_iddq_volt(core_hpm, core_iddq, 1);
 }
 #endif
+#endif
 
 void ddrc_enable_scramble(unsigned int reg)
 {
@@ -213,7 +356,7 @@ void start_ddr_training(unsigned int base)
 
 	ddr_hw_training();
 
-#ifdef CONFIG_DDR_TRAINING_V2
+#ifdef HI_FIRST_STAGE_TRAINING
 	int ret = 0;
 
 	/* ddr training function */

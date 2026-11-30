@@ -2293,6 +2293,20 @@ config TARGET_HI3536V100
 	  DDR at 0x40000000). Not the Hi3536DV100 or Hi3536CV100, which are
 	  other dies with their own targets.
 
+config TARGET_HI3521DV100
+	bool "Support HI3521DV100"
+	select CPU_V7A
+	select TARGET_HI3521DV100_FAMILY
+	help
+	  Support for HiSilicon Hi3521DV100 platform.
+
+config TARGET_HI3520DV400
+	bool "Support HI3520DV400"
+	select CPU_V7A
+	select TARGET_HI3521DV100_FAMILY
+	help
+	  Support for HiSilicon Hi3520DV400 platform (the Hi3521DV100 die).
+
 config TARGET_HI3516AV100
 	bool "Support HI3516AV100"
 	select CPU_V7A
@@ -2386,6 +2400,10 @@ config TARGET_HI3521V100_FAMILY
 	  Hi3520D was derived from it) but has its own clocks, a v300 SPI
 	  flash controller without DMA, a Synopsys GMAC and its own VO
 	  wiring: those are #ifdef CONFIG_TARGET_HI3521V100_FAMILY.
+
+config TARGET_HI3521DV100_FAMILY
+	bool
+	select SYS_USB_OHCI_CPU_INIT if USB_OHCI_LEGACY
 
 config TARGET_HI3519V101_FAMILY
 	bool
@@ -2641,6 +2659,7 @@ source "board/hisilicon/hi3516av100/Kconfig"
 source "board/hisilicon/hi3536dv100/Kconfig"
 source "board/hisilicon/hi3536v100/Kconfig"
 source "board/hisilicon/hi3536c/Kconfig"
+source "board/hisilicon/hi3521d/Kconfig"
 source "board/hisilicon/hi3520dv100/Kconfig"
 source "board/hisilicon/hi3535/Kconfig"
 source "board/hisilicon/hi3519v101/Kconfig"
