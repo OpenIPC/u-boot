@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
- * HDMI for the boot logo on the Hi3520D dies (Hi3520DV100, Hi3520DV200):
+ * HDMI for the boot logo on the Hi3520D dies (Hi3520DV100, Hi3520DV200,
+ * Hi3515AV100):
  * start the SoC's HDMI transmitter on what the VO sends it, in HDMI mode
  * with an AVI InfoFrame, and stop it before Linux.
  *

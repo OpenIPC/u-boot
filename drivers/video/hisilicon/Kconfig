@@ -20,8 +20,9 @@ config HI3520D_HDMI
 	  core) on the VO's output, so the boot logo shows on HDMI as well
 	  as VGA: RGB, HDMI mode with an AVI InfoFrame, no EDID, HDCP or
 	  audio; turned off before Linux starts. Written from public
-	  sources (hi3520d_hdmi.c), not from the vendor's driver. For the
-	  dies that have HDMI: Hi3520DV100 and Hi3520DV200.
+	  sources (hi3520d_hdmi.c), not from the vendor's driver. On the
+	  Hi3520DV100, Hi3520DV200 and Hi3515AV100 (one die); a board with
+	  the connector not wired gives up after 100 ms and keeps VGA.
 
 config HI_JPEGD
 	bool "Hi3536DV100/Hi3536CV100 hardware JPEG decoder for the boot logo"

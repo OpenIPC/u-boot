@@ -2,7 +2,7 @@
 /*
  * bootlogo: a picture on the HDMI and VGA outputs of HiSilicon NVR SoCs
  * (Hi3536DV100, Hi3536CV100; Hi3520DV100/DV200 and Hi3515AV100 without
- * JPEG, Hi3515AV100 on VGA only), as on the SigmaStar SSR621Q
+ * JPEG), as on the SigmaStar SSR621Q
  * (cmd/ms_bootlogo.c on openipc-sigmastar): same command, same env.
  *
  *   bootlogo [mode]          the OpenIPC logo, drawn at the mode's size

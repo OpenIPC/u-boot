@@ -15,7 +15,7 @@
  *
  * The Hi3520D's HDMI transmitter is a Silicon Image core whose vendor
  * driver may not be distributed; hi3520d_hdmi.c starts it instead, written
- * from public sources (HI3520D_HDMI; Hi3515AV100 is VGA only).
+ * from public sources (HI3520D_HDMI, on all three Hi3520D dies).
  *
  * Nothing here waits on the hardware without a bound: the VO driver only
  * writes registers (its one wait is a fixed 25 ms for the last frame after
