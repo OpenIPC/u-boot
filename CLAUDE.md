@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this branch is
 
-`openipc-hisilicon` is OpenIPC's U-Boot for 38 HiSilicon and Goke IP-camera
+`openipc-hisilicon` is OpenIPC's U-Boot for 40 HiSilicon and Goke IP-camera
 SoCs. It is **mainline U-Boot v2022.10** with HiSilicon/XMedia vendor SDK code
 grafted on, plus OpenIPC's own boot layer. CI and user-facing docs live on the
 `openipc` branch:
@@ -29,7 +29,7 @@ History on top of `v2022.10`:
 - **`1ba97e9c9e4` "OpenIPC HiSilicon baseline"**: one squashed commit that
   imports all the vendor code.
 - After it come ~40 OpenIPC commits:
-  - SoC family ports (cv200, cv300, 18ev100, 16av100, 3536, 3520d, 3519v101,
+  - SoC family ports (cv200, cv300, 18ev100, 16av100, 3536, 3520d, 3521a, 3519v101,
     xmorca);
   - the recovery and env work;
   - flash IDs ported from u-boot-xmedia;
