@@ -523,9 +523,27 @@ int InitTag(void)
                             code_len_table[huftabindex][i] = (int)(*(lptemp++));
     						ccount = ccount + code_len_table[huftabindex][i];
     					}
-    					if (ccount > 256 || ccount == 0)
+    					/*
+    					 * OpenIPC: what the JPGD's tables hold, as
+    					 * JPEG_HDEC_Uboot_SetDC/SetAC fill them: a DC
+    					 * table has at most 12 symbols, 0 to 11 (its
+    					 * arrays are [12] and indexed by the symbol); an
+    					 * AC table at most 162, the baseline alphabet.
+    					 */
+    					if (ccount == 0 || ccount > (huftab1 ? 162 : 12))
+    					{
+    						printf("jpegd: bad Huffman table\n");
     						return FUNC_FORMAT_ERROR;
+    					}
     					JPG_NEED(lp, ccount + 17 + 1);
+    					for (i = 0; !huftab1 && i < ccount; i++)
+    					{
+    						if (lptemp[i] > 11)
+    						{
+    							printf("jpegd: bad Huffman table\n");
+    							return FUNC_FORMAT_ERROR;
+    						}
+    					}
     					ccount = ccount + 17;
     					j = 0;
     					for(i = 0;i < 16;i++)
