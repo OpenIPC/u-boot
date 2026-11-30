@@ -10,6 +10,9 @@
 #include "jpeg_hdec_rwreg.h"
 #include "hi_drv_jpeg_reg.h"
 
+/* OpenIPC: bound on each wait for the decoder; a 1080p picture takes a few ms */
+#define JPGD_TIMEOUT_MS 500
+
 #define MAKEWORD(a, b)      ((UINT16)((unsigned char)(a)) | ((UINT16)((unsigned char)(b)) << 8))
 
 #define FUNC_OK  0
@@ -64,20 +67,7 @@ const int unzig_zag[80] = {
 //UINT32 LoadJpegFile(void *pImg);
 int InitTag(void);
 void InitTable(void);
-int Decode(void);
 int Jpeg_HDEDC_Uboot(void);
-int DecodeMCUBlock(void);
-int HufBlock(UINT8 dchufindex,UINT8 achufindex);
-int DecodeElement(void);
-void IQtIZzMCUComponent(int flag);
-void IQtIZzBlock(int *s,int *d,int flag);
-void GetYUV(int flag);
-void StoreBuffer(void);
-UINT8 ReadByte(void);
-void Initialize_Fast_IDCT(void);
-void Fast_IDCT(int * block);
-void idctrow(int * blk);
-void idctcol(int * blk);
 
 extern HI_VOID JPEG_HDEC_Uboot_SetDC(JHUFF_TBL * dat);
 extern HI_VOID JPEG_HDEC_Uboot_SetAC(JHUFF_TBL * dat);
@@ -110,11 +100,12 @@ int sizei,sizej;
 int restart;
 int iclip[1024];
 int LineBytes;
-int value_type; 
+int value_type = -1; 
 
 extern unsigned char * hilogo;
 
 extern  unsigned long jpeg_size;
+extern  unsigned long jpeg_out_size;
 
 #define JPEGD_ALAIN(u32Val, u32Align)	((u32Val +u32Align -1)&(~(u32Align-1)))
 
@@ -126,6 +117,7 @@ int Jpeg_HDEDC_Uboot(void)
 {
     int result = 0;
     int l;
+    ulong u32Start;
     unsigned int  u32Align       = 128;  
 	unsigned int  u32Offset      = 0; 
     
@@ -140,12 +132,15 @@ int Jpeg_HDEDC_Uboot(void)
     * crgReg |= JPGD_CLOCK_ON ;
 	* crgReg |= JPGD_RESET_REG_VALUE;
 
-    while(1)
-    {       
-        result = JPEG_HDEC_ReadReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_START);
-        if (0 == (result & 0x2))
+    /* OpenIPC: bounded, a hung decoder must not stop the boot */
+    u32Start = get_timer(0);
+    while (JPEG_HDEC_ReadReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_START) & 0x2)
+    {
+        if (get_timer(u32Start) > JPGD_TIMEOUT_MS)
         {
-            break;
+            printf("jpegd: decoder busy\n");
+            * crgReg |= JPGD_RESET_REG_VALUE;
+            return HI_ERROR;
         }
     }
 
@@ -168,7 +163,6 @@ int Jpeg_HDEDC_Uboot(void)
      pUvAddr = (unsigned char*)((unsigned char *)lpPtr + LineBytes * JPEGD_ALAIN((unsigned int)ImgHeight, 16));
 
      JPEG_HDEC_WriteReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_UVSTADDR, (int)pUvAddr);  
-     printf("PicType: %x ,Output Addr, Y: %p,UV: %p\n",value_type, lpPtr, pUvAddr);
 
       u32Offset = (unsigned int)lp - (unsigned int)hilogo;
      size = jpeg_size - u32Offset;   
@@ -235,12 +229,14 @@ int Jpeg_HDEDC_Uboot(void)
 
     JPEG_HDEC_WriteReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_START,0x01);
 
-    while(1)
-    {       
-        result = JPEG_HDEC_ReadReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_INT);
-        if (result & 0x1f)
+    u32Start = get_timer(0);
+    while (!((result = JPEG_HDEC_ReadReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_INT)) & 0x1f))
+    {
+        if (get_timer(u32Start) > JPGD_TIMEOUT_MS)
         {
-            break;
+            printf("jpegd: no end of decoding in %d ms\n", JPGD_TIMEOUT_MS);
+            * crgReg |= JPGD_RESET_REG_VALUE;
+            return HI_ERROR;
         }
     }
 
@@ -250,7 +246,8 @@ int Jpeg_HDEDC_Uboot(void)
         //* crgReg &= JPGD_CLOCK_OFF;
        return FUNC_OK;
     }
-     printf("Decoded...%x\n",result);
+     printf("jpegd: decoding failed (%x)\n",result);
+     * crgReg |= JPGD_RESET_REG_VALUE;
      return HI_ERROR;
 }
 
@@ -265,54 +262,37 @@ UINT32 LoadJpegFile(void *pImg)
     funcret = InitTag();
     if(funcret != FUNC_OK)    
     {
-    	printf("InitTag error\n");
+    	printf("jpegd: not a JPEG this decoder takes\n");
         return HI_ERROR;
     }
 
     lpPtr = pImg;    
 
-    if((SampRate_Y_H == 0) || (SampRate_Y_V == 0))
+    if((SampRate_Y_H == 0) || (SampRate_Y_V == 0) || value_type < 0)
     {
+    	printf("jpegd: unsupported sampling\n");
         return HI_ERROR;
     }
 
-
-#ifdef HARD_DEC
+    /* OpenIPC: the decoder writes stride x height (luma) and up to as much
+     * chroma; never past the buffer the caller has */
+    if (!ImgWidth || !ImgHeight ||
+        (unsigned long long)JPEGD_ALAIN(ImgWidth, 64) * JPEGD_ALAIN(ImgHeight, 16) * 2 > jpeg_out_size)
+    {
+    	printf("jpegd: %ux%u does not fit the buffer\n", ImgWidth, ImgHeight);
+        return HI_ERROR;
+    }
 
     funcret = Jpeg_HDEDC_Uboot();
-#else
-    if (1)
-    {
-        /* modified by x100808
-         * hi35xx 16 bytes align, 8 pixel, stride use byte
-         */
-        int mod = ImgWidth%8;
-        if (mod != 0)
-        {
-            LineBytes = (ImgWidth + (8-mod)) * 2;
-        }
-        else
-        {
-            LineBytes = ImgWidth * 2;
-        }
-    }
-
-    funcret = Decode();
-#endif
-
-    printf("<<imgwidth=%d, imgheight=%d, linebytes=%d>>\n", ImgWidth, ImgHeight, LineBytes);
-
-    if(funcret == FUNC_OK)     
-    {
-    	printf("decode success!!!!\n");
-        return HI_OK;
-    }
-    else
-    {
-    	printf("JPEG Decode ERROR.\n");
-        return HI_ERROR;
-    }
+    return funcret == FUNC_OK ? HI_OK : HI_ERROR;
 }
+
+/*
+ * OpenIPC: every read stays inside [hilogo, hilogo + jpeg_size) and every
+ * table index inside its table, so a corrupt file is rejected rather than
+ * read past or written past.
+ */
+#define JPG_NEED(p, n) do { if ((p) < lpJpegBuf || (p) + (n) > lpJpegEnd) return FUNC_FORMAT_ERROR; } while (0)
 
 int InitTag(void)
 {
@@ -323,11 +303,23 @@ int InitTag(void)
     UINT8 *lptemp;
     int  temp2;
     finish = HI_ERROR;
+    UINT8 *lpJpegEnd = lpJpegBuf + jpeg_size;
+    value_type = -1;
     lp = lpJpegBuf + 2;   /* SOI */
     while(finish != HI_OK)
     {
+        JPG_NEED(lp, 4);
+        if (*lp != 0xff)
+            return FUNC_FORMAT_ERROR;
         id = *(lp + 1);   
         lp += 2;       
+        if (id != M_EOI && (id & 0xf8) != 0xd0)
+        {
+            llength = MAKEWORD(*(lp + 1),*lp);
+            if (llength < 2)
+                return FUNC_FORMAT_ERROR;
+            JPG_NEED(lp, llength);
+        }
         switch(id)
         {
             case M_APP0:
@@ -378,8 +370,12 @@ int InitTag(void)
                             //qt_table[qt_table_index][**(Zig_Zag)] = (int)(*(lptemp++));
                             qt_table[qt_table_index][*(unzig_zag+i)] = (int)(*(lptemp++));
                         }
+                        if (temp2 + 65 >= llength)
+                        {
+                            break;
+                        }
                         qt_table_index = (*(lptemp++)) & 0x0f;
-                        if(qt_table_index > 3)
+                        if(qt_table_index >= 3)
                         {
                   //          printf("qt_table_index err %d\n",qt_table_index);
                             break;
@@ -406,7 +402,8 @@ int InitTag(void)
 	 		    ImgHeight = MAKEWORD(*(lp + 4),*(lp + 3));
 	 		    ImgWidth = MAKEWORD(*(lp + 6),*(lp + 5)); 
                 comp_num = *(lp + 7);                  
-	            if((comp_num != 1) && (comp_num != 3))
+	            if((comp_num != 1) && (comp_num != 3) || llength < 8 + 3 * comp_num ||
+	               *(lp + 10) >= 3 || (comp_num == 3 && (*(lp + 13) >= 3 || *(lp + 16) >= 3)))
 	            {
 	                return FUNC_FORMAT_ERROR;
 	            }
@@ -545,6 +542,9 @@ int InitTag(void)
     				lp += 2;
     				while(hf_table_index != 0xff)
                     {
+    					JPG_NEED(lp, 17);
+    					if ((hf_table_index & 0xee) != 0)
+    						return FUNC_FORMAT_ERROR;
     					huftab1 = (int)hf_table_index >> 4;     /* huftab1=0,1 */
     			 		huftab2 = (int)hf_table_index & 0x0f;   /* huftab2=0,1 */
     					huftabindex = huftab1 * 2 + huftab2;
@@ -556,6 +556,9 @@ int InitTag(void)
                             code_len_table[huftabindex][i] = (int)(*(lptemp++));
     						ccount = ccount + code_len_table[huftabindex][i];
     					}
+    					if (ccount > 256 || ccount == 0)
+    						return FUNC_FORMAT_ERROR;
+    					JPG_NEED(lp, ccount + 17 + 1);
     					ccount = ccount + 17;
     					j = 0;
     					for(i = 0;i < 16;i++)
@@ -572,7 +575,7 @@ int InitTag(void)
     						}
     				    }
     					i = 0;
-    					while(code_len_table[huftabindex][i] == 0)
+    					while(i < 15 && code_len_table[huftabindex][i] == 0)
     					{
     						i++;
     					}
@@ -606,7 +609,7 @@ int InitTag(void)
             case M_SOS:    
     		    llength = MAKEWORD(*(lp + 1),*lp);
     			comnum = *(lp + 2);              
-		       	if(comnum != comp_num)     
+		       	if(comnum != comp_num || llength < 6 + 2 * comnum)     
                 {
 			        return FUNC_FORMAT_ERROR;
                 }
@@ -625,6 +628,8 @@ int InitTag(void)
     				}
                     lptemp += 2;
     			}
+    			if (YDcIndex > 1 || UVDcIndex > 1 || YAcIndex > 3 || UVAcIndex > 3)
+    				return FUNC_FORMAT_ERROR;
     			lp += llength;
     			finish = HI_OK;
                 break;
@@ -706,786 +711,4 @@ void InitTable(void)
 	ucoef = 0;
 	vcoef = 0;
 }
-
-/*************************************************************************
-	 Initialize_Fast_IDCT() :Init
-          DecodeMCUBlock()       Huffman Decode
-          IQtIZzMCUComponent()  
-          GetYUV()               Get Y U V
-          StoreBuffer()          YUV to RGB
-*************************************************************************/
-int Decode(void)
-{
-    int funcret;
-
-    Y_in_MCU = SampRate_Y_H * SampRate_Y_V;     /* YDU YDU YDU YDU */
-	U_in_MCU = SampRate_U_H * SampRate_U_V;     /* cRDU */
-	V_in_MCU = SampRate_V_H * SampRate_V_V;     /* cBDU */
-	H_YtoU = SampRate_Y_H / SampRate_U_H;
-	V_YtoU = SampRate_Y_V / SampRate_U_V;
-	H_YtoV = SampRate_Y_H / SampRate_V_H;
-	V_YtoV = SampRate_Y_V / SampRate_V_V;
-	Initialize_Fast_IDCT();
-	funcret = DecodeMCUBlock();
-	//printf("funcret_decodemcublock = %x\n",funcret);
-	while(funcret == FUNC_OK)
-    {                                          /* After Call DecodeMCUBUBlock() */
-
-		interval++;                             /* The Digital has been Huffman Decoded and */
-		if((restart != 0) && ((interval % restart) == 0))   /* be stored in MCUBuffer(YDU,YDU,YDU,YDU */
-		{
-		    IntervalFlag = HI_OK;                          /* UDU,VDU) Every DU := 8*8 */
-		}
-		else
-		{
-			IntervalFlag = HI_ERROR;
-		}
-		IQtIZzMCUComponent(0);  
-		IQtIZzMCUComponent(1);
-		IQtIZzMCUComponent(2);
-		GetYUV(0);                   
-		GetYUV(1);
-		GetYUV(2);
-
-		StoreBuffer();               /* To RGB */
-
-		sizej = sizej + (UINT32)(SampRate_Y_H << 3);
-		if(sizej >= ImgWidth)
-        {
-			sizej = 0;
-			sizei = sizei + (UINT32)(SampRate_Y_V << 3);
-		}
-		if ((sizej == 0) && (sizei >= ImgHeight))
-		{
-			break;
-        }
-
-        funcret = DecodeMCUBlock();
-
-    }
-
-	return funcret;
-}
-
-/**********************************************************************
-   In: QtZzMCUBuffer Out: Y[] U[] V[]
-**********************************************************************/
-void GetYUV(int flag)
-{
-    int H,VV,i,j,k,hk;
-    int temp;
-    int *buf,*tempbuf,*pQtZzMCU;
-    switch(flag)
-    {
-        case 0:                            
-    		H = SampRate_Y_H;
-    		VV = SampRate_Y_V;
-    		buf = Y;
-    		pQtZzMCU = QtZzMCUBuffer;
-            break;
-        case 1:                            
-    		H = SampRate_U_H;
-    		VV = SampRate_U_V;
-    		buf = U;
-    		pQtZzMCU = QtZzMCUBuffer;
-            pQtZzMCU = pQtZzMCU + (Y_in_MCU << 6);
-            break;
-        case 2:                            
-    		H = SampRate_V_H;
-    		VV = SampRate_V_V;
-    		buf = V;
-    		pQtZzMCU = QtZzMCUBuffer;
-            pQtZzMCU = pQtZzMCU + ((Y_in_MCU + U_in_MCU) << 6);
-            break;
-        default:
-            H = 0;
-            VV = 0;
-            buf = NULL;
-            pQtZzMCU = NULL;
-            break;
-    }
-    for(i = 0;i < VV;i++)
-    {
-        for(j = 0;j < H;j++)
-        {
-            for(k = 0;k < 8;k++)
-            {
-                for(hk = 0;hk < 8;hk++)
-                {
-        			temp = ((((i << 3) + k) * SampRate_Y_H) << 3) + (j << 3) + hk;
-                    tempbuf = buf;
-                    tempbuf = tempbuf + temp;
-                   	*tempbuf = (int)(*(pQtZzMCU++));
-
-                }
-            }
-        }
-    }
-}
-
-void StoreBuffer(void)
-{
-    int i,j;
-    UINT8 *lprgb;
-    UINT8 R,G,B;
-    int yy,uu,vv,rr,gg,bb;
-    int TempSamp1,TempSamp2;
-    TempSamp1 = SampRate_Y_V << 3;
-    TempSamp2 = SampRate_Y_H << 3;
-    int *pY;
-    int *pU;
-    int *pV;
-
-//printf("\n------------y------------------\n");
-//    for(i = 0;i < 64;i++)
-//    {
-//       printf("%x, ",   Y[i]); 
-//    }
-//
-//    printf("\n------------u------------------\n");
-//    for(i = 0;i < 64;i++)
-//    {
-//       printf("%x, ", U[i]); 
-//    }
-//    printf("\n------------v------------------\n");
-//    for(i = 0;i < 64;i++)
-//    {
-//       printf("%x, ", V[i]); 
-//    }
-//    printf("\n");
-
-    for(i = 0;i < TempSamp1;i++)
-   	{                                 
-		if((sizei + i) < ImgHeight)
-        {
-			/*lpbmp = lpPtr + (UINT32)((ImgHeight - sizei - (UINT32)(i) - 1) * LineBytes + sizej * 3);*/
-			lprgb = lpPtr + ( (sizei + i) * LineBytes + (sizej << 1) );
-
-			pY=Y+i*TempSamp2;// (i << 3) * SampRate_Y_H;
-			pU=U+(i / V_YtoU)*TempSamp2;// << 3) * SampRate_Y_H;
-			pV=V+(i / V_YtoV)*TempSamp2;// << 3) * SampRate_Y_H;
-
-			for(j = 0;j < TempSamp2;j++)
-            		{
-				if((sizej + j) < ImgWidth)
-                		{
-					yy = *pY++;
-
-					uu = pU[ j/H_YtoU ]; 
-
-					vv = pV[ j/H_YtoV];
-
-					rr = ((yy << 8) + 18 * uu + 367 * vv) >> 8;
-					gg = ((yy << 8) - 159 * uu - 220 * vv) >> 8;
-					bb = ((yy << 8) + 411 * uu - 29 * vv) >> 8;
-					R = (UINT8)(rr);
-					G = (UINT8)(gg);
-					B = (UINT8)(bb);
-			if((rr & 0xffffff00) != 0)
-			{
-                        if (rr > 255)
-                        {
-                            R = 255;
-                        }
-                        else
-                        {
-                            if(rr < 0)
-                            {
-                                R = 0;
-                            }
-                        }
-			}
-
-			if((gg & 0xffffff00) != 0)
-			{
-                        if(gg > 255)
-                        {
-                            G = 255;
-                        }
-                        else
-                        {
-                            if(gg < 0)
-                            {
-                                G = 0;
-                            }
-                        }
-                    	}
-
-			if((bb & 0xffffff00) != 0)
-                    	{
-                        if(bb > 255)
-                        {
-                            B = 255;
-                        }
-                        else
-                        {
-                            if(bb < 0)
-                            {
-                                B = 0;
-                            }
-                        }
-			}
-
-			*lprgb++ = (UINT8)(B >> 3) + (UINT8)((G << 2) & 0xe0);
-					*lprgb++ = (UINT8)(G >> 6) + (UINT8)((R >> 1) & 0x7c);
-			}
-			else
-			{
-			    break;
-			}
-		}
-		}
-		else
-		{
-		    break;
-		}
-	}
-}
-
-/******************************************************************************
-  Huffman Decode   Out:MCU  MCUBuffer      In:Blockbuffer[  ]
-*******************************************************************************/
-int DecodeMCUBlock(void)
-{
-    int *lpMCUBuffer;
-    int i,j;
-    int funcret=0;
-    int tempX;
-	if(IntervalFlag == HI_OK)
-    {
-		lp += 2;
-		ycoef = 0;  
-        ucoef = 0;
-        vcoef = 0;
-		BitPos = 0;
-		CurByte = 0;
-	}
-	//printf("comp_num = %x\n", comp_num);
-	switch(comp_num)
-    {                             /* comp_num*/
-
-	    case 3:   
-    		lpMCUBuffer = MCUBuffer;
-    		tempX = SampRate_Y_H * SampRate_Y_V;
-    		for(i = 0;i < tempX;i++)   /* Y */
-    		{
-    			funcret = HufBlock(YDcIndex,YAcIndex);   
-    			if(funcret != FUNC_OK)
-                {
-                	printf("funcret1 = %x\n", funcret);
-    				return funcret;
-                }
-                BlockBuffer[0] = BlockBuffer[0] + ycoef;  
-    			ycoef = BlockBuffer[0];
-    			for(j = 0;j < 64;j++)
-                {
-    				*lpMCUBuffer++ = BlockBuffer[j];
-                }
-    		}
-    		tempX = SampRate_U_H * SampRate_U_V;
-    		for(i = 0;i < tempX;i++)    /* U */
-    		{
-    			funcret = HufBlock(UVDcIndex,UVAcIndex);
-    			if(funcret != FUNC_OK)
-                {
-                    printf("funcret2 = %x\n", funcret);
-                    return funcret;
-                }
-    			BlockBuffer[0] = BlockBuffer[0] + ucoef;
-    			ucoef = BlockBuffer[0];
-    			for(j = 0;j < 64;j++)
-                {
-    				*lpMCUBuffer++ = BlockBuffer[j];
-                }
-    		}
-    		tempX = SampRate_V_H * SampRate_V_V;
-    		for(i = 0;i < tempX;i++)  /* V */
-    		{
-    			funcret = HufBlock(UVDcIndex,UVAcIndex);
-    			if(funcret != FUNC_OK)
-                {
-
-    				printf("funcret3 = %x\n", funcret);
-    				return funcret;
-                }
-    			BlockBuffer[0] = BlockBuffer[0] + vcoef;
-    			vcoef = BlockBuffer[0];
-    			for(j = 0;j < 64;j++)
-                {
-    				*lpMCUBuffer++ = BlockBuffer[j];
-                }
-    		}
-            break;
-        case 1:   /* Gray Picture */
-    		lpMCUBuffer = MCUBuffer;
-    		funcret = HufBlock(YDcIndex,YAcIndex);
-    		if(funcret != FUNC_OK)
-            {
-    			return funcret;
-            }
-    		BlockBuffer[0] = BlockBuffer[0] + ycoef;
-    		ycoef = BlockBuffer[0];
-    		for(j = 0;j < 64;j++)
-    		{
-    			*lpMCUBuffer++ = BlockBuffer[j];
-            }
-    		for(i = 0;i < 128;i++)
-            {
-    			*lpMCUBuffer++ = 0;
-            }
-            break;
-        default:
-    		// printf("comp_num1 = %x\n", comp_num);
-    		return FUNC_FORMAT_ERROR;
-	}
-	return FUNC_OK;
-}
-
-int HufBlock(UINT8 dchufindex,UINT8 achufindex)
-{
-    int count,i;
-    int funcret;
-
-    count = 0;
-	/* dc */
-	HufTabIndex = dchufindex;
-	funcret = DecodeElement();  /* Read Byte Dc */
-	if(funcret != FUNC_OK)
-    {
-		return funcret;
-    }
-	BlockBuffer[count++] = vvalue;
-
-	/* ac */
-	HufTabIndex = achufindex;
-	while(count < 64)
-    {         /* 63 Bytes AC */
-		funcret = DecodeElement();
-		if(funcret != FUNC_OK)
-        {
-			return funcret;
-        }
-		if((rrun == 0) && (vvalue == 0))
-        {
-			for(i = count;i < 64;i++)
-			{
-				BlockBuffer[i] = 0;
-			}
-			count = 64;
-		}
-		else
-        {
-			for(i = 0;i < rrun;i++)    
-            {
-				BlockBuffer[count++] = 0;
-            }
-			BlockBuffer[count++] = vvalue;
-		}
-	}
-    return FUNC_OK;
-}
-
-int DecodeElement(void)
-{
-	int thiscode,tempcode;
-	UINT16 temp,valueex;
-	int codelen;
-	UINT8 hufexbyte,runsize,tempsize,sign;
-	UINT8 newbyte,lastbyte;
-
-	if(BitPos >= 1)            
-    {
-		BitPos--;
-		thiscode = (UINT8)CurByte >> BitPos; 
-		CurByte = CurByte & MyAnd[BitPos]; 
-	}
-	else                                      
-	{
-		lastbyte = ReadByte(); 
-		BitPos--;                     /* and[]:=0x0,0x1,0x3,0x7,0xf,0x1f,0x2f,0x3f,0x4f */
-		newbyte = CurByte & MyAnd[BitPos];  //
-		thiscode = lastbyte >> 7;
-		CurByte = newbyte;
-	}
-	codelen = 1;
-
-	while((thiscode < huf_min_value[HufTabIndex][codelen - 1]) ||
-		  (code_len_table[HufTabIndex][codelen - 1] == 0) ||
-		  (thiscode > huf_max_value[HufTabIndex][codelen - 1]))
-	{
-		if(BitPos >= 1)      
-		{
-		   	BitPos--;
-			tempcode = (UINT8)CurByte >> BitPos;
-			CurByte = CurByte & MyAnd[BitPos];
-		}
-		else
-        {
-			lastbyte = ReadByte();
-			BitPos--;
-			newbyte = CurByte & MyAnd[BitPos];
-			tempcode = (UINT8)lastbyte >> 7;
-			CurByte = newbyte;
-		}
-		thiscode = (thiscode << 1) + tempcode;
-		codelen++;
-		if(codelen > 16)
-        {
-			return FUNC_FORMAT_ERROR;
-        }
-	}  //while
-	temp = thiscode - huf_min_value[HufTabIndex][codelen - 1] + code_pos_table[HufTabIndex][codelen - 1];
-	hufexbyte = (UINT8)code_value_table[HufTabIndex][temp];
-	rrun = (int)(hufexbyte >> 4); 
-	runsize = hufexbyte & 0x0f;    
-	if(runsize == 0)
-    {
-		vvalue = 0;
-		return FUNC_OK;
-    }
-	tempsize = runsize;
-	if(BitPos >= runsize)
-    {
-		BitPos = BitPos - runsize;
-		valueex = (UINT8)CurByte >> BitPos;
-		CurByte = CurByte & MyAnd[BitPos];
-	}
-	else
-    {
-		valueex = CurByte;
-		tempsize = tempsize - BitPos;
-		while(tempsize > 8)
-        {
-			lastbyte = ReadByte();
-			valueex = (valueex << 8) + (UINT8)lastbyte;
-			tempsize = tempsize - 8;
-		}  //while
-		lastbyte = ReadByte();
-		BitPos = BitPos - tempsize;
-		valueex = (valueex << tempsize) + (lastbyte >> BitPos);
-		CurByte = lastbyte & MyAnd[BitPos];
-	}  //else
-	sign = valueex >> (runsize - 1);
-	if(sign != 0)
-	{
-		vvalue = valueex;            
-	}
-	else
-    {
-		valueex = valueex ^ 0xffff;
-		temp = 0xffff << runsize;
-		vvalue = -(int)(valueex ^ temp);
-    }
-	return FUNC_OK;
-}
-
-
-void IQtIZzMCUComponent(int flag)
-{
-    int H,VV,i,j;
-    int *pQtZzMCUBuffer,*tempbuf1;
-    int *pMCUBuffer,*tempbuf2;
-
-	switch(flag)
-	{
-	    case 0:
-    		H = SampRate_Y_H;
-    		VV = SampRate_Y_V;
-    		pMCUBuffer = MCUBuffer;  /* Huffman Decoded */
-    		pQtZzMCUBuffer = QtZzMCUBuffer;
-            break;
-    	case 1:
-    		H = SampRate_U_H;
-    		VV = SampRate_U_V;
-    		pMCUBuffer = MCUBuffer;
-            pMCUBuffer += Y_in_MCU << 6;
-    		pQtZzMCUBuffer = QtZzMCUBuffer;
-            pQtZzMCUBuffer += Y_in_MCU << 6;
-            break;
-    	case 2:
-    		H = SampRate_V_H;
-    		VV = SampRate_V_V;
-    		pMCUBuffer = MCUBuffer;
-            pMCUBuffer += (Y_in_MCU + U_in_MCU) << 6;
-    		pQtZzMCUBuffer = QtZzMCUBuffer;
-            pQtZzMCUBuffer += (Y_in_MCU + U_in_MCU) << 6;
-            break;
-        default:
-            H = 0;
-            pQtZzMCUBuffer = NULL;
-            pMCUBuffer = NULL;
-            VV = 0;
-            break;
-    }
-	for(i = 0;i < VV;i++)
-	{
-		for(j = 0;j < H;j++)
-        {
-            tempbuf2 = pMCUBuffer;
-            tempbuf2 += (i * H + j) << 6;
-            tempbuf1 = pQtZzMCUBuffer;
-            tempbuf1 += (i * H + j) << 6;
-		    IQtIZzBlock(tempbuf2,tempbuf1,flag);      /* 8*8DU */
-        }
-    }
-}
-
-
-void IQtIZzBlock(int *s,int *d,int flag)
-{
-    int i,j,tag;
-    int *pQt,*temp1,*temp3;
-    int buffer2[8][8];
-    int *temp2;
-    int offset;
-
-	switch(flag)
-	{
-    	case 0:               
-    		pQt = YQtTable;     
-        /* ShowMessage(IntTostr(YQtTable^)); */
-    		offset = 128;
-            break;
-    	case 1:               
-    		pQt = UQtTable;
-    		offset = 0;
-            break;
-    	case 2:              
-    		pQt = VQtTable;
-            offset = 0;
-            break;
-        default:
-           pQt = NULL;
-           offset = 0;
-           break;
-	}
-
-	for(i = 0;i < 8;i++)
-	{
-		for(j = 0;j < 8;j++)
-		{
-            tag = Zig_Zag[i][j];
-            temp1 = s;
-            temp1 = temp1 + tag;
-            temp3 = pQt;
-            temp3 = temp3 + tag;
-			buffer2[i][j] = (int)((*temp1) * (*temp3));
-		}
-    }
-	Fast_IDCT(&buffer2[0][0]);   
-	for(i = 0;i < 8;i++)
-	{
-		for(j = 0;j < 8;j++)
-        {
-            temp2 = d;
-            temp2 = temp2 + (i * 8 +j);
-			*temp2 = buffer2[i][j] + offset;
-        }
-    }
-}
-
-void Fast_IDCT(int *block)
-{
-	int i;
-	for(i = 0;i < 8;i++)
-	{
-    	idctrow(block + 8 * i);
-    }
-    for(i = 0;i < 8;i++)
-    {
-    	idctcol(block + i);
-	}
-}
-
-UINT8 ReadByte(void)
-{
-	UINT8 i;
-
-	i = *lp; 
-    lp = lp + 1;
-	if(i == 0xff)
-	{
-		lp = lp + 1;
-	}
-    BitPos = 8;
-	CurByte = i;
-	return i;
-}
-
-void Initialize_Fast_IDCT(void)
-{
-	int i;
-
-	for(i = -512;i < 512;i++)
-    {
-        if(i < -256)
-        {
-            iclip[512 + i] = -256;
-        }
-        if(i > 255)
-        {
-            iclip[512 + i] = 255;
-        }
-        if(( i >= -256) && (i <= 255))
-        {
-            iclip[512 + i] = i;
-        }
-    }
-}
-
-void idctrow(int *blk)
-{
-	int x0, x1, x2, x3, x4, x5, x6, x7, x8;
-
-	//intcut
-    x1 = blk[4] << 11;
-    x2 = blk[6];
-    x3 = blk[2];
-    x4 = blk[1];
-    x5 = blk[7];
-    x6 = blk[5];
-    x7 = blk[3];
-    if ((x1 || x2 || x3 || x4 || x5 || x6 || x7) == 0)
-    {
-        blk[1] = blk[0] << 3;
-        blk[2] = blk[0] << 3;
-        blk[3] = blk[0] << 3;
-        blk[4] = blk[0] << 3;
-        blk[5] = blk[0] << 3;
-        blk[6] = blk[0] << 3;
-        blk[7] = blk[0] << 3;
-        blk[0] = blk[0] << 3;
-        return;
-    }
-	x0 = (blk[0] << 11) + 128; /* for proper rounding in the fourth stage */
-	/* first stage */
-	x8 = W7 * (x4 + x5);
-	x4 = x8 + (W1 - W7) * x4;
-	x5 = x8 - (W1 + W7) * x5;
-	x8 = W3 * (x6 + x7);
-	x6 = x8 - (W3 - W5) * x6;
-	x7 = x8 - (W3 + W5) * x7;
-	/* second stage */
-	x8 = x0 + x1;
-	x0 = x0 - x1;
-	x1 = W6 * (x3 + x2);
-	x2 = x1 - (W2 + W6) * x2;
-	x3 = x1 + (W2 - W6) * x3;
-	x1 = x4 + x6;
-	x4 = x4 - x6;
-	x6 = x5 + x7;
-	x5 = x5 - x7;
-	/* third stage */
-	x7 = x8 + x3;
-	x8 = x8 - x3;
-	x3 = x0 + x2;
-	x0 = x0 - x2;
-
-        x2 = (181 * (x4 + x5) + 128) >> 8;
-        x4 = (181 * (x4 - x5) + 128) >> 8;
-/* fourth stage */
-
-        blk[0] = (x7 + x1) >> 8;
-	    blk[1] = (x3 + x2) >> 8;
-	    blk[2] = (x0 + x4) >> 8;
-        blk[3] = (x8 + x6) >> 8;
-        blk[4] = (x8 - x6) >> 8;
-        blk[5] = (x0 - x4) >> 8;
-        blk[6] = (x3 - x2) >> 8;
-        blk[7] = (x7 - x1) >> 8;
-}
-
-void idctcol(int * blk)
-{
-    int x0, x1, x2, x3, x4, x5, x6, x7, x8;
-    int Temp;
-
-	/* intcut */
-
-    x1 = blk[8 * 4] << 8;
-    x2 = blk[8 * 6];
-    x3 = blk[8 * 2];
-    x4 = blk[8 * 1];
-    x5 = blk[8 * 7];
-    x6 = blk[8 * 5];
-    x7 = blk[8 * 3];
-	if ((x1 | x2 | x3 | x4 | x5 | x6 | x7) == 0)
-	{
-		Temp = (blk[8 * 0] + 32) >> 6;
-  /*      if((blk[8 * 0] + 32) < 0)
-        {
-            Temp = ((blk[8 * 0] + 32) >> 6) | ((!(int)(0)) << (32 - 6));
-        }
-        else
-        {
-            Temp = (blk[8 * 0] + 32) >> 6;
-        }*/
-        blk[8 * 1] = iclip[512 + Temp];
-        blk[8 * 2] = iclip[512 + Temp];
-        blk[8 * 3] = iclip[512 + Temp];
-        blk[8 * 4] = iclip[512 + Temp];
-        blk[8 * 5] = iclip[512 + Temp];
-        blk[8 * 6] = iclip[512 + Temp];
-        blk[8 * 7] = iclip[512 + Temp];
-	    blk[8 * 0] = iclip[512 + Temp];
-        return;
-	}
-	x0 = (blk[8 * 0] << 8) + 8192;
-	/* first stage */
-	x8 = W7 * (x4 + x5) + 4;
-
-        x4 = (x8 + (W1 - W7) * x4) >> 3;
-        x5 = (x8 - (W1 + W7) * x5) >> 3;
-    	x8 = W3 * (x6 + x7) + 4;
-
-        x6 = (x8 -(W3 - W5) * x6) >> 3;
-        x7 = (x8 - (W3 + W5) * x7) >> 3;
-	/* second stage */
-	x8 = x0 + x1;
-	x0 = x0 - x1;
-	x1 = W6 * (x3 + x2) + 4;
-
-        x2 = (x1 - (W2 + W6) * x2) >> 3;
-        x3 = (x1 + (W2 - W6) * x3) >> 3;
-
-	x1 = x4 + x6;
-	x4 = x4 - x6;
-	x6 = x5 + x7;
-	x5 = x5 - x7;
-	/* third stage */
-	x7 = x8 + x3;
-	x8 = x8 - x3;
-	x3 = x0 + x2;
-	x0 = x0 - x2;
-
-        x2 = (181 * (x4 + x5) + 128) >> 8;
-        x4 = (181 * (x4 - x5) + 128) >> 8;
-	/* fourth stage */
-        Temp = (x7 + x1) >> 14;
-
-    blk[0] = iclip[512 + Temp];
-        Temp = (x3 + x2) >> 14;
-
-    blk[8] = iclip[512 + Temp];
-        Temp = (x0 + x4) >> 14;
-
-    blk[16] = iclip[512 + Temp];
-        Temp = (x8 + x6) >> 14;
-
-    blk[24] = iclip[512 + Temp];
-        Temp = (x8 - x6) >> 14;
-
-    blk[32] = iclip[512 + Temp];
-        Temp = (x0 - x4) >> 14;
-
-    blk[40] = iclip[512 + Temp];
-        Temp = (x3 - x2) >> 14;
-
-    blk[48] = iclip[512 + Temp];
-        Temp = (x7 - x1) >> 14;
-
-    blk[56] = iclip[512 + Temp];
-
-}
-
 

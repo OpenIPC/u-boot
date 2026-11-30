@@ -5,7 +5,7 @@
 #include <asm/arch/platform.h>
 #include <asm/sizes.h>
 #include <config.h>
-#include <hi3536dv100_vo.h>
+#include "hi3536dv100_vo.h"
 
 #include "vou_drv.h"
 #include "vou_hal.h"
@@ -216,7 +216,6 @@ HI_VOID VouSetDispMaxSize(VO_DEV VoDev, VO_INTF_SYNC_E enVoOutMode)
     stMaxRect.u32Width = u32MaxWidth;
     stMaxRect.u32Height = u32MaxHeight;
 
-    printf("stMaxRect.u32Width:%d, stMaxRect.u32Height:%d. \n", stMaxRect.u32Width, stMaxRect.u32Height);
 }
 
 
@@ -301,7 +300,8 @@ int start_gx(unsigned int layer, unsigned addr, unsigned int strd,
     HAL_VIDEO_SetLayerDispRect(enLayer, &stDispRect);
     HAL_VIDEO_SetLayerVideoRect(enLayer, &stDispRect);
 
-    HAL_LAYER_SetLayerDataFmt(enLayer, HAL_INPUTFMT_ARGB_1555);
+    /* OpenIPC: the boot logo is ARGB8888, with no banding in its gradient */
+    HAL_LAYER_SetLayerDataFmt(enLayer, HAL_INPUTFMT_ARGB_8888);
     
     HAL_LAYER_EnableLayer(enLayer, HI_TRUE);
     HAL_LAYER_SetRegUp(enLayer);

@@ -23,7 +23,8 @@ typedef struct{
 
 
 #define HDMI_BOOT_ERR   printf("HDMI_ERR :%s[%d] ,", __func__, __LINE__); printf
-#define HDMI_BOOT_INFO  printf("HDMI_INFO:%s[%d] ,", __func__, __LINE__); printf
+/* OpenIPC: quiet, as HDMI_INFO is in the boot build */
+#define HDMI_BOOT_INFO(fmt...) do { } while (0)
 
 #define CHECK_POINTER(p) \
 do{                      \

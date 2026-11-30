@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: GPL-2.0+ */
+/*
+ * HiSilicon NVR display (Hi3536DV100, Hi3536CV100): VGA and HDMI at a fixed
+ * mode, one picture on a graphics layer (ARGB8888) or on the video layer
+ * (a decoded JPEG, YUV 4:2:0 semi-planar) -- what a boot logo needs.
+ */
+#ifndef __HI_DISP_H
+#define __HI_DISP_H
+
+#include <linux/types.h>
+#include <linux/sizes.h>
+
+/* the picture's buffer at the top of DRAM: 1920x1080 ARGB8888 fits */
+#define HI_DISP_BUF_SIZE	SZ_8M
+phys_addr_t hi_disp_buf(void);
+
+/* the modes hi_disp_start knows, NULL after the last */
+const char *hi_disp_mode_name(int i);
+/* a mode's size, without starting it */
+int hi_disp_mode_size(const char *mode, int *width, int *height);
+/* Start the output, "720p60" etc., on VGA and HDMI; the size comes back. */
+int hi_disp_start(const char *mode, int *width, int *height);
+/* Show an ARGB8888 picture (pitch width * 4), centred, on the graphics
+ * layer. -ERANGE: larger than the screen. */
+int hi_disp_show_argb(phys_addr_t argb, int width, int height);
+/* Show a YUV 4:2:0 semi-planar picture (luma, then chroma at
+ * luma + stride * height rounded up to 16), centred, on the video layer.
+ * -ERANGE: larger than the screen. */
+int hi_disp_show_yuv(phys_addr_t luma, int width, int height, int stride);
+/* Turn the output off: layers, HDMI TX, the device. No-op if it is off. */
+void hi_disp_stop(void);
+
+/* Draw the OpenIPC logo on navy into an ARGB8888 frame (pitch w * 4). */
+int hi_logo_draw(u32 *argb, int w, int h);
+
+/*
+ * Decode the baseline JPEG at jpeg (128-byte aligned; at most max bytes
+ * are read) with the hardware decoder into out (out_size bytes), as YUV
+ * 4:2:0 semi-planar. Its size and luma stride come back.
+ */
+int hi_jpegd_decode(const void *jpeg, ulong max, phys_addr_t out,
+		    ulong out_size, int *width, int *height, int *stride);
+
+#endif

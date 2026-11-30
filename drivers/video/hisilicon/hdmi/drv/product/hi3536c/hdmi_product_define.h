@@ -24,6 +24,7 @@ extern "C" {
 #endif
 #endif
 
+#include <linux/delay.h>
 #include "hi_type.h"
 #include "hdmi_reg_crg.h"
 

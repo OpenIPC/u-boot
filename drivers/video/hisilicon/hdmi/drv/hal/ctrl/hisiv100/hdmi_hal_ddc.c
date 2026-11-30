@@ -15,6 +15,7 @@
 *******************************************************************************/
 
 
+#include <linux/delay.h>
 //#include <linux/jiffies.h>
 #ifndef HDMI_BUILD_IN_BOOT
 #include <linux/delay.h>

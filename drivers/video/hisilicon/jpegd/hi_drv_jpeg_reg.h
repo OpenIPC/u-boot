@@ -20,42 +20,17 @@
 
     /***************************** Macro Definition ******************************/
         /***************************** Macro Definition ******************************/
-#ifdef CONFIG_HI3536
-	#define JPGD_IRQ_NUM				      (71)
-	#define JPGD_REG_BASEADDR			      (0x13060000)
-	#define JPGD_CRG_REG_PHYADDR		      (0x12040064)
-#elif defined CONFIG_HI3536C
+/* OpenIPC: the dies this tree builds the boot logo for */
+#if defined(CONFIG_TARGET_HI3536CV100)
 	#define JPGD_IRQ_NUM				      (66)
 	#define JPGD_REG_BASEADDR			      (0x13070000)
 	#define JPGD_CRG_REG_PHYADDR		      (0x120400d4)
-#elif defined CONFIG_HI3536DV100
+#elif defined(CONFIG_TARGET_HI3536DV100)
     #define JPGD_IRQ_NUM				      (63)
 	#define JPGD_REG_BASEADDR			      (0x13110000)
 	#define JPGD_CRG_REG_PHYADDR		      (0x120400a0)
-#elif defined CONFIG_HI3535
-    #define JPGD_IRQ_NUM				      (70)
-	#define JPGD_REG_BASEADDR			      (0x20670000)
-	#define JPGD_CRG_REG_PHYADDR		      (0x20030064)
-#elif defined CONFIG_HI3521A
-       #define JPGD_IRQ_NUM				      (66)
-	#define JPGD_REG_BASEADDR			      (0x13070000)
-	#define JPGD_CRG_REG_PHYADDR		      (0x12040054)
-#elif defined CONFIG_HI3521D
-       #define JPGD_IRQ_NUM				      (66)
-	#define JPGD_REG_BASEADDR			      (0x13070000)
-	#define JPGD_CRG_REG_PHYADDR		      (0x120400d4)
-#elif ((defined CONFIG_HI3531A) || (defined CONFIG_HI3531D))
-    #define JPGD_IRQ_NUM				      (66)
-	#define JPGD_REG_BASEADDR			      (0x13070000)
-	#define JPGD_CRG_REG_PHYADDR		      (0x120400d4)
-#elif defined(CONFIG_HI3531) || defined(CONFIG_HI3532) || defined(CONFIG_HI3521) || defined(CONFIG_HI3520A)
-    #define JPGD_IRQ_NUM				      (95)
-	#define JPGD_REG_BASEADDR			      (0x10170000)
-	#define JPGD_CRG_REG_PHYADDR		      (0x20030064)
-#elif defined CONFIG_HI3520D
-    #define JPGD_IRQ_NUM				      (74)
-	#define JPGD_REG_BASEADDR			      (0x20670000)
-	#define JPGD_CRG_REG_PHYADDR		      (0x20030064)
+#else
+#error "JPGD: unknown SoC"
 #endif
 
 	#define JPGD_CLOCK_SELECT			      0x000 			  

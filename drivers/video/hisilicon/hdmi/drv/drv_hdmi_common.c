@@ -13,6 +13,7 @@
   Author        : 
   Modification  :
 *******************************************************************************/
+#include <linux/delay.h>
 #include "drv_hdmi_common.h"
 #include "drv_hdmi_infoframe.h"
 #ifdef HDMI_BUILD_IN_BOOT
