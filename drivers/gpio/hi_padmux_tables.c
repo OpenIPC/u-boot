@@ -2248,7 +2248,7 @@ const struct hi_muxctrl hi_muxctrl_table[] = {
 
 const int hi_muxctrl_count = ARRAY_SIZE(hi_muxctrl_table);
 
-#elif defined(CONFIG_TARGET_HI3520DV100_FAMILY)
+#elif defined(CONFIG_TARGET_HI3520DV100_FAMILY) || defined(CONFIG_TARGET_HI3535)
 /*
  * No pad-mux data for the Hi3520 family yet: its pads are muxed through
  * per-peripheral IO-config registers rather than the one-nibble-per-pad
