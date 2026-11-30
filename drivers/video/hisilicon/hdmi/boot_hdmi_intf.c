@@ -427,6 +427,31 @@ static HI_VOID DispFmt2VOAttr(HI_U32 u32DispFmt, HDMI_VO_ATTR_S *pstVideoAttr)
         pstVideoAttr->enPictureAspect = HDMI_PICTURE_ASPECT_4_3;
 //        pstVideoAttr->enHvSyncPol     = HDMI_HV_SYNC_POL_HNVN;
     }
+    /*
+     * OpenIPC: the VESA modes have no CEA timing (UNKNOWN, VIC 0), and the
+     * vendor gave them ITU-601 and 4:3. The VO's graphics CSC is BT.709 at
+     * every mode, and the AVI aspect field only says 4:3 or 16:9: give
+     * those that are, and "no data" to 5:4 or 16:10.
+     */
+    if (pstVideoAttr->enVideoTiming == HDMI_VIDEO_TIMING_UNKNOWN)
+    {
+        HI_U32 i;
+
+        pstVideoAttr->enColorimetry   = HDMI_COLORIMETRY__ITU_709;
+        pstVideoAttr->enPictureAspect = HDMI_PICTURE_ASPECT_NONE;
+        for (i = 0; i < HDMI_ARRAY_SIZE(s_stFmtParamTable); i++)
+        {
+            const HDMI_FMT_PARAM_S *f = &s_stFmtParamTable[i];
+
+            if (f->u32Format != u32DispFmt)
+                continue;
+            if (f->u32HorActive * 3 == f->u32VerActive * 4)
+                pstVideoAttr->enPictureAspect = HDMI_PICTURE_ASPECT_4_3;
+            else if (f->u32HorActive * 9 == f->u32VerActive * 16)
+                pstVideoAttr->enPictureAspect = HDMI_PICTURE_ASPECT_16_9;
+            break;
+        }
+    }
     pstVideoAttr->bDEPol          = HI_FALSE;
     pstVideoAttr->bHSyncPol       = HI_FALSE;
     pstVideoAttr->bVSyncPol       = HI_FALSE;
@@ -724,7 +749,8 @@ static HI_S32 CheckVideoAttr(HDMI_VO_ATTR_S* pstVOAttr)
         return HI_FAILURE;
     }
 
-    if (pstVOAttr->enPictureAspect < HDMI_PICTURE_ASPECT_4_3 ||
+    /* OpenIPC: NONE too, for a VESA mode of another shape */
+    if (pstVOAttr->enPictureAspect < HDMI_PICTURE_ASPECT_NONE ||
         pstVOAttr->enPictureAspect > HDMI_PICTURE_ASPECT_16_9)
     {
         HDMI_BOOT_INFO("Hdmi video PictureAspect(%d) is wrong\n", pstVOAttr->enPictureAspect);
