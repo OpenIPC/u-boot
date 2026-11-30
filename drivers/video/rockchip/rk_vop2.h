@@ -8,11 +8,22 @@
 
 #include <asm/arch-rockchip/vop_rk3568.h>
 
+struct clk;
+struct display_timing;
+struct regmap;
+
 struct rk_vop2_priv {
 	void *grf;
 	void *regs;
 	int vp;
 	int layer;
+	/* the endpoint's reg: ROCKCHIP_VOP2_EP_* (rockchip,vop2.h) */
+	int ep_id;
+	/* RK3588: the VOP and VO1 GRFs */
+	struct regmap *vop_grf;
+	struct regmap *vo1_grf;
+	/* RK3588: the port's dclk runs from the HDMI PHY's PLL */
+	bool dclk_from_phy;
 };
 
 enum vop2_features {
@@ -47,7 +58,11 @@ struct rkvop2_driverdata {
 	/* block-specific setters/getters */
 	void (*enable_output)(struct udevice *dev, enum vop_modes mode, u32 port);
 	void (*set_pin_polarity)(struct udevice *dev, enum vop_modes mode, u32 port);
+	/* the video port's pixel clock; without it, clk_set_rate(dclk) */
+	int (*set_dclk)(struct udevice *dev, struct clk *dclk, int port,
+			ulong rate);
 };
+
 
 /**
  * rk_vop2_probe() - common probe implementation

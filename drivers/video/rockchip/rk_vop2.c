@@ -314,6 +314,8 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 		debug("%s(%s): no valid subnode\n", __func__, dev_read_name(dev));
 		return -EINVAL;
 	}
+	/* which of the SoC's outputs: RK3588 has two HDMIs */
+	priv->ep_id = ofnode_read_u32_default(ep_node, "reg", -1);
 
 	ret = ofnode_read_u32(ep_node, "remote-endpoint", &remote_phandle);
 	if (ret) {
@@ -414,7 +416,11 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 	}
 
 	/* Set clock rate on video port to display timings */
-	ret = clk_set_rate(&dclk, timing.pixelclock.typ);
+	if (drvdata->set_dclk)
+		ret = drvdata->set_dclk(dev, &dclk, port_id,
+					timing.pixelclock.typ);
+	else
+		ret = clk_set_rate(&dclk, timing.pixelclock.typ);
 	if (ret < 0) {
 		dev_err(dev, "Failed to set clock rate: %d\n", ret);
 		return ret;
