@@ -138,9 +138,12 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 		 */
 		if (hi_jpegd_info(jpeg, JPEG_MAX, &w, &h, &need))
 			return CMD_RET_FAILURE;
-		if (w > dw || h > dh) {
-			printf("bootlogo: JPEG %ux%u is larger than %s\n", w, h,
-			       mode);
+		/* the video layer shows even sizes, 16 and up */
+		ret = hi_disp_fits(mode, w & ~1, h & ~1);
+		if (ret) {
+			printf("bootlogo: JPEG %ux%u is %s %s\n", w, h,
+			       ret == -ERANGE ? "larger than" :
+			       "too small to show on", mode);
 			return CMD_RET_FAILURE;
 		}
 		buf = pick(base, need, &room, &hidden);
@@ -166,12 +169,17 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 			return CMD_RET_FAILURE;
 	}
 
+	/* checked above: hi_disp_start() takes the old picture away */
 	if (hi_disp_start(mode, &dw, &dh))
 		return CMD_RET_FAILURE;
 	ret = addr ? hi_disp_show_yuv(buf, w, h, stride) :
 		     hi_disp_show_argb(buf, w, h);
 	if (ret) {
 		printf("bootlogo: %ux%u cannot be shown on %s\n", w, h, mode);
+		/* not to leave the screen blank */
+		if (addr && !draw(base, dw, dh, &buf, &hidden) &&
+		    !hi_disp_show_argb(buf, dw, dh))
+			printf("bootlogo: the OpenIPC logo instead\n");
 		return CMD_RET_FAILURE;
 	}
 	printf("bootlogo: %s %ux%u on %s\n", addr ? "JPEG" : "OpenIPC logo",

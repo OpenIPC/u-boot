@@ -19,6 +19,9 @@ phys_addr_t hi_disp_buf(void);
 const char *hi_disp_mode_name(int i);
 /* a mode's size, without starting it */
 int hi_disp_mode_size(const char *mode, int *width, int *height);
+/* Whether a w x h picture (even, 16 or more) can be shown at the mode:
+ * 0, -EINVAL (too small or odd), -ERANGE (larger than the screen). */
+int hi_disp_fits(const char *mode, int w, int h);
 /* Start the output, "720p60" etc., on VGA and HDMI; the size comes back. */
 int hi_disp_start(const char *mode, int *width, int *height);
 /* Show an ARGB8888 picture (pitch width * 4), centred, on the graphics

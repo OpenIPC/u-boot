@@ -137,13 +137,30 @@ int hi_disp_start(const char *mode, int *width, int *height)
 	return 0;
 }
 
+/* whether a w x h picture can be shown at sw x sh */
+static int fits(int sw, int sh, int w, int h)
+{
+	if (w < 16 || h < 16 || (w & 1) || (h & 1))
+		return -EINVAL;
+	if (w > sw || h > sh)
+		return -ERANGE;
+	return 0;
+}
+
+int hi_disp_fits(const char *mode, int w, int h)
+{
+	int sw, sh;
+
+	return hi_disp_mode_size(mode, &sw, &sh) ?: fits(sw, sh, w, h);
+}
+
 /* the picture's place on the screen, centred, even as the layers need */
 static int place(int w, int h, int *x, int *y)
 {
-	if (!cur_w || w < 16 || h < 16 || (w & 1) || (h & 1))
-		return -EINVAL;
-	if (w > cur_w || h > cur_h)
-		return -ERANGE;
+	int ret = cur_w ? fits(cur_w, cur_h, w, h) : -EINVAL;
+
+	if (ret)
+		return ret;
 	*x = (cur_w - w) / 2 & ~1;
 	*y = (cur_h - h) / 2 & ~1;
 	return 0;
