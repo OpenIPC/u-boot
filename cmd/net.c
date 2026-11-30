@@ -49,6 +49,12 @@ U_BOOT_CMD(
 	"load file via network using TFTP protocol",
 	"[loadAddress] [[hostIPaddr:]bootfilename]"
 );
+
+U_BOOT_CMD(
+	tftp,		3,	1,	do_tftpb,
+	"alias for tftpboot",
+	"[loadAddress] [[hostIPaddr:]bootfilename]"
+);
 #endif
 
 #ifdef CONFIG_CMD_TFTPPUT
@@ -314,6 +320,10 @@ static int netboot_common(enum proto_t proto, struct cmd_tbl *cmdtp, int argc,
 		bootstage_error(BOOTSTAGE_ID_NET_LOADED);
 		return CMD_RET_SUCCESS;
 	}
+
+	/* An upload loaded nothing to boot */
+	if (IS_ENABLED(CONFIG_CMD_TFTPPUT) && proto == TFTPPUT)
+		return CMD_RET_SUCCESS;
 
 	bootstage_mark(BOOTSTAGE_ID_NET_LOADED);
 
