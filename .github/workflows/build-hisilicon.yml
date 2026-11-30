@@ -296,7 +296,8 @@ jobs:
   # Every SoC with a machine model is a hard gate on publish; the ones
   # without (hi3518ev200, hi3516ev100, hi3515av100, hi3520av100,
   # hi3521v100, hi3520dv100, hi3535, gk7201v300, gk7206v11a, gk7206v12a) have
-  # no smoke leg.
+  # no smoke leg, nor has hi3536v100 yet: qemu-hisilicon's machine for it is
+  # "hi3536", and it boots a flash image only with OpenIPC/qemu-bench#411.
   qemu_smoke:
     needs: [resolve, build, qemu]
     if: needs.resolve.outputs.needs_smoke == 'true'
