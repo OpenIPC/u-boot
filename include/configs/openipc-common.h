@@ -105,7 +105,9 @@ void hi_gpio_status(void);
 #else /* XMedia / Goke */
 #undef CONFIG_SYS_LOAD_ADDR
 #define CONFIG_SYS_LOAD_ADDR 0x42000000
+#ifndef OPENIPC_OSMEM
 #define OPENIPC_OSMEM "32M"
+#endif
 #endif
 
 #ifndef OPENIPC_BASEADDR
