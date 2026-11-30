@@ -231,7 +231,7 @@ either:
   rootfs;
 - the NOR offsets in `openipc-common.h`.
 
-## Boot logo (Hi3536DV100, Hi3536CV100, Hi3536 V100, Hi3520DV100/DV200, Hi3515AV100, Hi3535, Hi3521V100, Hi3520AV100)
+## Boot logo (Hi3536DV100, Hi3536CV100, Hi3536 V100, Hi3521DV100/Hi3520DV400, Hi3520DV100/DV200, Hi3515AV100, Hi3535, Hi3521V100, Hi3520AV100)
 
 The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 `cmd/ms_bootlogo.c`): same command, env and default.
@@ -244,6 +244,9 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   baseline JPEG decoded by the SoC's JPGD on the video layer instead.
 - The vendor's VO driver per die and its hdmi_v2 boot path drive VGA and
   HDMI together. HDMI reads no EDID; every wait (DDC, JPGD) is bounded.
+- Hi3521DV100 and Hi3520DV400 (one die) build Hi3536CV100's `hi3536c/`
+  VO and hdmi_v2 `product/hi3536c`: the vendor's hi3521d copies differ only
+  in names and the HDMI PHY reset, keyed to `CHIP_TYPE_hi3521dv100`.
 - The Hi3520D dies (the vendor's "hi3520d" U-Boot served Hi3520D and
   Hi3515A) show the drawn logo only; their vendor JPEG path is a software
   decoder. Their vendor HDMI driver is Silicon Image's non-GPL code and

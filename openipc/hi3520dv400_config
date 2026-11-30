@@ -38,3 +38,10 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 # CONFIG_CMD_UGZIP is not set
 # The first stage trains the DDR (hw_compressed/Makefile); not the command
 # CONFIG_DDR_TRAINING_V2 is not set
+
+# HDMI/VGA boot logo
+CONFIG_HI_VO=y
+CONFIG_HI_JPEGD=y
+CONFIG_CMD_HI_BOOTLOGO=y
+CONFIG_USE_PREBOOT=y
+CONFIG_PREBOOT="run showlogo"
