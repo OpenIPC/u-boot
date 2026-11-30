@@ -36,6 +36,24 @@
 
 /* bus clock from PLL registers (runtime) */
 #define HW_REG(a) (*(volatile unsigned long *)(a))
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+/*
+ * Hi3521V100/Hi3520AV100 (godarm.h): the bus runs at the APLL's output
+ * over 6 (310 MHz from 1860 MHz in both SDK tables); the timers and the
+ * UARTs at half of that (APB).
+ */
+#define get_bus_clk() ({ \
+	unsigned long pstdiv1, pstdiv2, refdiv, fbdiv, tmp_reg; \
+	tmp_reg = HW_REG(REG_CRG0_OFFSET); \
+	pstdiv1 = (tmp_reg >> 24) & 0x7; \
+	pstdiv2 = (tmp_reg >> 27) & 0x7; \
+	tmp_reg = HW_REG(REG_CRG1_OFFSET); \
+	refdiv = (tmp_reg >> 12) & 0x3f; \
+	fbdiv = tmp_reg & 0xfff; \
+	(24000000 / refdiv * fbdiv / (pstdiv1 * pstdiv2)) / 6; \
+})
+#define HI_APB_CLK                  (get_bus_clk() / 2)
+#else
 #define A9_AXI_SCALE_REG            0x20030028
 #define get_bus_clk() ({ \
 	unsigned long fbdiv, pstdiv1, pstdiv2, refdiv; \
@@ -55,16 +73,18 @@
 		busclk = foutvco / 4; \
 	busclk; \
 })
+#define HI_APB_CLK                  (get_bus_clk() / 4)
+#endif
 
 /* Timer */
 #define CFG_TIMERBASE               TIMER0_REG_BASE
 #define CFG_TIMER_CTRL              0xCA
-#define CONFIG_SYS_TIMER_RATE       (get_bus_clk() / 4 / 256)
+#define CONFIG_SYS_TIMER_RATE       (HI_APB_CLK / 256)
 #define CONFIG_SYS_TIMER_COUNTER    (CFG_TIMERBASE + REG_TIMER_VALUE)
 #define CONFIG_SYS_TIMER_COUNTS_DOWN
 
 /* PL011 Serial Configuration */
-#define CONFIG_PL011_CLOCK          (get_bus_clk() / 4)
+#define CONFIG_PL011_CLOCK          HI_APB_CLK
 #define CONFIG_PL01x_PORTS          {(void *)UART0_REG_BASE}
 #define CONFIG_CUR_UART_BASE        UART0_REG_BASE
 
