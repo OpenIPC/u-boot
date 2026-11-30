@@ -15,6 +15,12 @@
 #             which the SPL loads (CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_SECTOR)
 # all before the environment at CONFIG_ENV_OFFSET (0xfc0000).
 #
+# "build.sh <soc> ramboot" builds instead the images for a RAM boot over
+# USB from the boot ROM's maskrom mode, which write nothing to the board
+# (openipc/ramboot_config): output/u-boot-<soc>-usb471.bin (the DDR
+# init) and -usb472.bin (the SPL and u-boot.itb), e.g.
+#   rkusbboot u-boot-rk3588-usb471.bin u-boot-rk3588-usb472.bin
+#
 # The SoC's board is mainline's defconfig of it; openipc/openipc_config
 # and openipc/<soc>_config add the OpenIPC layer, the environment and the
 # boot logo.
@@ -62,20 +68,32 @@ config_value() {
 
 build_soc() {
     soc=$1
+    kind=$2
     defconfig=$(board_defconfig "${soc}")
     [ -n "${defconfig}" ] || { echo "${soc}: not a supported SoC" >&2; return 1; }
-    builddir=output/build-${soc}
+    builddir=output/build-${soc}${kind:+-${kind}}
     rm -rf "${builddir}"
     mkdir -p "${builddir}"
     {
         cat "configs/${defconfig}" openipc/openipc_config \
             "openipc/${soc}_config"
+        [ "${kind}" = ramboot ] && cat openipc/ramboot_config
         echo "CONFIG_PRODUCT_SOC=\"${soc}\""
     } > "${builddir}/.config"
     make O="${builddir}" olddefconfig </dev/null >/dev/null || return 1
     make O="${builddir}" -j"$(nproc)" \
         BL31="$(pwd)/$(bl31_blob "${soc}")" \
         ROCKCHIP_TPL="$(pwd)/$(ddr_blob "${soc}")" </dev/null || return 1
+
+    if [ "${kind}" = ramboot ]; then
+        for n in 471 472; do
+            cp "${builddir}/u-boot-rockchip-usb${n}.bin" \
+                "output/u-boot-${soc}-usb${n}.bin" || return 1
+        done
+        printf '%s: output/u-boot-%s-usb471.bin, -usb472.bin (RAM boot)\n' \
+            "${soc}" "${soc}"
+        return 0
+    fi
 
     bin=${builddir}/u-boot-rockchip.bin
     [ -f "${bin}" ] || { echo "${soc}: no u-boot-rockchip.bin" >&2; return 1; }
@@ -95,12 +113,19 @@ build_soc() {
 
 ALL_SOCS="rk3588 rk3568"
 
-SOCS="$*"
+KIND=
+SOCS=
+for arg in "$@"; do
+    case "${arg}" in
+        ramboot) KIND=ramboot ;;
+        *) SOCS="${SOCS} ${arg}" ;;
+    esac
+done
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
 
 rc=0
 for soc in ${SOCS}; do
-    build_soc "${soc}" || { echo "build failed for ${soc}" >&2; rc=1; }
+    build_soc "${soc}" "${KIND}" || { echo "build failed for ${soc}" >&2; rc=1; }
 done
 
 exit ${rc}

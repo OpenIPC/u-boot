@@ -1,0 +1,11 @@
+# RAM boot over USB from the boot ROM's maskrom mode, for a board whose
+# storage must not be touched (build.sh <soc> ramboot): the DDR init
+# (u-boot-rockchip-usb471.bin) and the SPL with u-boot.itb
+# (u-boot-rockchip-usb472.bin), loaded with rkusbboot, rkflashtool or
+# (through rkbin's boot_merger) rkdeveloptool / rockusb.
+CONFIG_ROCKCHIP_MASKROM_IMAGE=y
+# Booted from RAM, mainline's mmc_get_env_dev() falls back to this index:
+# an MMC device these boards do not have, so no environment is read from
+# the eMMC or the card and none is saved to them (openipc_helper() saves
+# the default one only where it finds a blank area).
+CONFIG_ENV_MMC_DEVICE_INDEX=9
