@@ -63,6 +63,7 @@ directories. Mainline U-Boot has no counterpart for them.
 | Signed boot-image packers (GSL + DDR table + U-Boot), one per SDK generation | `image_tool/` (cv610/cv608, prebuilt `input/gsl.bin`), `image_tool_hi3519dv500/` |
 | GSL first-stage sources. `gsl/` (cv6xx) is **not built**: those images use the prebuilt `image_tool/input/gsl.bin`. `gsl_hi3519dv500/` is built into `image_tool_hi3519dv500/input/gsl.bin` | `gsl/`, `gsl_hi3519dv500/` |
 | Vendored host tools | `extras/gzip-1.11` (built by `build.sh`) |
+| Boot logo on HDMI/VGA, NVR SoCs (`HI_VO`, see "Boot logo" below) | `drivers/video/hisilicon/` (vendor VO per die, `hdmi/` = trimmed hdmi_v2, `jpegd/`), `cmd/hi_bootlogo.c`, `include/hi_disp.h` |
 | OpenIPC's own per-SoC inputs | `openipc/`: config fragments and reginfo; `reginfo/` holds the cv6xx and hi3519dv500 DDR tables |
 
 ### Mainline files we patched
@@ -224,6 +225,29 @@ either:
 - the NAND layout `768k(boot),256k(env),-(ubi)`, with the kernel inside the
   rootfs;
 - the NOR offsets in `openipc-common.h`.
+
+## Boot logo (Hi3536DV100, Hi3536CV100)
+
+The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
+`cmd/ms_bootlogo.c`): same command, env and default.
+
+- `preboot=run showlogo`, `showlogo=bootlogo`: the OpenIPC logo, drawn at
+  the output's size (`hi_logo.c`, outlines in `hi_logo_paths.h` from
+  `openipc/tools/logo/gen-logo.py ... hi`), on the graphics layer that is
+  Linux's fb0, as ARGB8888. `$dispmode` picks the mode (720p60 by
+  default); `setenv showlogo true` turns it off; `bootlogo <addr>` shows a
+  baseline JPEG decoded by the SoC's JPGD on the video layer instead.
+- The vendor's VO driver per die and its hdmi_v2 boot path drive VGA and
+  HDMI together. HDMI reads no EDID; every wait (DDC, JPGD) is bounded.
+- The picture is in the top 8 MiB of DRAM: `board_get_usable_ram_top()`
+  keeps U-Boot below it, and it is the end of the MMZ that
+  `load_hisilicon` gives the media heap (`mem=${osmem}` is the bottom).
+- `board_quiesce_devices()` turns VO and HDMI off before Linux: the
+  vendor `open_vou` skips programming the output mode of a device it finds
+  enabled ("Vo device has enabled in uboot").
+- `HI_VO`, `HI_JPEGD`, `CMD_HI_BOOTLOGO`, `USE_PREBOOT` in
+  `openipc/<soc>_config`; `showlogo`/`preboot` are added to a saved env
+  that lacks them, without saving (`openipc_helper()`).
 
 ## Conventions
 

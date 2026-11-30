@@ -40,3 +40,10 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 
 # The split NOR layout: the kernel (OpenIPC/linux hisilicon-hi3536cv100)
 # divides one firmware partition from its own device tree.
+
+# HDMI/VGA boot logo
+CONFIG_HI_VO=y
+CONFIG_HI_JPEGD=y
+CONFIG_CMD_HI_BOOTLOGO=y
+CONFIG_USE_PREBOOT=y
+CONFIG_PREBOOT="run showlogo"
