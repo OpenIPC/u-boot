@@ -3,9 +3,9 @@
  * HiSilicon NVR display for a boot logo: the VO device that drives HDMI and
  * VGA started at one output mode with the vendor's VO driver (the SoC's
  * vou.c, from its U-Boot 2010.06 startvo/startgx/startvl commands), the
- * HDMI transmitter with the vendor's hdmi_v2 boot path, and one picture on
- * the graphics layer (the drawn logo, ARGB8888) or the video layer (a
- * JPEG, YUV 4:2:0).
+ * HDMI transmitter with the vendor's hdmi_v2 boot path (Hi3536) or
+ * hi3520d_hdmi.c (Hi3520D), and one picture on the graphics layer (the
+ * drawn logo, ARGB8888) or the video layer (a JPEG, YUV 4:2:0).
  *
  *   SoC          device       graphics layer    video layer
  *   Hi3536DV100  DHD (dev 0)  G4 (Linux fb0)    VHD1
@@ -13,14 +13,15 @@
  *   Hi3520D      DHD0         G0 (Linux fb0)    -   (Hi3520DV100/DV200,
  *                                                    Hi3515AV100)
  *
- * The Hi3520D shows it on VGA only: its vendor HDMI driver is Silicon
- * Image's code, which may not be distributed, so it is not here.
+ * The Hi3520D's HDMI transmitter is a Silicon Image core whose vendor
+ * driver may not be distributed; hi3520d_hdmi.c starts it instead, written
+ * from public sources (HI3520D_HDMI; Hi3515AV100 is VGA only).
  *
  * Nothing here waits on the hardware without a bound: the VO driver only
  * writes registers (its one wait is a fixed 25 ms for the last frame after
- * the device is turned off), and the HDMI boot path reads no EDID and
- * waits on DDC with the vendor's millisecond bounds, so a missing monitor
- * only means nobody sees the picture.
+ * the device is turned off), and the HDMI boot paths read no EDID and
+ * wait on DDC (Hi3536) or the pixel clock (Hi3520D) with millisecond
+ * bounds, so a missing monitor only means nobody sees the picture.
  */
 #include <common.h>
 #include <asm/global_data.h>
@@ -42,7 +43,7 @@ DECLARE_GLOBAL_DATA_PTR;
 #include "hi3520d/hi3520d_vo.h"
 #define HI_VO_DEV	VOU_DEV_DHD0
 #define HI_VO_VIDEO	0	/* graphics only */
-#define HI_VO_HDMI	0	/* VGA only: see below */
+#define HI_VO_HDMI	IS_ENABLED(CONFIG_HI3520D_HDMI)
 #endif
 
 /* the vendor's vou.c and boot_hdmi_intf.c */
@@ -58,22 +59,26 @@ int start_videolayer(unsigned int layer, unsigned int addr,
 int stop_videolayer(unsigned int layer);
 int hdmi_display(unsigned int vosync, unsigned int input, unsigned int output);
 void hdmi_stop(void);
+/* hi3520d_hdmi.c */
+int hi3520d_hdmi_start(int vic, int aspect);
+void hi3520d_hdmi_stop(void);
 
 /* HI_HDMI_VIDEO_MODE_YCBCR444, in and out, as the vendor's startvo */
 #define HDMI_YCBCR444	2
 
+/* vic, aspect: the AVI InfoFrame's (Hi3520D); aspect 1 4:3, 2 16:9 */
 static const struct hi_disp_mode {
 	const char *name;
 	u16 width, height;
-	u8 sync;
+	u8 sync, vic, aspect;
 } modes[] = {
-	{ "720p60",	1280,	720,	VO_OUTPUT_720P60 },
-	{ "720p50",	1280,	720,	VO_OUTPUT_720P50 },
-	{ "1080p60",	1920,	1080,	VO_OUTPUT_1080P60 },
-	{ "1080p50",	1920,	1080,	VO_OUTPUT_1080P50 },
-	{ "1280x1024",	1280,	1024,	VO_OUTPUT_1280x1024_60 },
-	{ "1024x768",	1024,	768,	VO_OUTPUT_1024x768_60 },
-	{ "1440x900",	1440,	900,	VO_OUTPUT_1440x900_60 },
+	{ "720p60",	1280,	720,	VO_OUTPUT_720P60,	4,	2 },
+	{ "720p50",	1280,	720,	VO_OUTPUT_720P50,	19,	2 },
+	{ "1080p60",	1920,	1080,	VO_OUTPUT_1080P60,	16,	2 },
+	{ "1080p50",	1920,	1080,	VO_OUTPUT_1080P50,	31,	2 },
+	{ "1280x1024",	1280,	1024,	VO_OUTPUT_1280x1024_60,	0,	0 },
+	{ "1024x768",	1024,	768,	VO_OUTPUT_1024x768_60,	0,	1 },
+	{ "1440x900",	1440,	900,	VO_OUTPUT_1440x900_60,	0,	0 },
 };
 
 static int cur_w, cur_h;
@@ -105,6 +110,26 @@ int hi_disp_mode_size(const char *mode, int *width, int *height)
 	return 0;
 }
 
+static int hdmi_start(const struct hi_disp_mode *m)
+{
+#if defined(CONFIG_HI3520D_HDMI)
+	return hi3520d_hdmi_start(m->vic, m->aspect);
+#elif HI_VO_HDMI
+	return hdmi_display(m->sync, HDMI_YCBCR444, HDMI_YCBCR444);
+#else
+	return -ENOSYS;
+#endif
+}
+
+static void hdmi_off(void)
+{
+#if defined(CONFIG_HI3520D_HDMI)
+	hi3520d_hdmi_stop();
+#elif HI_VO_HDMI
+	hdmi_stop();
+#endif
+}
+
 int hi_disp_start(const char *mode, int *width, int *height)
 {
 	const struct hi_disp_mode *m = mode_find(mode);
@@ -119,8 +144,7 @@ int hi_disp_start(const char *mode, int *width, int *height)
 	cur_w = m->width;
 	cur_h = m->height;
 	/* VGA runs without it: a failed HDMI start is not fatal */
-	if (HI_VO_HDMI &&
-	    hdmi_display(m->sync, HDMI_YCBCR444, HDMI_YCBCR444))
+	if (HI_VO_HDMI && hdmi_start(m))
 		printf("bootlogo: HDMI did not start, VGA only\n");
 	*width = cur_w;
 	*height = cur_h;
@@ -184,7 +208,7 @@ void hi_disp_stop(void)
 		stop_videolayer(0);
 	gfx_on = video_on = false;
 	if (HI_VO_HDMI)
-		hdmi_stop();
+		hdmi_off();
 	stop_vo(HI_VO_DEV);
 	cur_w = cur_h = 0;
 }
