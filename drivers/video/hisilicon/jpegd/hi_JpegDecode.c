@@ -185,7 +185,7 @@ int Jpeg_HDEDC_Uboot(void)
 
      JPEG_HDEC_WriteReg((HI_CHAR *)JPGD_REG_BASEADDR, JPGD_REG_SAMPLINGFACTOR,
      SampRate_Y_H << 20 | SampRate_Y_V<< 16 | SampRate_U_H << 12 | 
-     SampRate_U_V<< 8 | SampRate_V_V<< 4 | SampRate_V_V
+     SampRate_U_V<< 8 | SampRate_V_H<< 4 | SampRate_V_V
      );       
  
     for(l = 0; l < 64; l++)
