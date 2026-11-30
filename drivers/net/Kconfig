@@ -861,13 +861,14 @@ config NET_HIGMACV300
 
 config NET_STMMAC_HI3536
 	bool "Hisilicon Hi3536 STMMAC (Synopsys GMAC with TNK TOE)"
-	depends on (TARGET_HI3536V100 || TARGET_HI3535) && !DM_ETH
+	depends on (TARGET_HI3536V100 || TARGET_HI3535 || TARGET_HI3521V100_FAMILY) && !DM_ETH
 	select MII
 	help
 	  The two gigabit MACs of the Hi3536 V100, a Synopsys GMAC behind
 	  HiSilicon's TNK TOE wrapper sharing one MDIO bus (the SDK U-Boot's
 	  drivers/net/stmmac). Also the Hi3535's two, the same block
-	  (sys_hi3535.c).
+	  (sys_hi3535.c), and the one MAC of the same block on the
+	  Hi3521V100/Hi3520AV100 (sys_godarm.c, STMMAC_SINGLE_MAC).
 
 config SFV300_ETH
 	bool "Fast Ethernet Controller"

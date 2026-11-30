@@ -14,6 +14,8 @@
 #include "mdio.h"
 #if defined(CONFIG_TARGET_HI3535)
 #include "sys_hi3535.h"
+#elif defined(CONFIG_TARGET_HI3521V100_FAMILY)
+#include "sys_godarm.h"
 #else
 #include "sys_hi3536.h"
 #endif

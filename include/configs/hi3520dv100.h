@@ -134,6 +134,19 @@
 #endif
 #endif
 
+/*
+ * The godarm GMAC: a Synopsys GMAC behind the TNK TOE at 0x101c0000, one
+ * MAC, an RGMII PHY at 1 (godarm.h's STMMAC_* and STMMAC_SINGLE_MAC)
+ */
+#ifdef CONFIG_NET_STMMAC_HI3536
+#define CONFIG_TNK
+#define STMMAC_SINGLE_MAC
+#define CFG_CLK_BUS                 get_bus_clk()
+#define STMMAC_GMACADDR             0x101c0000
+#define STMMAC_DMAADDR              (STMMAC_GMACADDR + 0x1000)
+#define STMMAC_PHYADDR0             1
+#endif
+
 /* USB OHCI */
 #ifdef CONFIG_USB_OHCI_NEW
 #define CONFIG_SYS_USB_OHCI_REGS_BASE   0x100a0000
