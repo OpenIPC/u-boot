@@ -1,0 +1,15 @@
+if TARGET_HI3521DV100 || TARGET_HI3520DV400
+
+config SYS_BOARD
+	default "hi3521d"
+
+config SYS_VENDOR
+	default "hisilicon"
+
+config SYS_SOC
+	default "hi3521d"
+
+config SYS_CONFIG_NAME
+	default "hi3521dv100"
+
+endif

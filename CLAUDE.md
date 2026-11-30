@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this branch is
 
-`openipc-hisilicon` is OpenIPC's U-Boot for 38 HiSilicon and Goke IP-camera
+`openipc-hisilicon` is OpenIPC's U-Boot for 40 HiSilicon and Goke IP-camera
 SoCs. It is **mainline U-Boot v2022.10** with HiSilicon/XMedia vendor SDK code
 grafted on, plus OpenIPC's own boot layer. CI and user-facing docs live on the
 `openipc` branch:

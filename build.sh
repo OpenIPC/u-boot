@@ -251,10 +251,12 @@ build_nor_ddr() {
     cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${soc}-nand.bin || return 1
 }
 
-# hi3519v101/av200, hi3520, hi3536, hi3516a, hi3518ev100: NOR, reg_info splice
+# hi3519v101/av200, hi3520, hi3536, hi3521d, hi3516a, hi3518ev100: NOR,
+# reg_info splice; plus SPI NAND when the third argument is "nand"
 build_nor_splice() {
     soc=$1
     out=$2
+    flash=$3
     mkflags
 
     rm -rf ${BOOT_BUILDDIR}
@@ -267,6 +269,17 @@ build_nor_splice() {
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
     make ${MAKE_OPTS} u-boot-z.bin </dev/null && \
     cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${soc}-nor.bin || return 1
+    [ "${flash}" = nand ] || return 0
+    # NAND: the same first stage; clean it so it packs the new u-boot.bin
+    make ${MAKE_OPTS} u-boot-z.clean </dev/null >/dev/null && \
+    cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config && \
+    echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
+    make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
+    make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
+    make ${MAKE_OPTS} u-boot-z.bin </dev/null && \
+    cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${soc}-nand.bin || return 1
 }
 
 # Goke/XMedia family: NOR + NAND
@@ -368,6 +381,8 @@ build_soc() {
             build_nor_splice ${soc} u-boot-hi3536c.bin ;;
         hi3536dv100)
             build_nor_splice ${soc} u-boot-hi3536dv100.bin ;;
+        hi3521dv100|hi3520dv400)
+            build_nor_splice ${soc} u-boot-hi3521d.bin nand ;;
         hi3516av100|hi3516dv100)
             build_nor_splice ${soc} u-boot-hi3516a.bin ;;
         hi3518av100|hi3518cv100|hi3518ev100|hi3516cv100)
@@ -393,6 +408,7 @@ ALL_SOCS="hi3516cv500 hi3516dv300 hi3516av300 \
           hi3516av200 hi3519v101 \
           hi3515av100 hi3520av100 hi3520dv100 hi3520dv200 \
           hi3536cv100 hi3536dv100 \
+          hi3521dv100 hi3520dv400 \
           hi3516av100 hi3516dv100 \
           hi3518av100 hi3518cv100 hi3518ev100 hi3516cv100 \
           gk7201v200 gk7201v300 gk7205v200 gk7205v300 gk7202v300 gk7605v100 \
