@@ -62,6 +62,16 @@ config DISPLAY_ROCKCHIP_HDMI
 	help
 	  This enables High-Definition Multimedia Interface display support.
 
+config DISPLAY_ROCKCHIP_HDMI_QP
+	bool "RK3588 HDMI (DW HDMI QP)"
+	depends on VIDEO_ROCKCHIP && ROCKCHIP_RK3588
+	select PHY_ROCKCHIP_SAMSUNG_HDPTX
+	select DM_RESET
+	help
+	  The RK3588's HDMI outputs, Synopsys DW HDMI QP TX with the Samsung
+	  HDPTX PHY, in TMDS mode at a fixed mode (no EDID): enough for a
+	  boot logo (CMD_RK_BOOTLOGO).
+
 config DISPLAY_ROCKCHIP_MIPI
 	bool "MIPI Port"
 	depends on VIDEO_ROCKCHIP
