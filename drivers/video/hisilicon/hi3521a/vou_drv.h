@@ -19,7 +19,7 @@
 #define __VOU_DRV_H__
 
 #include "hi_type.h"
-#include <hi3521a_vo.h>
+#include "hi3521a_vo.h"
 #include "vou_def.h"
 
 #ifdef __cplusplus

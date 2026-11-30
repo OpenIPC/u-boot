@@ -18,14 +18,16 @@
  *   Hi3535       DHD0         G0 (Linux fb0)    -
  *   godarm       DHD0         G0 (Linux fb0)    -   (Hi3521V100,
  *                                                    Hi3520AV100)
+ *   Hi3521A      DHD (dev 0)  G4 (Linux fb0)    VHD1 (and Hi3520DV300)
  *
- * The Hi3520D's and the Hi3535's HDMI transmitter is a Silicon Image core
- * whose vendor driver may not be distributed; hi3520d_hdmi.c starts it
- * instead, written from public sources (HI3520D_HDMI, on all three Hi3520D
- * dies and the Hi3535). The godarm die, which the Hi3520D was derived
- * from, has the same core at another address, and the same vendor HDMI
- * driver. The Hi3536 V100's is another Silicon Image core under the same
- * terms, with no replacement yet: VGA only there.
+ * The HDMI transmitter of the Hi3520D, the Hi3535 and the Hi3521A die is a
+ * Silicon Image core whose vendor driver may not be distributed;
+ * hi3520d_hdmi.c starts it instead, written from public sources
+ * (HI3520D_HDMI, on all three Hi3520D dies, the Hi3535 and the Hi3521A die).
+ * The godarm die, which the Hi3520D was derived from, has the same core at
+ * another address, and the same vendor HDMI driver. The Hi3536 V100's is
+ * another Silicon Image core under the same terms, with no replacement
+ * yet: VGA only there.
  *
  * Nothing here waits on the hardware without a bound: the VO driver only
  * writes registers (its one wait is a fixed 25 ms for the last frame after
@@ -70,6 +72,11 @@ DECLARE_GLOBAL_DATA_PTR;
 #include "hi3535/hi3535_vo.h"
 #define HI_VO_DEV	VOU_DEV_DHD0
 #define HI_VO_VIDEO	0	/* the vendor's vou.c has no startvl */
+#define HI_VO_HDMI	IS_ENABLED(CONFIG_HI3520D_HDMI)
+#elif defined(CONFIG_TARGET_HI3521A_FAMILY)
+#include "hi3521a/hi3521a_vo.h"
+#define HI_VO_DEV	VOU_DEV_DHD1	/* the vendor's name for device 0 */
+#define HI_VO_VIDEO	1
 #define HI_VO_HDMI	IS_ENABLED(CONFIG_HI3520D_HDMI)
 #endif
 
