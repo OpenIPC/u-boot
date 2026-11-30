@@ -6,6 +6,11 @@
 # scripts: the ROM runs the one whose package ID (+0x10) is the chip's
 # (PMU 0x004) -- 512 Mbit and 1 Gbit in the package, external DDR3 -- and
 # then starts U-Boot (type 0x10) in DDR.
+# DDR0 and DDR2 are 0xfc0 here, their 252 entries. The camera's header
+# gave them 0x1080, eight zero entries more, which took a second 4 KiB
+# sector each. The other five scripts end on the same entry with no zero
+# padding after it, so the ROM goes by the record size. Without the
+# padding U-Boot starts at 0x8000, not 0xa000.
 root 32424c2a4f41424401000000010000000700000000030000aa5555aa00000000
 root 0000000000000000ffffffffffffffffffffffffffffffffffffffffffffffff
 root ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
@@ -14,7 +19,7 @@ root ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 root ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 root ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 root ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-param name=DDR0 pid=0x7850f comp=0x0 osz=0x0 w1c=0x0 load=0x10000800 entry=0x10000800 type=0x43 w38=0x1a w3c=0x0 size=0x1080
+param name=DDR0 pid=0x7850f comp=0x0 osz=0x0 w1c=0x0 load=0x10000800 entry=0x10000800 type=0x43 w38=0x1a w3c=0x0 size=0xfc0
   f000000c 00000001 00000000 5
   f0000014 4200003a 00000010 3
   f0000014 0200003a 00000010 3
@@ -516,7 +521,7 @@ param name=DDR1 pid=0x7850e comp=0x0 osz=0x0 w1c=0x0 load=0x10000800 entry=0x100
   f000005c 7f000000 00000000 4
   f0000308 00100010 00000000 3
   f0000300 ffe7ffff 00000000 3
-param name=DDR2 pid=0x7850b comp=0x0 osz=0x0 w1c=0x0 load=0x10000800 entry=0x10000800 type=0x43 w38=0x1b w3c=0x0 size=0x1080
+param name=DDR2 pid=0x7850b comp=0x0 osz=0x0 w1c=0x0 load=0x10000800 entry=0x10000800 type=0x43 w38=0x1b w3c=0x0 size=0xfc0
   f000000c 00000001 00000000 5
   f0000014 4200003a 00000010 3
   f0000014 0200003a 00000010 3
