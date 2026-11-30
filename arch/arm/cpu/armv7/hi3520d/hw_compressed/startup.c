@@ -75,8 +75,12 @@ void start_armboot(void)
 		while (len--)
 			*d++ = *s++;
 	}
-	dcache_disable();
-
+	/*
+	 * No dcache_disable() here: clearing SCTLR.C before the clean leaves
+	 * dirty lines that stop_mmu() would then write back over stack the CPU
+	 * has since written uncached. stop_mmu() cleans and invalidates with
+	 * the cache still on, then turns off the D-cache and MMU together.
+	 */
 	stop_mmu();
 
 	entry();

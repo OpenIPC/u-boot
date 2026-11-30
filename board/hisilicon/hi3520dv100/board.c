@@ -92,6 +92,15 @@ int dram_init(void)
 
 int timer_init(void)
 {
+	/*
+	 * Clock timers 0-3 from the bus clock, not the 3 MHz reference
+	 * (SC_CTRL TIMEREN0OV/1OV/2OV). The 3.0.8 kernel takes the bus clock
+	 * for granted: left at 3 MHz, its time runs ~27x slow.
+	 */
+	writel(readl(SYS_CTRL_REG_BASE + REG_SC_CTRL) |
+	       (1 << 16) | (1 << 18) | (1 << 20),
+	       SYS_CTRL_REG_BASE + REG_SC_CTRL);
+
 	writel(0, CFG_TIMERBASE + REG_TIMER_CONTROL);
 	writel(~0, CFG_TIMERBASE + REG_TIMER_RELOAD);
 	/* 32 bit, periodic, 256 divider */
