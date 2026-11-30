@@ -96,6 +96,13 @@
 #define CONFIG_MAC1_PHY_RESET_GPIO_DATA     1
 #endif
 
+/*
+ * Linux's share of DRAM: the SDK's (its kernel CONFIG_CMDLINE and
+ * load3536 give the OS 128M); with 32M the MPP modules' load runs the
+ * kernel out of memory.
+ */
+#define OPENIPC_OSMEM               "128M"
+
 #include "openipc-common.h"
 
 #endif /* __HI3536V100_H */
