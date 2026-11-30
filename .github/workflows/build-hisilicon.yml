@@ -236,7 +236,7 @@ jobs:
           if-no-files-found: error
 
   # Build qemu-system-arm and -aarch64 once and share them with every smoke
-  # leg (31 SoCs; hi3519dv500 is the aarch64 one).
+  # leg (33 SoCs; hi3519dv500 is the aarch64 one).
   qemu:
     needs: resolve
     if: needs.resolve.outputs.needs_qemu == 'true'
