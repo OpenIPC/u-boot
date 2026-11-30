@@ -20,7 +20,7 @@
 
 #include "hi_type.h"
 //#include <hi35xx_vo.h>
-#include <hi3520d_vo.h>
+#include "hi3520d_vo.h"
 #ifdef __cplusplus
 #if __cplusplus
     extern "C"{

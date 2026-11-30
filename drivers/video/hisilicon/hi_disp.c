@@ -10,6 +10,11 @@
  *   SoC          device       graphics layer    video layer
  *   Hi3536DV100  DHD (dev 0)  G4 (Linux fb0)    VHD1
  *   Hi3536CV100  DHD0         G0 (Linux fb0)    VHD0
+ *   Hi3520D      DHD0         G0 (Linux fb0)    -   (Hi3520DV100/DV200,
+ *                                                    Hi3515AV100)
+ *
+ * The Hi3520D shows it on VGA only: its vendor HDMI driver is Silicon
+ * Image's code, which may not be distributed, so it is not here.
  *
  * Nothing here waits on the hardware without a bound: the VO driver only
  * writes registers (its one wait is a fixed 25 ms for the last frame after
@@ -26,9 +31,18 @@ DECLARE_GLOBAL_DATA_PTR;
 #if defined(CONFIG_TARGET_HI3536DV100)
 #include "hi3536dv100/hi3536dv100_vo.h"
 #define HI_VO_DEV	VOU_DEV_DHD1
+#define HI_VO_VIDEO	1	/* the vendor's vou.c has startvl */
+#define HI_VO_HDMI	1
 #elif defined(CONFIG_TARGET_HI3536CV100)
 #include "hi3536c/hi3536c_vo.h"
 #define HI_VO_DEV	VOU_DEV_DHD0
+#define HI_VO_VIDEO	1
+#define HI_VO_HDMI	1
+#elif defined(CONFIG_TARGET_HI3520DV100_FAMILY)
+#include "hi3520d/hi3520d_vo.h"
+#define HI_VO_DEV	VOU_DEV_DHD0
+#define HI_VO_VIDEO	0	/* graphics only */
+#define HI_VO_HDMI	0	/* VGA only: see below */
 #endif
 
 /* the vendor's vou.c and boot_hdmi_intf.c */
@@ -99,12 +113,14 @@ int hi_disp_start(const char *mode, int *width, int *height)
 		return -EINVAL;
 	hi_disp_stop();
 	set_vobg(HI_VO_DEV, 0x000000);		/* black around a small picture */
-	if (start_vo(HI_VO_DEV, VO_INTF_VGA | VO_INTF_HDMI, m->sync))
+	if (start_vo(HI_VO_DEV, HI_VO_HDMI ? VO_INTF_VGA | VO_INTF_HDMI :
+		     VO_INTF_VGA, m->sync))
 		return -EIO;
 	cur_w = m->width;
 	cur_h = m->height;
 	/* VGA runs without it: a failed HDMI start is not fatal */
-	if (hdmi_display(m->sync, HDMI_YCBCR444, HDMI_YCBCR444))
+	if (HI_VO_HDMI &&
+	    hdmi_display(m->sync, HDMI_YCBCR444, HDMI_YCBCR444))
 		printf("bootlogo: HDMI did not start, VGA only\n");
 	*width = cur_w;
 	*height = cur_h;
@@ -129,7 +145,7 @@ int hi_disp_show_argb(phys_addr_t argb, int w, int h)
 
 	if (ret)
 		return ret;
-	if (video_on)
+	if (HI_VO_VIDEO && video_on)
 		stop_videolayer(0);
 	video_on = false;
 	start_gx(0, argb, w * 4, x, y, w, h);
@@ -141,12 +157,16 @@ int hi_disp_show_yuv(phys_addr_t luma, int w, int h, int stride)
 {
 	int x, y, ret = place(w & ~1, h & ~1, &x, &y);
 
+	if (!HI_VO_VIDEO)
+		return -ENOSYS;
+
 	if (ret)
 		return ret;
 	if (gfx_on)
 		stop_gx(0);
 	gfx_on = false;
-	start_videolayer(0, luma, stride, x, y, w & ~1, h & ~1);
+	if (HI_VO_VIDEO)
+		start_videolayer(0, luma, stride, x, y, w & ~1, h & ~1);
 	video_on = true;
 	return 0;
 }
@@ -157,10 +177,11 @@ void hi_disp_stop(void)
 		return;
 	if (gfx_on)
 		stop_gx(0);
-	if (video_on)
+	if (HI_VO_VIDEO && video_on)
 		stop_videolayer(0);
 	gfx_on = video_on = false;
-	hdmi_stop();
+	if (HI_VO_HDMI)
+		hdmi_stop();
 	stop_vo(HI_VO_DEV);
 	cur_w = cur_h = 0;
 }
