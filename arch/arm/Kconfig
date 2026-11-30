@@ -2256,6 +2256,12 @@ config TARGET_HI3520DV100
 	help
 	  Support for HiSilicon Hi3520DV100 platform.
 
+config TARGET_HI3535
+	bool "Support HI3535"
+	select CPU_V7A
+	help
+	  Support for HiSilicon Hi3535 platform (Cortex-A9 NVR).
+
 config TARGET_HI3536CV100
 	bool "Support HI3536CV100"
 	select CPU_V7A
@@ -2616,6 +2622,7 @@ source "board/hisilicon/hi3536dv100/Kconfig"
 source "board/hisilicon/hi3536v100/Kconfig"
 source "board/hisilicon/hi3536c/Kconfig"
 source "board/hisilicon/hi3520dv100/Kconfig"
+source "board/hisilicon/hi3535/Kconfig"
 source "board/hisilicon/hi3519v101/Kconfig"
 source "board/hisilicon/hi3516av200/Kconfig"
 source "board/hisilicon/hi3516cv300/Kconfig"
