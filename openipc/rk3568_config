@@ -3,3 +3,9 @@
 CONFIG_SYS_CONFIG_NAME="openipc_rk3568"
 # The vendor kernel's device tree, as the firmware's SD image names it
 CONFIG_DEFAULT_FDT_FILE="rk3568-nanopi-r5c.dtb"
+# HDMI (VOP2 VP0): DW HDMI with its own PHY; the PHY supplies come from
+# the RK809
+CONFIG_DISPLAY_ROCKCHIP_HDMI=y
+CONFIG_DM_PMIC=y
+CONFIG_PMIC_RK8XX=y
+CONFIG_REGULATOR_RK8XX=y

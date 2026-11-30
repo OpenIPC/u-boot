@@ -81,3 +81,25 @@ CONFIG_CMD_NET=y
 CONFIG_CMD_DHCP=y
 CONFIG_CMD_TFTPBOOT=y
 CONFIG_CMD_PING=y
+
+# Boot logo on HDMI: VOP2 and the board's HDMI, the bootlogo command, from
+# preboot (showlogo); taken down before Linux starts (VIDEO_REMOVE)
+CONFIG_VIDEO=y
+CONFIG_DISPLAY=y
+CONFIG_VIDEO_ROCKCHIP=y
+CONFIG_VIDEO_ROCKCHIP_MAX_XRES=1920
+CONFIG_VIDEO_ROCKCHIP_MAX_YRES=1080
+CONFIG_VIDEO_REMOVE=y
+# No U-Boot logo or splash at probe, and no graphical boot menu (whose
+# code wants the U-Boot logo)
+# CONFIG_VIDEO_LOGO is not set
+# CONFIG_SPLASH_SCREEN is not set
+# CONFIG_BOOTSTD_MENU is not set
+# CONFIG_EXPO is not set
+CONFIG_BMP=y
+CONFIG_BMP_24BPP=y
+CONFIG_BMP_32BPP=y
+CONFIG_VIDEO_BMP_GZIP=y
+CONFIG_CMD_RK_BOOTLOGO=y
+CONFIG_USE_PREBOOT=y
+CONFIG_PREBOOT="run showlogo"

@@ -3,3 +3,7 @@
 CONFIG_SYS_CONFIG_NAME="openipc_rk3588"
 # The vendor kernel's device tree, as the firmware's SD image names it
 CONFIG_DEFAULT_FDT_FILE="rk3588-orangepi-5-plus.dtb"
+# HDMI0 (VOP2 VP0): DW HDMI QP and the Samsung HDPTX PHY
+CONFIG_PHY=y
+CONFIG_PHY_ROCKCHIP_SAMSUNG_HDPTX=y
+CONFIG_DISPLAY_ROCKCHIP_HDMI_QP=y
