@@ -300,8 +300,25 @@ void hi_gpio_status(void);
 
 #define CONFIG_BOOTCOMMAND "run bootflash"
 
+/*
+ * Boot logo (HiSilicon NVRs, CONFIG_CMD_HI_BOOTLOGO), from preboot, as on
+ * SigmaStar's SSR621Q: the OpenIPC logo drawn by bootlogo. To show a JPEG
+ * instead, load it into RAM and pass its address, e.g.
+ *   setenv showlogo 'tftp ${baseaddr} logo.jpg && bootlogo ${baseaddr} || bootlogo'
+ * "setenv showlogo true" turns the logo off; $dispmode picks the mode.
+ * The kernel's command line does not change either way.
+ */
+#ifdef CONFIG_CMD_HI_BOOTLOGO
+#define OPENIPC_ENV_LOGO \
+	"showlogo=bootlogo\0"
+#else
+#define OPENIPC_ENV_LOGO ""
+#endif
+
+/* OPENIPC_ENV_MEDIUM ends in bootargs, with no NUL: it stays last */
 #define CONFIG_EXTRA_ENV_SETTINGS \
 	OPENIPC_ENV_COMMON \
+	OPENIPC_ENV_LOGO \
 	OPENIPC_ENV_MEDIUM
 
 /* Common non-environment settings */
