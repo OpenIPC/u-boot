@@ -6,10 +6,14 @@
 
 hdmi-product-$(CONFIG_TARGET_HI3536DV100) := hi3536dv100
 hdmi-product-$(CONFIG_TARGET_HI3536CV100) := hi3536c
+# the vendor's product/hi3521d (also Hi3520DV400's) is its hi3536c but for
+# the PHY reset, which hdmi_product_define.c keys to the chip
+hdmi-product-$(CONFIG_TARGET_HI3521DV100_FAMILY) := hi3536c
 HDMI_PRODUCT := $(hdmi-product-y)
 
 ccflags-$(CONFIG_TARGET_HI3536DV100) += -DCHIP_TYPE_hi3536dv100
 ccflags-$(CONFIG_TARGET_HI3536CV100) += -DCHIP_TYPE_hi3536cv100
+ccflags-$(CONFIG_TARGET_HI3521DV100_FAMILY) += -DCHIP_TYPE_hi3521dv100
 ccflags-y += -DHDMI_BUILD_IN_BOOT -DCONFIG_HDMI_BVT_SDK -DDVI_SUPPORT \
 	-DHDMI_SUPPORT_LOGIC_HISIV100 -DHDMI_SCDC_SUPPORT
 ccflags-y += -I$(srctree)/$(src) -I$(srctree)/$(src)/drv \

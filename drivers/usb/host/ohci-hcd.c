@@ -1979,6 +1979,11 @@ static char ohci_inited = 0;
 
 int usb_lowlevel_init(int index, enum usb_init_type init, void **controller)
 {
+#ifdef CONFIG_SYS_USB_OHCI_CPU_INIT
+	/* the board's clocks and PHY */
+	if (usb_cpu_init())
+		return -1;
+#endif
 	memset(&gohci, 0, sizeof(ohci_t));
 
 	/* align the storage */
@@ -2001,12 +2006,18 @@ int usb_lowlevel_init(int index, enum usb_init_type init, void **controller)
 	if (hc_reset (&gohci) < 0) {
 		hc_release_ohci (&gohci);
 		err ("can't reset usb-%s", gohci.slot_name);
+#ifdef CONFIG_SYS_USB_OHCI_CPU_INIT
+		usb_cpu_init_fail();
+#endif
 		return -1;
 	}
 
 	if (hc_start(&gohci) < 0) {
 		err("can't start usb-%s", gohci.slot_name);
 		hc_release_ohci(&gohci);
+#ifdef CONFIG_SYS_USB_OHCI_CPU_INIT
+		usb_cpu_init_fail();
+#endif
 		/* Initialization failed */
 		return -1;
 	}
@@ -2029,6 +2040,9 @@ int usb_lowlevel_stop(int index)
 	/* TODO release any interrupts, etc. */
 	/* call hc_release_ohci() here ? */
 	hc_reset(&gohci);
+#ifdef CONFIG_SYS_USB_OHCI_CPU_INIT
+	usb_cpu_stop();
+#endif
 
 	/* This driver is no longer initialised. It needs a new low-level
 	 * init (board/cpu) before it can be used again. */

@@ -39,7 +39,12 @@ extern "C"{
 /******************************************************************************/
 /* Macro type for hdmi module                                                 */
 /******************************************************************************/
+/* OpenIPC: product/hi3521d differs in this macro only */
+#if defined(CHIP_TYPE_hi3521dv100)
+#define HDMI_CHIP_HI3521D               (0x3521d100)
+#else
 #define HDMI_CHIP_HI3536C               (0x3536c100)
+#endif
 
 #define HDMI_CTRL_BASE_ADDR             (0x13000000)
 #define HDMI_ADDR_BASE_IO_CFG           (0x120F0000)
