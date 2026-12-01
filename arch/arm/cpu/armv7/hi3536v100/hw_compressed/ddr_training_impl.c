@@ -32,7 +32,8 @@ void ddr_training_stat(unsigned int mask, unsigned int phy, int byte, int dq)
 	if (stat)
 		return;
 
-	stat |= DDR_ERR_WL;
+	/* OpenIPC: the failed item, as the caller says (the SDK put WL) */
+	stat |= mask;
 
 	if (0 != phy) {
 		phy_index = (DDR_REG_BASE_PHY0 == phy ?
@@ -45,6 +46,9 @@ void ddr_training_stat(unsigned int mask, unsigned int phy, int byte, int dq)
 
 	if (-1 != dq)
 		stat |= (dq << DDR_ERR_DQ_BIT);
+
+	/* OpenIPC: the SDK built the status and never stored it */
+	REG_WRITE(stat, DDR_REG_BASE_SYSCTRL + SYSCTRL_DDR_TRAINING_STAT);
 }
 
 /**
