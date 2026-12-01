@@ -53,6 +53,7 @@ build:
     - { soc: hi3535, kinds: "nor", files: "output/u-boot-hi3535-nor.bin" }
     - { soc: hi3536cv100, kinds: "nor", files: "output/u-boot-hi3536cv100-nor.bin" }
     - { soc: hi3536dv100, kinds: "nor", files: "output/u-boot-hi3536dv100-nor.bin" }
+    - { soc: hi3536v100, kinds: "nor", files: "output/u-boot-hi3536v100-nor.bin" }
     - { soc: hi3516av100, kinds: "nor", files: "output/u-boot-hi3516av100-nor.bin" }
     - { soc: hi3516dv100, kinds: "nor", files: "output/u-boot-hi3516dv100-nor.bin" }
     - { soc: hi3518av100, kinds: "nor", files: "output/u-boot-hi3518av100-nor.bin" }
@@ -353,6 +354,12 @@ owners:
     paths:
       - openipc/hi3520dv300_config
       - openipc/hi3520dv300_reginfo.bin
+  hi3536v100:
+    config: hi3536v100
+    board: hisilicon/hi3536v100
+    paths:
+      - openipc/hi3536v100_config
+      - openipc/hi3536v100_reginfo.bin
   hi3516av100:
     config: hi3516av100
     board: hisilicon/hi3516av100
