@@ -29,6 +29,10 @@
 #include <vsprintf.h>
 #include <video.h>
 #include <cpu_func.h>
+#include <bmp_layout.h>
+#include <mapmem.h>
+#include <asm/unaligned.h>
+#include <linux/kernel.h>
 #include <linux/errno.h>
 
 static int is_mode(const char *s)
@@ -38,10 +42,54 @@ static int is_mode(const char *s)
 	return !rk_disp_mode_size(s, &w, &h);
 }
 
+/* a hexadecimal address, all of the argument: else not one */
+static int parse_addr(const char *s, ulong *addr)
+{
+	char *end;
+
+	if (!*s)
+		return -EINVAL;
+	*addr = hextoul(s, &end);
+	return *end ? -EINVAL : 0;
+}
+
+#if CONFIG_IS_ENABLED(BMP)
+/*
+ * An uncompressed BMP whose header, pixel offset and pixel rows lie
+ * within $filesize, when the command that loaded it set that: the
+ * renderer trusts the header's fields. A gzip-compressed one is checked
+ * by the renderer's gunzip, which allocates what it unpacks.
+ */
+static int bmp_fits_file(ulong addr)
+{
+	struct bmp_image *bmp = map_sysmem(addr, 0);
+	ulong size = env_get_hex("filesize", 0);
+	ulong off, w, h, bpp, stride;
+
+	if (bmp->header.signature[0] != 'B' || bmp->header.signature[1] != 'M')
+		return 0;
+	if (!size)
+		return 0;
+	off = get_unaligned_le32(&bmp->header.data_offset);
+	w = get_unaligned_le32(&bmp->header.width);
+	h = abs((int)get_unaligned_le32(&bmp->header.height));
+	bpp = get_unaligned_le16(&bmp->header.bit_count);
+	stride = ALIGN(w * bpp / 8, 4);
+	if (size < sizeof(bmp->header) || off > size ||
+	    (u64)stride * h > size - off) {
+		printf("bootlogo: BMP at %lx is larger than its %lu bytes\n",
+		       addr, size);
+		return -EINVAL;
+	}
+	return 0;
+}
+#endif
+
 static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 		       char *const argv[])
 {
 	const char *mode = NULL, *addr = NULL;
+	ulong bmp_addr = 0;
 	struct video_priv *vid;
 	struct udevice *dev;
 	int w, h, i, ret;
@@ -71,10 +119,19 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 		printf("bootlogo: unknown mode %s (bootlogo modes)\n", mode);
 		return CMD_RET_FAILURE;
 	}
+	if (addr && parse_addr(addr, &bmp_addr)) {
+		printf("bootlogo: %s is neither a mode nor an address (bootlogo modes)\n",
+		       addr);
+		return CMD_RET_USAGE;
+	}
 	if (addr && !IS_ENABLED(CONFIG_BMP)) {
 		printf("bootlogo: built without BMP support\n");
 		return CMD_RET_FAILURE;
 	}
+#if CONFIG_IS_ENABLED(BMP)
+	if (addr && bmp_fits_file(bmp_addr))
+		return CMD_RET_FAILURE;
+#endif
 
 	if (rk_disp_start(mode, &dev))
 		return CMD_RET_FAILURE;
@@ -83,24 +140,23 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 	    vid->bpix != VIDEO_BPP32) {
 		printf("bootlogo: %s runs at %ux%u, not %s\n", dev->name,
 		       vid->xsize, vid->ysize, mode);
-		return CMD_RET_FAILURE;
+		goto fail;
 	}
 
 	if (addr) {
 #if CONFIG_IS_ENABLED(BMP)
 		/* black around a picture smaller than the screen */
 		video_clear(dev);
-		ret = bmp_display(hextoul(addr, NULL), BMP_ALIGN_CENTER,
-				  BMP_ALIGN_CENTER);
+		ret = bmp_display(bmp_addr, BMP_ALIGN_CENTER, BMP_ALIGN_CENTER);
 		if (ret) {
 			printf("bootlogo: no BMP at %s that fits %s (%d)\n",
 			       addr, mode, ret);
-			return CMD_RET_FAILURE;
+			goto fail;
 		}
 #endif
 	} else if (rk_logo_draw(vid->fb, w, h)) {
 		printf("bootlogo: drawing failed\n");
-		return CMD_RET_FAILURE;
+		goto fail;
 	}
 	/* the VOP2 reads it by DMA */
 	flush_dcache_range((ulong)vid->fb,
@@ -109,6 +165,11 @@ static int do_bootlogo(struct cmd_tbl *cmdtp, int flag, int argc,
 	printf("bootlogo: %s %ux%u on %s\n", addr ? "BMP" : "OpenIPC logo",
 	       w, h, mode);
 	return 0;
+
+fail:
+	/* no output left running with a blank or half-drawn picture */
+	rk_disp_stop();
+	return CMD_RET_FAILURE;
 }
 
 U_BOOT_CMD(bootlogo, 3, 0, do_bootlogo,
