@@ -56,7 +56,8 @@
 #include <linux/errno.h>
 
 #if defined(CONFIG_TARGET_HI3535)
-#define TX_BASE		0x20100000
+#include <asm/arch/platform.h>
+#define TX_BASE		HDMI_REG_BASE
 #define HDMI_IN_YCBCR444
 #define HDMI_CRG	0x2003003c	/* PERI_CRG15 */
 #define  HDMI_CRG_CKEN	(BIT(2) | BIT(3))	/* bus, pixel */

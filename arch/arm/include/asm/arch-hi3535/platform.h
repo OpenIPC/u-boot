@@ -54,9 +54,12 @@
 #define REG_SC_GEN3			0x0144
 #define REG_SC_GEN4			0x0148
 
-#define EFUSE_REG_BASE			0x20100000
-
-#define EFUSE_DATA_SEL			0x28
+/*
+ * The vendor header put EFUSE_REG_BASE (with EFUSE_DATA_SEL 0x28) here, a
+ * copy of the Hi3520D's: on the Hi3535, 0x20100000 is the HDMI transmitter
+ * (the data sheet's memory map), and nothing in this tree uses the eFuse.
+ */
+#define HDMI_REG_BASE			0x20100000
 
 #define WDG_REG_BASE			0x20040000
 #define CRG_REG_BASE			0x20030000
