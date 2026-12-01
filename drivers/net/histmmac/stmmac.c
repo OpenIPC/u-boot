@@ -40,6 +40,8 @@ unsigned char GMAC1_PHY_ADDR = STMMAC_PHYADDR1;
 #endif
 
 static unsigned int rx_flag;
+/* the descriptor rx_flag names is the DMA's, waiting for a frame */
+static int rx_armed;
 static unsigned int g_interface_mode = INTERFACE_MODE_RGMII;
 
 /* Each descriptor alone in its cache lines */
@@ -153,19 +155,27 @@ static int stmmac_recv(struct eth_device *dev)
 	if (!ld)
 		return -1;
 
-	invalidate_dcache_range((unsigned long)net_rx_packets[0],
-				(unsigned long)net_rx_packets[0] +
-				PKTSIZE_ALIGN);
-	if (rx_flag == 0) {
-		rd.length_0 |= PKTSIZE_ALIGN;
-		rd.buffer1_0 = (unsigned long)net_rx_packets[0];
-		rd.status_0 = DESCOWNBYDMA;
-	} else {
-		rd.length_1 |= PKTSIZE_ALIGN;
-		rd.buffer1_1 = (unsigned long)net_rx_packets[0];
-		rd.status_1 = DESCOWNBYDMA;
+	/*
+	 * Arm the descriptor once; one that timed out stays the DMA's, so a
+	 * frame landing after the timeout is found by the next call, and the
+	 * DMA and rx_flag stay on the same descriptor.
+	 */
+	if (!rx_armed) {
+		invalidate_dcache_range((unsigned long)net_rx_packets[0],
+					(unsigned long)net_rx_packets[0] +
+					PKTSIZE_ALIGN);
+		if (rx_flag == 0) {
+			rd.length_0 |= PKTSIZE_ALIGN;
+			rd.buffer1_0 = (unsigned long)net_rx_packets[0];
+			rd.status_0 = DESCOWNBYDMA;
+		} else {
+			rd.length_1 |= PKTSIZE_ALIGN;
+			rd.buffer1_1 = (unsigned long)net_rx_packets[0];
+			rd.status_1 = DESCOWNBYDMA;
+		}
+		desc_flush(&rd);
+		rx_armed = 1;
 	}
-	desc_flush(&rd);
 
 #ifdef CONFIG_TNK
 	writel(DMA_CONTROL_SR | DMA_CONTROL_TNK, ld->iobase_dma + DMA_CONTROL);
@@ -180,17 +190,10 @@ static int stmmac_recv(struct eth_device *dev)
 		status = rx_flag ? rd.status_1 : rd.status_0;
 	} while (--timeout_us && (status & DESCOWNBYDMA));
 
-	if (!timeout_us) {
-		/* give the descriptor back to the CPU, as the vendor did */
-		if (rx_flag == 0) {
-			memset(&rd, 0, 16);
-		} else {
-			memset((u8 *)&rd + 16, 0, 16);
-			rd.length_1 = RXDESCENDOFRING;
-		}
-		desc_flush(&rd);
-		return -1;
-	}
+	/* nothing yet: the descriptor stays armed for the next call */
+	if (!timeout_us)
+		return 0;
+	rx_armed = 0;
 
 	len = ((status & DESCRXLENTHMASK) >> DESCRXLENTHSHIFT) - 4;
 	invalidate_dcache_range((unsigned long)net_rx_packets[0],
@@ -241,6 +244,11 @@ static int stmmac_send(struct eth_device *dev, void *packet, int length)
 		desc_inval(&td);
 	} while (--timeout_us && (td.status & DESCOWNBYDMA));
 
+	/* the DMA still owns it: stop TX before the descriptor is reused */
+	if (!timeout_us)
+		writel(readl(ld->iobase_dma + DMA_CONTROL) & ~DMA_CONTROL_ST,
+		       ld->iobase_dma + DMA_CONTROL);
+
 	memset(&td, 0, sizeof(td));
 	td.status = TXDESCENDOFRING;
 	desc_flush(&td);
@@ -264,6 +272,7 @@ static void stmmac_dev_probe_init(int port)
 	stmmac_sys_init(ld);
 	stmmac_init_hw_desc_queue(ld);
 	rx_flag = 0;
+	rx_armed = 0;
 }
 
 static int stmmac_env_phyaddr(const char *name, unsigned char *addr)

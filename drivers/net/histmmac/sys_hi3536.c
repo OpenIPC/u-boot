@@ -106,11 +106,16 @@ void stmmac_rst_phy_use_gpio(int port_id)
 	v |= (1 << gpio_bit);
 	writeb(v, gpio_base + REG_GPIO_DIR);
 
-	/* gpiox[x] set to reset, then delay 30ms */
+	/*
+	 * A pulse on the PHY's reset line: rst_data is the line's idle level,
+	 * !rst_data the reset. On the DMEB boards GPIO6_5 is EPHY_RSTN,
+	 * active low with a pull-down (Hi3536DMEB_VER_B_SCH), and the
+	 * config's 1 leaves it released. (The SDK's comments called the
+	 * first and last writes "reset".)
+	 */
 	writeb(rst_data << gpio_bit,
 			gpio_base + (4 << gpio_bit));
 	mdelay(30);
-	/* then,cancel reset,and should delay 30ms */
 	writeb((!rst_data) << gpio_bit,
 			gpio_base + (4 << gpio_bit));
 	mdelay(30);
