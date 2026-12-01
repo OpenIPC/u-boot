@@ -536,7 +536,8 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
 - **NAND:** the qemu machine picks NAND for a 128/256 MiB image; NT98321
   boards usually boot from SPI NAND, which needs a SPI020 NAND driver and
   a UBI layout: not done.
-- **Boot logo** (`NVT_DISP`, `CMD_NVT_BOOTLOGO`, `drivers/video/novatek`,
+- **Boot logo** (`NVT_DISP`, `CMD_NVT_BOOTLOGO`, which selects the shared
+  layer's `OPENIPC_BOOTLOGO`, `drivers/video/novatek`,
   `cmd/nvt_bootlogo.c`): the same `bootlogo` as the HiSilicon NVRs'
   (`openipc-hisilicon`, `cmd/hi_bootlogo.c`) and the SSR621Q's:
   `preboot=run showlogo`, `showlogo=bootlogo`, the OpenIPC logo drawn at
