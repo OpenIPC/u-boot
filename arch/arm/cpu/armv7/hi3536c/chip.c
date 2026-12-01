@@ -22,7 +22,13 @@
 #define readl(_a)        (*(volatile unsigned int *)(_a))
 #define writel(_v, _a)   (*(volatile unsigned int *)(_a) = (_v))
 
+#if defined(CONFIG_TARGET_HI3520DV400)
+#define HI_CHIP_ID _HI3520D_V400
+#elif defined(CONFIG_TARGET_HI3521DV100)
+#define HI_CHIP_ID _HI3521D_V100
+#else
 #define HI_CHIP_ID _HI3536C_V100
+#endif
 extern void udelay(unsigned long usec);
 /******************************************************************************/
 

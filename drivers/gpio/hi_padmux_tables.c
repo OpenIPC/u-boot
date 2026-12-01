@@ -2264,6 +2264,23 @@ const struct hi_muxctrl hi_muxctrl_table[] = {
 
 const int hi_muxctrl_count = ARRAY_SIZE(hi_muxctrl_table);
 
+#elif defined(CONFIG_TARGET_HI3521DV100_FAMILY)
+/*
+ * No pad-mux data for Hi3521DV100/Hi3520DV400 yet: ipctool has no table
+ * for them, and the SDK names its pads only in its pin-mux spreadsheet and
+ * the closed sys_config.ko. An empty table keeps the GPIO command; `gpio
+ * mux` reports that no row is known.
+ */
+const char hi_muxctrl_names[] =
+	"\0"
+;
+
+const struct hi_muxctrl hi_muxctrl_table[] = {
+	{0, {0}},
+};
+
+const int hi_muxctrl_count = ARRAY_SIZE(hi_muxctrl_table);
+
 #elif defined(CONFIG_TARGET_HI3520DV100_FAMILY) || defined(CONFIG_TARGET_HI3535)
 /*
  * No pad-mux data for the Hi3520 family yet: its pads are muxed through

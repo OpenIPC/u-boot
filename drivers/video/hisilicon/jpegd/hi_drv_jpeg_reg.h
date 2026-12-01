@@ -21,7 +21,8 @@
     /***************************** Macro Definition ******************************/
         /***************************** Macro Definition ******************************/
 /* OpenIPC: the dies this tree builds the boot logo for */
-#if defined(CONFIG_TARGET_HI3536CV100)
+#if defined(CONFIG_TARGET_HI3536CV100) || \
+	defined(CONFIG_TARGET_HI3521DV100_FAMILY)
 	#define JPGD_IRQ_NUM				      (66)
 	#define JPGD_REG_BASEADDR			      (0x13070000)
 	#define JPGD_CRG_REG_PHYADDR		      (0x120400d4)

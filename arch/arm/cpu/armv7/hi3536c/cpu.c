@@ -73,9 +73,19 @@ struct cpu_info_t cpu_info[] = {
 		.get_cpu_version = NULL,
 	},
 	{
+#if defined(CONFIG_TARGET_HI3520DV400)
+		.name   = "Hi3520DV400",
+		.chipid = _HI3520D_V400,
+		.chipid_mask = _HI3520DV400_MASK,
+#elif defined(CONFIG_TARGET_HI3521DV100)
+		.name   = "Hi3521D",
+		.chipid = _HI3521D_V100,
+		.chipid_mask = _HI3521D_MASK,
+#else
 		.name   = "Hi3536C",
 		.chipid = _HI3536C_V100,
 		.chipid_mask = _HI3536C_MASK,
+#endif
 		.devs = 0,
 		.max_ddr_size = SZ_1G,
 		.boot_media = NULL,

@@ -101,6 +101,7 @@
 
 #define get_spi_device_type(_reg)	GET_SPI_DEVICE_TYPE(_reg)
 #define get_spi_nor_addr_mode(_reg)	GET_SPI_NOR_ADDR_MODE(_reg)
+#define get_fmc_clk_type(_reg)		GET_FMC_CLK_TYPE(_reg)
 #define GET_SYS_BOOT_MODE(_reg)		(((_reg) >> 8) & 0x1)
 #define BOOT_FROM_SPI_NOR		0
 #define BOOT_FROM_SPI_NAND		1
@@ -162,9 +163,30 @@
 #define STACK_TRAINING			0x04014000
 #define _HI3536C_V100                  (0x003536c100LL)
 #define _HI3536C_MASK                  (0xFFFFFFFFFFLL)
+/* Hi3521DV100 and Hi3520DV400: the vendor's arch-hi3521d and
+ * arch-hi3520dv400 platform.h are this one but for these */
+#define _HI3521D_V100                  (0x003521d100LL)
+#define _HI3521D_MASK                  (0xFFFFFFFFFFLL)
+#define _HI3520D_V400                  (0x003520d400LL)
+#define _HI3520DV400_MASK              (0xFFFFFFFFFFLL)
 
 #endif /* End of __HI_CHIP_REGS_H__ */
 
+#ifdef CONFIG_TARGET_HI3521DV100_FAMILY
+/* HIGMAC ethernet: one port, its MAC interface control in the GSF block
+ * (the vendor's higmacv300/ctrl.c special-cases Hi3521D and Hi3520DV400) */
+#define HIGMAC_MACIF0_CTRL		(HIGMAC0_IOBASE + 0x300c)
+#define HIGMAC_DUAL_MAC_CRF_ACK_TH	(HIGMAC0_IOBASE + 0x3004)
+#define BIT_GMAC0_RST			BIT(0)
+#define BIT_GMAC0_CLK_EN		BIT(1)
+#define BIT_MACIF0_RST			BIT(2)
+#define BIT_GMACIF0_CLK_EN		BIT(3)
+#define BIT_RMII0_CLKSEL_PAD		BIT(4)
+#define BIT_EXT_PHY0_CLK_SELECT		BIT(6)
+#define BIT_EXT_PHY0_RST		BIT(5)
+#define PHY0_CLK_25M			BIT_EXT_PHY0_CLK_SELECT
+#define PHY0_CLK_50M			0
+#else
 /* HIGMAC ethernet (2 ports) */
 #define HIGMAC_MACIF0_CTRL		(HIGMAC0_IOBASE + 0x300c)
 #define HIGMAC_MACIF1_CTRL		(HIGMAC0_IOBASE + 0x3010)
@@ -188,3 +210,4 @@
 #define BIT_EXT_PHY1_CLK_SELECT		BIT(14)
 #define PHY1_CLK_25M			BIT_EXT_PHY1_CLK_SELECT
 #define GMAC_AT_LEAST_2PORT		1
+#endif

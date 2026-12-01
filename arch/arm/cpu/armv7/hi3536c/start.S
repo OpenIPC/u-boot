@@ -18,6 +18,7 @@
  */
 
 #include <config.h>
+#include "first_stage_training.h"
 #include <version.h>
 
 /*
@@ -161,7 +162,7 @@ reset:
 	bl	init_registers           /* init PLL/DDRC/... */
 
 	/* after ziju, we need ddr traning */
-#ifdef CONFIG_DDR_TRAINING_V2
+#ifdef HI_FIRST_STAGE_TRAINING
 	ldr	r0, =REG_BASE_SCTL
 	bl	start_ddr_training       /* DDR training */
 #endif
@@ -249,7 +250,7 @@ do_clr_remap:
 	mov     r1, #0          /* flags: 0->normal 1->pm */
 	ldr	sp, =STACK_TRAINING
 	bl      init_registers
-#ifdef CONFIG_DDR_TRAINING_V2
+#ifdef HI_FIRST_STAGE_TRAINING
 	ldr	r0, =REG_BASE_SCTL
 	bl	start_ddr_training       /* DDR training */
 #endif
