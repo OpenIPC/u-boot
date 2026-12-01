@@ -72,7 +72,14 @@ struct rc {
 	uint32_t code;
 	uint32_t range;
 	uint32_t bound;
+	int eof;	/* OpenIPC: the input ran out */
 };
+
+/*
+ * OpenIPC: what an exhausted input reads as. The decoder never reads past
+ * the image: it gets zeros from here and stops at the next step.
+ */
+static uint8_t rc_zero;
 
 
 #define RC_TOP_BITS 24
@@ -89,6 +96,9 @@ static void rc_read(struct rc *rc)
 {
 	rc->buffer_size = rc->fill((char *)rc->buffer, LZMA_IOBUF_SIZE);
 	if (rc->buffer_size <= 0) {
+		rc->eof = 1;
+		rc->ptr = &rc_zero;
+		rc->buffer_end = &rc_zero + 1;
 		return;
 	}
 	rc->ptr = rc->buffer;
@@ -107,6 +117,7 @@ static inline void rc_init(struct rc *rc, unsigned char *buffer,
 
 	rc->code = 0;
 	rc->range = 0xFFFFFFFF;
+	rc->eof = 0;
 }
 
 static inline void rc_init_code(struct rc *rc)
@@ -516,7 +527,7 @@ static inline void process_bit1(struct writer *wr, struct rc *rc,
 }
 
 static inline int unlzma(unsigned char *buf, int in_len, unsigned char *output,
-	int *posp)
+	uint32_t out_max, int *posp)
 {
 	struct lzma_header header;
 	int lc, pb, lp;
@@ -531,6 +542,7 @@ static inline int unlzma(unsigned char *buf, int in_len, unsigned char *output,
 	unsigned char *inbuf;
 	int ret = -1;
 	int ix = 0;
+	int sized, ended = 0;	/* OpenIPC */
 
 	if (buf)
 		inbuf = buf;
@@ -556,8 +568,10 @@ static inline int unlzma(unsigned char *buf, int in_len, unsigned char *output,
 		((unsigned char *)&header)[i] = *rc.ptr++;
 	}
 
-	if (header.pos >= (9 * 5 * 5))
+	if (header.pos >= (9 * 5 * 5)) {
 		error("bad header");
+		goto exit_0;	/* OpenIPC: not decoded with garbage parameters */
+	}
 
 	mi = 0;
 	lc = header.pos;
@@ -580,6 +594,21 @@ static inline int unlzma(unsigned char *buf, int in_len, unsigned char *output,
 	if (header.dict_size == 0)
 		header.dict_size = 1;
 
+	/*
+	 * OpenIPC: a damaged image must not write past the room it has. A
+	 * stream of unknown size (all ones, as the build's lzma writes it)
+	 * ends at its end marker; it gets the room as its limit, and running
+	 * into that without the marker is an error, as a sized stream that
+	 * claims more than the room is.
+	 */
+	sized = header.dst_size != (uint64_t)-1;
+	if (rc.eof || (sized && header.dst_size > out_max)) {
+		error("bad image size");
+		goto exit_0;
+	}
+	if (!sized)
+		header.dst_size = out_max;
+
 	if (output)
 		wr.buffer = output;
 	else {
@@ -599,7 +628,7 @@ static inline int unlzma(unsigned char *buf, int in_len, unsigned char *output,
 
 	rc_init_code(&rc);
 
-	while (get_pos(&wr) < header.dst_size) {
+	while (get_pos(&wr) < header.dst_size && !rc.eof) {
 		int pos_state =	get_pos(&wr) & pos_state_mask;
 		uint16_t *prob = p + LZMA_IS_MATCH +
 			(cst.state << LZMA_NUM_POS_BITS_MAX) + pos_state;
@@ -608,8 +637,10 @@ static inline int unlzma(unsigned char *buf, int in_len, unsigned char *output,
 				     lc, literal_pos_mask);
 		else {
 			process_bit1(&wr, &rc, &cst, p, pos_state, prob);
-			if (cst.rep0 == 0)
+			if (cst.rep0 == 0) {
+				ended = 1;
 				break;
+			}
 		}
 		while (ix++ > 10240) {
 			ix = 0;
@@ -621,7 +652,9 @@ static inline int unlzma(unsigned char *buf, int in_len, unsigned char *output,
 		*posp = rc.ptr-rc.buffer;
 	if (wr.flush)
 		wr.flush(wr.buffer, wr.buffer_pos);
-	ret = 0;
+	/* OpenIPC: a truncated image is an error, not a shorter U-Boot */
+	ret = (rc.eof || (sized ? get_pos(&wr) < header.dst_size : !ended)) ?
+		-1 : 0;
 	large_free(p);
 exit_2:
 	if (!output)
@@ -635,7 +668,11 @@ exit_0:
 	return ret;
 }
 
-static int decompress(unsigned char *buf, int in_len, unsigned char *output)
+static int decompress(unsigned char *buf, int in_len, unsigned char *output,
+	unsigned int out_max)
 {
-	return unlzma(buf, in_len - 4, output, NULL);
+	/* OpenIPC: all of it: the payload is the .lzma file alone, and its
+	 * last bytes are the range coder's (the SDK passed in_len - 4 and
+	 * read past the end it had been given) */
+	return unlzma(buf, in_len, output, out_max, NULL);
 }
