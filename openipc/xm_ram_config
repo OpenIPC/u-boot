@@ -1,0 +1,31 @@
+# RAM build: a U-Boot that a running bootloader starts from DDR, to reach
+# an OpenIPC shell (network, sf, tftpput) on a board without writing its
+# flash. Appended after the SoC fragment, so these override it.
+#
+# Linked in DDR rather than at the flash window, where the board's own
+# U-Boot is.
+CONFIG_SYS_TEXT_BASE=0x81000000
+# lowlevel_init brings up PLLs and trains DDR, running from flash. Started
+# from DDR it would reset the memory it runs in; the loader that started it
+# has done both. cpu_init_cp15 still runs, for a known MMU and cache state.
+CONFIG_SKIP_LOWLEVEL_INIT_ONLY=y
+# Nothing may write flash unasked: no saved environment (env_save fails),
+# no misc_init_r (openipc_helper: SD/USB firmware recovery, first-start
+# env_save), no autoboot (bootcmd would boot whatever the flash holds).
+# CONFIG_ENV_IS_IN_SPI_FLASH is not set
+CONFIG_ENV_IS_NOWHERE=y
+# CONFIG_MISC_INIT_R is not set
+CONFIG_BOOTDELAY=-1
+# CONFIG_BOOTCOUNT_LIMIT is not set
+# openipc_helper (common/openipc.c) is misc_init_r's, and assumes an
+# environment in flash.
+# CONFIG_OPENIPC is not set
+# tftpdstp/tftpsrcp: the host side of a dump or install can then listen on
+# an unprivileged port instead of 69.
+CONFIG_TFTP_PORT=y
+# A probe must not clear the write protection Xiongmai's U-Boot set (SR3.WPS
+# or BP bits, non-volatile): the first erase or program does it instead.
+# CONFIG_XMSFC_UNPROTECT_ON_PROBE is not set
+# The environment lives only in RAM here, and the board's own MAC (read from
+# the stock U-Boot) has to replace the random one ethaddr starts with.
+CONFIG_ENV_OVERWRITE=y

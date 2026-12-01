@@ -32,13 +32,14 @@ build_xm() {
     builddir=${BOOT_SRCDIR}/output/build-${soc}-${kind}
     make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
     fragments="openipc/openipc_config openipc/${soc}_config"
+    [ "${kind}" = ram ] && fragments="${fragments} openipc/xm_ram_config"
 
     rm -rf "${builddir}"
     mkconfig "${builddir}" ${fragments} && \
     make ${make_opts} olddefconfig </dev/null >/dev/null && \
     make ${make_opts} </dev/null || return 1
 
-    out="output/u-boot-${soc}-nor.bin"
+    out="output/u-boot-${soc}-${kind}.bin"
     case "${soc}" in
         xm232)
             # The XM232's flash starts with the 32-byte header its vendor
@@ -49,6 +50,14 @@ build_xm() {
         *)
             cp "${builddir}/u-boot.bin" "${out}" ;;
     esac
+    # The RAM build is started by the board's own U-Boot with bootm, which
+    # takes a legacy uImage: a "kernel" loaded at the link address.
+    if [ "${kind}" = ram ]; then
+        base=$(sed -n 's/^CONFIG_SYS_TEXT_BASE=//p' "${builddir}/.config")
+        "${builddir}/tools/mkimage" -A arm -O linux -T kernel -C none \
+            -a "${base}" -e "${base}" -n "OpenIPC U-Boot ${soc} RAM" \
+            -d "${builddir}/u-boot.bin" "output/u-boot-${soc}-ram.img" >/dev/null
+    fi
 }
 
 build_soc() {
@@ -56,6 +65,9 @@ build_soc() {
     case "${soc}" in
         xm510|xm530|xm550|xm530v200|xm533|xm535d1|xm535d2|xm535w1|xm232)
             build_xm "${soc}" nor ;;
+        # Started from DDR by the board's own U-Boot (openipc/xm_ram_config)
+        xm530v200-ram)
+            build_xm "${soc%-ram}" ram ;;
         *)
             echo "unsupported SoC: ${soc}" >&2
             return 1 ;;
