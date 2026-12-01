@@ -49,7 +49,7 @@ build_xm() {
               cat "${builddir}/u-boot.bin"; } > "${out}" ;;
         *)
             cp "${builddir}/u-boot.bin" "${out}" ;;
-    esac
+    esac || return 1
     # The RAM build is started by the board's own U-Boot with bootm, which
     # takes a legacy uImage: a "kernel" loaded at the link address.
     if [ "${kind}" = ram ]; then
