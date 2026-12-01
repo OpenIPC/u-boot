@@ -160,3 +160,7 @@
 &xin24m {
 	bootph-all;
 };
+
+&vop {
+	bootph-some-ram;
+};

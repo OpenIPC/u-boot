@@ -56,6 +56,17 @@ config PHY_ROCKCHIP_USBDP
 	  Enable this to support the Rockchip USB3.0/DP
 	  combo PHY with Samsung IP block.
 
+config PHY_ROCKCHIP_SAMSUNG_HDPTX
+	bool "Rockchip Samsung HDMI/eDP transmitter PHY (HDMI TMDS)"
+	depends on ARCH_ROCKCHIP
+	select PHY
+	select REGMAP
+	select SYSCON
+	help
+	  The Samsung HDPTX combo PHY of the RK3588's HDMI outputs, in TMDS
+	  mode (HDMI 1.4 rates), with its PLL as the clock the VOP2 takes
+	  its pixel clock from. For DW HDMI QP (DISPLAY_ROCKCHIP_HDMI_QP).
+
 config PHY_ROCKCHIP_TYPEC
 	bool "Rockchip TYPEC PHY Driver"
 	depends on ARCH_ROCKCHIP
