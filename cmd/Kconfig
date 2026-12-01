@@ -205,6 +205,15 @@ config CMD_SBI
 
 endmenu
 
+config OPENIPC_BOOTLOGO
+	bool
+	help
+	  Selected by the SoC family's bootlogo command (CMD_HI_BOOTLOGO,
+	  CMD_MS_BOOTLOGO, CMD_NVT_BOOTLOGO, CMD_RK_BOOTLOGO). The OpenIPC
+	  environment (include/configs/openipc-common.h) then has
+	  showlogo=bootlogo, and openipc_helper() adds showlogo and a
+	  preboot that runs it to a saved environment that lacks them.
+
 menu "Boot commands"
 
 config CMD_BOOTD
