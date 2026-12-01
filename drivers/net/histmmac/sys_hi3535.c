@@ -46,7 +46,12 @@ void reset_mac_interface_dual(int val)
 	writel(reg, SYS_CTRL_BASE + TOE_RST);
 }
 
-/* the vendor U-Boot does not reset the PHYs on this die */
+/*
+ * The vendor's Hi3535 U-Boot never pulses a PHY reset: its stmmac driver,
+ * board code and config have none (its register table only drives GPIO0_4
+ * high, 0x20150400 / 0x20150040). So there is nothing to do here, and
+ * nothing here holds a PHY in reset.
+ */
 void stmmac_external_phy_reset(int port_id)
 {
 }
