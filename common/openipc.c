@@ -893,6 +893,17 @@ int openipc_helper(void) {
   sprintf(msize, "%ldM", gd->ram_size / 1024 / 1024);
   env_set("totalmem", msize);
 
+#ifdef CONFIG_OPENIPC_BOOTLOGO
+  /* An environment saved by an earlier U-Boot has neither, and a saved
+   * environment is not merged with the new defaults: give it the logo
+   * too, without saving, before a recovery script.txt can run them.
+   * "setenv showlogo true" turns the logo off. */
+  if (!env_get("showlogo"))
+    env_set("showlogo", "bootlogo");
+  if (!env_get("preboot"))
+    env_set("preboot", "run showlogo");
+#endif
+
   /* A saved environment's retired commands are replaced first: a
    * script.txt that runs them would otherwise get the old ones */
   altbootcmd_migrate();
@@ -919,16 +930,6 @@ int openipc_helper(void) {
    * this boot only, and a later fixed-slot image needs the defaults. */
   if ((gd->flags & GD_FLG_ENV_DEFAULT) && env_crc_is_blank())
     env_save();
-
-#ifdef CONFIG_OPENIPC_BOOTLOGO
-  /* An environment saved by an earlier U-Boot has neither, and a saved
-   * environment is not merged with the new defaults: give it the logo
-   * too, without saving. "setenv showlogo true" turns the logo off. */
-  if (!env_get("showlogo"))
-    env_set("showlogo", "bootlogo");
-  if (!env_get("preboot"))
-    env_set("preboot", "run showlogo");
-#endif
 
   firmware_scan();
 
