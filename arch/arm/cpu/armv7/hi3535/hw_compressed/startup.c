@@ -13,6 +13,11 @@ extern void uart_early_puts(const char *ss);
 extern void reset_cpu(unsigned long addr);
 /******************************************************************************/
 const unsigned int IMAGE_ENTRY = (TEXT_BASE + 0x100000);
+/*
+ * OpenIPC: the most U-Boot may take at IMAGE_ENTRY: U-Boot relocates itself
+ * to the top of DRAM, and its image (about 400 KiB) is far below this.
+ */
+#define IMAGE_MAX_SIZE		(16 * 1024 * 1024)
 
 typedef void (*ENTRY)(void);
 /******************************************************************************/
@@ -58,7 +63,13 @@ void start_armboot(void)
 	dcache_enable(0);
 
 	if (input_data[0] == 0x5D) {
-		decompress(input_data, image_data_len, pdst);
+		/* OpenIPC: a damaged image stops here, it is not run */
+		if (decompress(input_data, image_data_len, pdst,
+			       IMAGE_MAX_SIZE)) {
+			uart_early_puts("Failed\r\n");
+			for (;;)
+				;
+		}
 	} else {
 		int *s = (int *)input_data;
 		int *d = (int *)pdst;
