@@ -4,8 +4,8 @@
 # (u-boot-rockchip-usb472.bin), loaded with rkusbboot, rkflashtool or
 # (through rkbin's boot_merger) rkdeveloptool / rockusb.
 CONFIG_ROCKCHIP_MASKROM_IMAGE=y
-# Booted from RAM, mainline's mmc_get_env_dev() falls back to this index:
-# an MMC device these boards do not have, so no environment is read from
-# the eMMC or the card and none is saved to them (openipc_helper() saves
-# the default one only where it finds a blank area).
-CONFIG_ENV_MMC_DEVICE_INDEX=9
+# No environment on the board's storage: arch/arm/mach-rockchip/openipc.c
+# gives the RAM-boot build (ROCKCHIP_MASKROM_IMAGE) the "nowhere"
+# location only, so none is read from the eMMC or the card and none saved
+# to them.
+CONFIG_ENV_IS_NOWHERE=y

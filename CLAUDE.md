@@ -135,7 +135,7 @@ rkusbboot output/u-boot-rk3588-usb471.bin output/u-boot-rk3588-usb472.bin
 #   or: rkflashtool l < ...usb471.bin; rkflashtool L < ...usb472.bin
 ```
 
-That build keeps the environment off the board (`ENV_MMC_DEVICE_INDEX=9`).
+That build keeps the environment off the board (`ENV_IS_NOWHERE` only, `arch/arm/mach-rockchip/openipc.c`).
 Never flash a lab board.
 
 ## Conventions

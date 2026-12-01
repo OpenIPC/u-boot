@@ -7,6 +7,7 @@
  * MAC addresses.
  */
 #include <env.h>
+#include <env_internal.h>
 #include <init.h>
 #include <openipc.h>
 #include <vsprintf.h>
@@ -56,3 +57,18 @@ int misc_init_r(void)
 	openipc_osmem();
 	return openipc_helper();
 }
+
+#if IS_ENABLED(CONFIG_ROCKCHIP_MASKROM_IMAGE)
+/*
+ * The RAM-boot build (build.sh <soc> ramboot) reads and writes no
+ * environment on the board's storage: mainline's mmc_get_env_dev() would
+ * take the SD card for a RAM boot (spl_decode_boot_device() maps every
+ * device but MMC1 to mmc 1), and openipc_helper() saves the default
+ * environment into a blank area. The default environment stays in RAM;
+ * saveenv fails.
+ */
+enum env_location env_get_location(enum env_operation op, int prio)
+{
+	return prio ? ENVL_UNKNOWN : ENVL_NOWHERE;
+}
+#endif
