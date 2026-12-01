@@ -257,7 +257,10 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   enabled ("Vo device has enabled in uboot").
 - `HI_VO`, `HI_JPEGD`, `CMD_HI_BOOTLOGO`, `USE_PREBOOT` in
   `openipc/<soc>_config`; `showlogo`/`preboot` are added to a saved env
-  that lacks them, without saving (`openipc_helper()`).
+  that lacks them, without saving (`openipc_helper()`). The shared layer
+  keys this to `OPENIPC_BOOTLOGO`, which `CMD_HI_BOOTLOGO` selects, as each
+  family's bootlogo command does on its branch: those blocks of
+  `openipc-common.h` and `openipc.c` are the same text on every branch.
 
 ## Conventions
 

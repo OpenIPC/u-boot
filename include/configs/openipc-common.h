@@ -301,14 +301,15 @@ void hi_gpio_status(void);
 #define CONFIG_BOOTCOMMAND "run bootflash"
 
 /*
- * Boot logo (HiSilicon NVRs, CONFIG_CMD_HI_BOOTLOGO), from preboot, as on
- * SigmaStar's SSR621Q: the OpenIPC logo drawn by bootlogo. To show a JPEG
- * instead, load it into RAM and pass its address, e.g.
+ * Boot logo (CONFIG_OPENIPC_BOOTLOGO, which the SoC family's bootlogo
+ * command selects), from preboot: the OpenIPC logo drawn by bootlogo. To
+ * show a picture instead, load it into RAM and pass its address, e.g.
  *   setenv showlogo 'tftp ${baseaddr} logo.jpg && bootlogo ${baseaddr} || bootlogo'
- * "setenv showlogo true" turns the logo off; $dispmode picks the mode.
- * The kernel's command line does not change either way.
+ * (in a format the family's bootlogo decodes; "bootlogo" alone draws the
+ * logo). "setenv showlogo true" turns the logo off; $dispmode picks the
+ * mode. The kernel's command line does not change either way.
  */
-#ifdef CONFIG_CMD_HI_BOOTLOGO
+#ifdef CONFIG_OPENIPC_BOOTLOGO
 #define OPENIPC_ENV_LOGO \
 	"showlogo=bootlogo\0"
 #else
