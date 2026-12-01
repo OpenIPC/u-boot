@@ -71,8 +71,20 @@ static void usb_clk_on(void)
 }
 
 /* GbE: the TOE's two GMACs (drivers/net/histmmac) */
+/*
+ * PERI_CRG50 (CRG 0xc8, the data sheet): the TOE's clock, bus clock and
+ * both GMAC interface clocks on (bits 1/3/5/7), their soft resets released
+ * (bits 0/2/4/6). Its reset value, 0xaa, is that already; set it anyway in
+ * case a loader before U-Boot left the TOE gated or in reset. Bit 11, the
+ * TOE clock select that histmmac reads, is kept.
+ */
+#define PERI_CRG50		(CRG_REG_BASE + 0xc8)
+#define TOE_CKEN		0xaa
+#define TOE_SRST		0x55
+
 int board_eth_init(struct bd_info *bis)
 {
+	writel((readl(PERI_CRG50) | TOE_CKEN) & ~TOE_SRST, PERI_CRG50);
 	return stmmac_initialize(bis);
 }
 
