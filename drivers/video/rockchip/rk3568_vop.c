@@ -161,22 +161,33 @@ static int rkvop2_initialize(struct udevice *dev)
  *
  * This can be removed when there's a better way to handle MMU under Linux.
  */
+/* The port's window off; also after a probe that failed past enabling it */
+static void rk3568_vop_disable(struct udevice *dev)
+{
+	struct rk_vop2_priv *priv = dev_get_priv(dev);
+	struct rk3568_vop_sysctrl *sysctrl;
+	struct rk3568_vop_esmart *esmart;
+
+	if (!priv->regs || priv->layer < ROCKCHIP_VOP2_ESMART0)
+		return;
+	sysctrl = priv->regs + VOP2_SYSREG_OFFSET;
+	esmart = priv->regs + VOP2_ESMART_OFFSET(priv->layer - 4);
+
+	debug("Removing VOP2 driver (vp=%d, layer=%d)\n", priv->vp, priv->layer);
+
+	/* RK356X appears to only make use of (E)SMARTs */
+	writel(0, &esmart->esmart_region0_mst_ctl);
+
+	/* On RK3568, we don't need to shift the bit by 16. */
+	writel(M_GLOBAL_REGDONE | M_LOAD_GLOBAL(priv->vp),
+	       &sysctrl->reg_cfg_done);
+	priv->layer = ROCKCHIP_VOP2_RESERVED;
+}
+
 static int rk3568_vop_remove(struct udevice *dev)
 {
-	if (CONFIG_IS_ENABLED(VIDEO_REMOVE)) {
-		struct rk_vop2_priv *priv = dev_get_priv(dev);
-		struct rk3568_vop_sysctrl *sysctrl = priv->regs + VOP2_SYSREG_OFFSET;
-		struct rk3568_vop_esmart *esmart = priv->regs + VOP2_ESMART_OFFSET(priv->layer - 4);
-
-		debug("Removing VOP2 driver (vp=%d, layer=%d)\n", priv->vp, priv->layer);
-
-		/* RK356X appears to only make use of (E)SMARTs */
-		writel(0, &esmart->esmart_region0_mst_ctl);
-
-		/* On RK3568, we don't need to shift the bit by 16. */
-		writel(M_GLOBAL_REGDONE | M_LOAD_GLOBAL(priv->vp),
-		       &sysctrl->reg_cfg_done);
-	}
+	if (CONFIG_IS_ENABLED(VIDEO_REMOVE))
+		rk3568_vop_disable(dev);
 
 	return 0;
 }
@@ -236,6 +247,7 @@ struct rkvop2_driverdata rk3566_driverdata = {
 	.features = VOP_FEATURE_OUTPUT_10BIT,
 	.set_pin_polarity = rk3568_set_pin_polarity,
 	.enable_output = rk3568_enable_output,
+	.disable = rk3568_vop_disable,
 	.platdata = &rk3566_platdata,
 };
 
@@ -243,6 +255,7 @@ struct rkvop2_driverdata rk3568_driverdata = {
 	.features = VOP_FEATURE_OUTPUT_10BIT,
 	.set_pin_polarity = rk3568_set_pin_polarity,
 	.enable_output = rk3568_enable_output,
+	.disable = rk3568_vop_disable,
 	.platdata = &rk3568_platdata,
 };
 

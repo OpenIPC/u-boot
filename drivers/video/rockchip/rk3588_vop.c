@@ -276,29 +276,33 @@ static int rk3588_vop2_initialize(struct udevice *dev)
 }
 
 /*
- * Before Linux (VIDEO_REMOVE): the window off. Linux's VOP2 driver then
- * starts from a port that reads no memory: no IOMMU fault on a frame
- * buffer it does not map.
+ * The window off and the dclk back on the CRU: before Linux
+ * (VIDEO_REMOVE), so that Linux's VOP2 driver starts from a port that
+ * reads no memory (no IOMMU fault on a frame buffer it does not map), and
+ * after a probe that failed past enabling them (rk_vop2.c).
  */
-static int rk3588_vop_remove(struct udevice *dev)
+static void rk3588_vop_disable(struct udevice *dev)
 {
-	if (CONFIG_IS_ENABLED(VIDEO_REMOVE)) {
-		struct rk_vop2_priv *priv = dev_get_priv(dev);
-		struct rk3568_vop_sysctrl *sysctrl = priv->regs +
-						     VOP2_SYSREG_OFFSET;
-		struct rk3568_vop_esmart *esmart;
+	struct rk_vop2_priv *priv = dev_get_priv(dev);
+	struct rk3568_vop_sysctrl *sysctrl;
+	struct rk3568_vop_esmart *esmart;
 
-		if (!priv->regs || priv->layer < ROCKCHIP_VOP2_ESMART0) {
-			rk3588_restore_dclk(dev);
-			return 0;
-		}
+	if (priv->regs && priv->layer >= ROCKCHIP_VOP2_ESMART0) {
+		sysctrl = priv->regs + VOP2_SYSREG_OFFSET;
 		esmart = priv->regs + VOP2_ESMART_OFFSET(priv->layer - 4);
 		writel(0, &esmart->esmart_region0_mst_ctl);
 		/* RK3588: a port's load bit takes its write-enable too */
 		writel(M_GLOBAL_REGDONE | M_LOAD_GLOBAL(priv->vp) |
 		       M_LOAD_GLOBAL(priv->vp) << 16, &sysctrl->reg_cfg_done);
-		rk3588_restore_dclk(dev);
+		priv->layer = ROCKCHIP_VOP2_RESERVED;
 	}
+	rk3588_restore_dclk(dev);
+}
+
+static int rk3588_vop_remove(struct udevice *dev)
+{
+	if (CONFIG_IS_ENABLED(VIDEO_REMOVE))
+		rk3588_vop_disable(dev);
 
 	return 0;
 }
@@ -342,6 +346,7 @@ static struct rkvop2_driverdata rk3588_driverdata = {
 	.set_pin_polarity = rk3588_set_pin_polarity,
 	.enable_output = rk3588_enable_output,
 	.set_dclk = rk3588_set_dclk,
+	.disable = rk3588_vop_disable,
 	.platdata = &rk3588_platdata,
 };
 

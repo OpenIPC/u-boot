@@ -61,6 +61,8 @@ struct rkvop2_driverdata {
 	/* the video port's pixel clock; without it, clk_set_rate(dclk) */
 	int (*set_dclk)(struct udevice *dev, struct clk *dclk, int port,
 			ulong rate);
+	/* the port's window off, the clocks back: undoes a failed start */
+	void (*disable)(struct udevice *dev);
 };
 
 

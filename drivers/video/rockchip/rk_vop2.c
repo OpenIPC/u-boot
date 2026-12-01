@@ -421,6 +421,10 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 		return ret;
 	}
 
+	/* nothing to undo yet: no window, the port's dclk as it was */
+	priv->vp = port_id;
+	priv->layer = ROCKCHIP_VOP2_RESERVED;
+
 	/* Set clock rate on video port to display timings */
 	if (drvdata->set_dclk)
 		ret = drvdata->set_dclk(dev, &dclk, port_id,
@@ -429,7 +433,7 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 		ret = clk_set_rate(&dclk, timing.pixelclock.typ);
 	if (ret < 0) {
 		dev_err(dev, "Failed to set clock rate: %d\n", ret);
-		return ret;
+		goto err_disable;
 	}
 
 	debug("%s(%s): %s clkrate %lu\n", __func__, dev_read_name(dev),
@@ -456,18 +460,19 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 	win_id = platdata->vp_lyr[port_id];
 	if (win_id < 0) {
 		dev_err(dev, "win_id is null, don't setup\n");
-		return -EINVAL;
+		ret = -EINVAL;
+		goto err_disable;
 	}
 
 	ret = rkvop2_enable(dev, fbbase, 1 << l2bpp, &timing, port_id, win_id, platdata);
 	if (ret < 0)
-		return ret;
+		goto err_disable;
 
 	rkvop2_mode_set(dev, &timing, vop_id, port_id, platdata);
 
 	ret = display_enable(disp, 1 << l2bpp, &timing);
 	if (ret)
-		return ret;
+		goto err_disable;
 
 	uc_priv->xsize = timing.hactive.typ;
 	uc_priv->ysize = timing.vactive.typ;
@@ -479,6 +484,15 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 	      uc_priv->xsize, uc_priv->ysize);
 
 	return 0;
+
+err_disable:
+	/*
+	 * A failed probe is not removed: undo the window and the clock here,
+	 * or the window would read the frame buffer into Linux
+	 */
+	if (drvdata->disable)
+		drvdata->disable(dev);
+	return ret;
 }
 
 int rk_vop2_probe(struct udevice *dev)
