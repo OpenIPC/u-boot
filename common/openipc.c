@@ -752,6 +752,18 @@ int openipc_helper(void) {
   char msize[16];
   sprintf(msize, "%luM", (ulong)(gd->ram_size >> 20));
   env_set("totalmem", msize);
+
+#ifdef CONFIG_OPENIPC_BOOTLOGO
+  /* An environment saved by an earlier U-Boot has neither, and a saved
+   * environment is not merged with the new defaults: give it the logo
+   * too, without saving, before a recovery script.txt can run them.
+   * "setenv showlogo true" turns the logo off. */
+  if (!env_get("showlogo"))
+    env_set("showlogo", "bootlogo");
+  if (!env_get("preboot"))
+    env_set("preboot", "run showlogo");
+#endif
+
   firmware_recovery();
   firmware_scan();
   altbootcmd_migrate();

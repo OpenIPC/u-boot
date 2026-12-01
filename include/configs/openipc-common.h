@@ -164,8 +164,26 @@
 
 #define CONFIG_BOOTCOMMAND "run bootflash"
 
+/*
+ * Boot logo (CONFIG_OPENIPC_BOOTLOGO, which the SoC family's bootlogo
+ * command selects), from preboot: the OpenIPC logo drawn by bootlogo. To
+ * show a picture instead, load it into RAM and pass its address, e.g.
+ *   setenv showlogo 'tftp ${baseaddr} logo.jpg && bootlogo ${baseaddr} || bootlogo'
+ * (in a format the family's bootlogo decodes; "bootlogo" alone draws the
+ * logo). "setenv showlogo true" turns the logo off; $dispmode picks the
+ * mode. The kernel's command line does not change either way.
+ */
+#ifdef CONFIG_OPENIPC_BOOTLOGO
+#define OPENIPC_ENV_LOGO \
+	"showlogo=bootlogo\0"
+#else
+#define OPENIPC_ENV_LOGO ""
+#endif
+
+/* OPENIPC_ENV_MEDIUM ends in bootargs, with no NUL: it stays last */
 #define CONFIG_EXTRA_ENV_SETTINGS \
 	OPENIPC_ENV_COMMON \
+	OPENIPC_ENV_LOGO \
 	OPENIPC_ENV_MEDIUM
 
 #endif /* __OPENIPC_COMMON_H */
