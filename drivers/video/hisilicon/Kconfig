@@ -4,7 +4,8 @@ config HI_VO
 		   TARGET_HI3521DV100_FAMILY || \
 		   TARGET_HI3520DV100 || TARGET_HI3520DV200 || \
 		   TARGET_HI3515AV100 || TARGET_HI3536V100 || TARGET_HI3535 || \
-		   TARGET_HI3521V100 || TARGET_HI3520AV100
+		   TARGET_HI3521V100 || TARGET_HI3520AV100 || \
+		   TARGET_HI3521A_FAMILY
 	help
 	  Starts the video output device at a fixed mode on HDMI and VGA
 	  and shows one picture on a graphics or video layer, with the
@@ -13,13 +14,15 @@ config HI_VO
 	  Hi3536CV100, Hi3521DV100/Hi3520DV400, the Hi3520D dies (Hi3520DV100,
 	  Hi3520DV200, Hi3515AV100), which the vendor's "hi3520d" U-Boot
 	  served, the die the Hi3520D came from, Hi3521V100/Hi3520AV100
-	  ("godarm"), and Hi3535; those on VGA, and on HDMI with HI3520D_HDMI
-	  (their vendor HDMI driver is not GPL). The Hi3536 V100 on VGA only:
-	  its vendor HDMI driver is not GPL either, and nothing replaces it yet.
+	  ("godarm"), Hi3535, and the Hi3521A die (Hi3521A, Hi3520DV300);
+	  those on VGA, and on HDMI with HI3520D_HDMI (their vendor HDMI
+	  driver is not GPL). The Hi3536 V100 on VGA only: its vendor HDMI
+	  driver is not GPL either, and nothing replaces it yet.
 
 config HI3520D_HDMI
-	bool "Hi3520D HDMI transmitter for the boot logo"
-	depends on HI_VO && (TARGET_HI3520DV100_FAMILY || TARGET_HI3535)
+	bool "Hi3520D/Hi3521A HDMI transmitter for the boot logo"
+	depends on HI_VO && (TARGET_HI3520DV100_FAMILY || TARGET_HI3535 || \
+			     TARGET_HI3521A_FAMILY)
 	help
 	  Starts the Hi3520D's HDMI transmitter (a Silicon Image SiI9134
 	  core) on the VO's output, so the boot logo shows on HDMI as well
@@ -28,14 +31,16 @@ config HI3520D_HDMI
 	  sources (hi3520d_hdmi.c), not from the vendor's driver. On the
 	  Hi3520DV100, Hi3520DV200 and Hi3515AV100 (one die), the
 	  Hi3521V100 and Hi3520AV100 (the die it came from, the same core
-	  at 0x205d0000) and the Hi3535 (the same core at 0x20100000); a
+	  at 0x205d0000), the Hi3535 (the same core at 0x20100000) and the
+	  Hi3521A and Hi3520DV300 (one die, the same core at 0x13010000); a
 	  board with the connector not wired gives up after 100 ms and
 	  keeps VGA.
 
 config HI_JPEGD
-	bool "Hi3536 (DV100, CV100, V100), Hi3521DV100 JPEG decoder for the boot logo"
+	bool "Hi3536 (DV100, CV100, V100), Hi3521DV100, Hi3521A JPEG decoder for the boot logo"
 	depends on HI_VO && (TARGET_HI3536DV100 || TARGET_HI3536CV100 || \
-			     TARGET_HI3536V100 || TARGET_HI3521DV100_FAMILY)
+			     TARGET_HI3536V100 || TARGET_HI3521DV100_FAMILY || \
+			     TARGET_HI3521A_FAMILY)
 	help
 	  bootlogo <addr> decodes a baseline JPEG with the SoC's JPEG
 	  decoder (JPGD) and shows it on the video layer, centred. Not on

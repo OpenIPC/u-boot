@@ -5067,6 +5067,7 @@
 #define MACH_TYPE_HI3536C              8000
 #define MACH_TYPE_HI3536               8000
 #define MACH_TYPE_HI3521D              8000
+#define MACH_TYPE_HI3521A              8000
 #define MACH_TYPE_HI3520D              8000
 #define MACH_TYPE_HI3535               8000
 #define MACH_TYPE_HI3519V101           8000
