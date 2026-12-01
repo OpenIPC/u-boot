@@ -296,6 +296,15 @@ config CMD_SMBIOS
 
 endmenu
 
+config OPENIPC_BOOTLOGO
+	bool
+	help
+	  Selected by the SoC family's bootlogo command (CMD_HI_BOOTLOGO,
+	  CMD_MS_BOOTLOGO, CMD_NVT_BOOTLOGO, CMD_RK_BOOTLOGO). The OpenIPC
+	  environment (include/configs/openipc-common.h) then has
+	  showlogo=bootlogo, and openipc_helper() adds showlogo and a
+	  preboot that runs it to a saved environment that lacks them.
+
 menu "Boot commands"
 
 config CMD_BOOTD
@@ -2365,6 +2374,7 @@ config CMD_2048
 config CMD_RK_BOOTLOGO
 	bool "bootlogo: the OpenIPC logo on HDMI (Rockchip NVR)"
 	depends on VIDEO_ROCKCHIP && (ROCKCHIP_RK3568 || ROCKCHIP_RK3588)
+	select OPENIPC_BOOTLOGO
 	help
 	  The OpenIPC boot logo of OpenIPC's NVRs (HiSilicon's hi_bootlogo,
 	  SigmaStar's ms_bootlogo) on the VOP2 and HDMI of the RK3588 and

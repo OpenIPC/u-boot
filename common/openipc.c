@@ -1197,8 +1197,7 @@ int openipc_helper(void) {
   if ((gd->flags & GD_FLG_ENV_DEFAULT) && env_crc_is_blank())
     env_save();
 
-#if defined(CONFIG_CMD_HI_BOOTLOGO) || defined(CONFIG_CMD_MS_BOOTLOGO) || \
-    defined(CONFIG_CMD_RK_BOOTLOGO)
+#ifdef CONFIG_OPENIPC_BOOTLOGO
   /* An environment saved by an earlier U-Boot has neither, and a saved
    * environment is not merged with the new defaults: give it the logo
    * too, without saving. "setenv showlogo true" turns the logo off. */

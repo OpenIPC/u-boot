@@ -334,16 +334,15 @@
  * mainline v2022.04 (openipc/openipc_config) */
 
 /*
- * Boot logo (CONFIG_CMD_RK_BOOTLOGO, as the HiSilicon and SigmaStar NVRs'
- * CONFIG_CMD_HI_BOOTLOGO / CONFIG_CMD_MS_BOOTLOGO), from preboot: the
- * OpenIPC logo drawn by bootlogo. To show a picture instead, load it into
- * RAM and pass its address, e.g.
- *   setenv showlogo 'tftp ${baseaddr} logo.bmp && bootlogo ${baseaddr} || bootlogo'
- * "setenv showlogo true" turns the logo off; $dispmode picks the mode.
- * The kernel's command line does not change either way.
+ * Boot logo (CONFIG_OPENIPC_BOOTLOGO, which the SoC family's bootlogo
+ * command selects), from preboot: the OpenIPC logo drawn by bootlogo. To
+ * show a picture instead, load it into RAM and pass its address, e.g.
+ *   setenv showlogo 'tftp ${baseaddr} logo.jpg && bootlogo ${baseaddr} || bootlogo'
+ * (in a format the family's bootlogo decodes; "bootlogo" alone draws the
+ * logo). "setenv showlogo true" turns the logo off; $dispmode picks the
+ * mode. The kernel's command line does not change either way.
  */
-#if defined(CONFIG_CMD_HI_BOOTLOGO) || defined(CONFIG_CMD_MS_BOOTLOGO) || \
-    defined(CONFIG_CMD_RK_BOOTLOGO)
+#ifdef CONFIG_OPENIPC_BOOTLOGO
 #define OPENIPC_ENV_LOGO \
 	"showlogo=bootlogo\0"
 #else

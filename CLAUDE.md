@@ -97,6 +97,9 @@ the card: a loader there wins.
 
 The HiSilicon NVRs' (`openipc-hisilicon`, CLAUDE.md "Boot logo"):
 
+- `CMD_RK_BOOTLOGO` selects the shared layer's `OPENIPC_BOOTLOGO`, which
+  keys the logo blocks of `openipc-common.h` and `openipc.c` (the same
+  text on every branch);
 - `preboot=run showlogo`, `showlogo=bootlogo`; `setenv showlogo true`
   turns it off; `$dispmode` picks the mode (720p60 by default: 720p60,
   720p50, 1080p60, 1080p50, 1280x1024, 1024x768, 1440x900);
