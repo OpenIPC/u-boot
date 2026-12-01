@@ -83,9 +83,10 @@
 #define CONFIG_HIGMAC_DESC_4_WORD
 #endif
 
-/* USB OHCI */
+/* USB OHCI: 0x10030000 (vendor platform.h HIUSB_OHCI_BASE, hi3536c.dtsi
+ * ohci reg), started by usb.c */
 #ifdef CONFIG_USB_OHCI_NEW
-#define CONFIG_SYS_USB_OHCI_REGS_BASE   0x11000000
+#define CONFIG_SYS_USB_OHCI_REGS_BASE   0x10030000
 #define CONFIG_SYS_USB_OHCI_SLOT_NAME   "hiusb-ohci"
 #endif
 
