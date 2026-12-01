@@ -65,6 +65,7 @@
 | `hi3516av100` `hi3516dv100` | Cortex-A7 | external | NOR | |
 | `hi3516av200` `hi3519v101` | Cortex-A17 + A7 | external | NOR | |
 | `hi3515av100` `hi3520av100` `hi3520dv100` `hi3520dv200` | ARMv7 | external | NOR | DVR/NVR |
+| `hi3535` | Cortex-A9 | external | NOR | NVR |
 | `hi3536cv100` `hi3536dv100` | ARMv7 | external | NOR | NVR |
 
 - hi3519dv500: on NOR the boot partition is 512 KiB, so env is at `0x80000`
