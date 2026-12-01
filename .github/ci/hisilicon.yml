@@ -40,6 +40,7 @@ build:
     - { soc: hi3519v101, kinds: "nor", files: "output/u-boot-hi3519v101-nor.bin" }
     - { soc: hi3515av100, kinds: "nor", files: "output/u-boot-hi3515av100-nor.bin" }
     - { soc: hi3520av100, kinds: "nor", files: "output/u-boot-hi3520av100-nor.bin" }
+    - { soc: hi3521v100, kinds: "nor", files: "output/u-boot-hi3521v100-nor.bin" }
     - { soc: hi3520dv100, kinds: "nor", files: "output/u-boot-hi3520dv100-nor.bin" }
     - { soc: hi3520dv200, kinds: "nor", files: "output/u-boot-hi3520dv200-nor.bin" }
     # Hi3535 (Cortex-A9 NVR). No smoke leg until qemu-hisilicon's hi3535
@@ -284,6 +285,12 @@ owners:
     paths:
       - openipc/hi3520av100_config
       - openipc/hi3520av100_reginfo.bin
+  hi3521v100:
+    config: hi3520dv100
+    board: hisilicon/hi3520dv100
+    paths:
+      - openipc/hi3521v100_config
+      - openipc/hi3521v100_reginfo.bin
   hi3520dv100:
     config: hi3520dv100
     board: hisilicon/hi3520dv100
