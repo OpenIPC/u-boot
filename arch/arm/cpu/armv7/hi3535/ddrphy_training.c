@@ -67,6 +67,12 @@ int ddrphy_train_route(void)
 	REG_WRITE(auto_ref_timing & 0xfffff000, REG_BASE_MDDRC + 0x88);
 	ddr_byte_num = (REG_READ(REG_BASE_MDDRC + 0x50) >> 4) & 0x3;
 	ddr_byte_num = ddr_byte_num << 1;
+	/* OpenIPC: the per-lane arrays hold four lanes (32-bit DDR); the
+	 * field's 3 (six lanes) is not a Hi3535 configuration */
+	if (ddr_byte_num > 4) {
+		REG_WRITE(auto_ref_timing, REG_BASE_MDDRC + 0x88);
+		return -1;
+	}
 
 	if (!(REG_READ(REG_BASE_SYSCTRL + REG_SC_GEN20) & 0x10)) {
 		REG_WRITE(0x10060012, REG_BASE_MDDRC + 0x210);

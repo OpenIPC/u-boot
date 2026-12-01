@@ -423,12 +423,20 @@ static void ddr_wl_adj(struct training_data *training)
 
 		wdq_phase = wdq_phase << 8;
 		io_write(REG_DDRC_BASE + DDRC_DXNWDQDLY(i), wdq_phase);
+		/* OpenIPC: the delays move down by the adjustment, but not
+		 * below 0: an unsigned wrap would program another delay */
 		dm_value = io_read(REG_DDRC_BASE + DDRC_DXNWDQBDL2(i));
-		dm_value -= adj_value << 2;
+		if ((dm_value & 0x1f) >= (adj_value << 2))
+			dm_value -= adj_value << 2;
+		else
+			dm_value &= ~0x1f;
 		io_write(REG_DDRC_BASE + DDRC_DXNWDQBDL2(i), dm_value);
 
 		for (j = 0; j < 8; j++) {
-			training->wrdq_val[(i << 3) + j] -= adj_value << 2;
+			if (training->wrdq_val[(i << 3) + j] >= (adj_value << 2))
+				training->wrdq_val[(i << 3) + j] -= adj_value << 2;
+			else
+				training->wrdq_val[(i << 3) + j] = 0;
 			config_ddr_dq_wr(training,
 					 training->wrdq_val[(i << 3) + j], i,
 					 j);
