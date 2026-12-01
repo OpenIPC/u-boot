@@ -268,6 +268,7 @@ config MS_DISP
 config CMD_MS_BOOTLOGO
 	bool "bootlogo: the OpenIPC logo, or a JPEG, on HDMI/VGA"
 	depends on MS_DISP
+	select OPENIPC_BOOTLOGO
 	select TJPGD
 	help
 	  bootlogo [mode]: draw the OpenIPC logo (from its outlines, no
