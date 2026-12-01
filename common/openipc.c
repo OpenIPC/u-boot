@@ -920,6 +920,16 @@ int openipc_helper(void) {
   if ((gd->flags & GD_FLG_ENV_DEFAULT) && env_crc_is_blank())
     env_save();
 
+#ifdef CONFIG_OPENIPC_BOOTLOGO
+  /* An environment saved by an earlier U-Boot has neither, and a saved
+   * environment is not merged with the new defaults: give it the logo
+   * too, without saving. "setenv showlogo true" turns the logo off. */
+  if (!env_get("showlogo"))
+    env_set("showlogo", "bootlogo");
+  if (!env_get("preboot"))
+    env_set("preboot", "run showlogo");
+#endif
+
   firmware_scan();
 
   return 0;
