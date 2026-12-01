@@ -17,8 +17,15 @@ OBJDUMP  := $(HW_CROSS_COMPILE)objdump
 ################################################################################
 BOOT     := u-boot-$(SOC)
 
+# The first stage does what the vendor's include/configs/hi3536dv100.h has it do
+# after the register table (start_ddr_training() in lowlevel_init_v300.c):
+# SVB, the PHY's hardware training, the software DDR training, DDR
+# scrambling and the DMC's 0x401. Only here: DDR_TRAINING_V2 is also the
+# main U-Boot's training command, which stays off.
+FIRST_STAGE := -DCONFIG_SVB_ENABLE -DCONFIG_DDR_TRAINING_V2
+
 CFLAGS   := -O2 -g -fno-builtin -ffreestanding \
-	-D__KERNEL__ -DTEXT_BASE=$(TEXTBASE) \
+	-D__KERNEL__ -DTEXT_BASE=$(TEXTBASE) $(FIRST_STAGE) \
 	-I$(BOOT_TOPDIR)/include \
 	-I$(BOOT_OUTDIR)/include \
 	-I$(BOOT_TOPDIR)/arch/arm/include \
