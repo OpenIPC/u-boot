@@ -161,6 +161,8 @@ static struct nand_flash_dev nvt_spinand_ids[] = {
 	 128, NAND_ECC_INFO(8, SZ_512) },
 	{"FM25S01A", {.id = {0xa1, 0xe4} }, SZ_2K, 128, SZ_128K, 0, 2,
 	 64, NAND_ECC_INFO(1, SZ_512) },
+	{"F35SQA512M", {.id = {0xcd, 0x70} }, SZ_2K, 64, SZ_128K, 0, 2,
+	 64, NAND_ECC_INFO(1, SZ_512) },
 	{NULL}
 };
 
