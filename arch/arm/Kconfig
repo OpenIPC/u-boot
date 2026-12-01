@@ -2225,8 +2225,17 @@ config TARGET_HI3520AV100
 	bool "Support HI3520AV100"
 	select CPU_V7A
 	select TARGET_HI3520DV100_FAMILY
+	select TARGET_HI3521V100_FAMILY
 	help
 	  Support for HiSilicon Hi3520AV100 platform.
+
+config TARGET_HI3521V100
+	bool "Support HI3521V100"
+	select CPU_V7A
+	select TARGET_HI3520DV100_FAMILY
+	select TARGET_HI3521V100_FAMILY
+	help
+	  Support for HiSilicon Hi3521V100 platform.
 
 config TARGET_HI3520DV200
 	bool "Support HI3520DV200"
@@ -2366,6 +2375,17 @@ config TARGET_HI3536CV100_FAMILY
 
 config TARGET_HI3520DV100_FAMILY
 	bool
+
+config TARGET_HI3521V100_FAMILY
+	bool
+	help
+	  The Hi3521V100/Hi3520AV100 die, the vendor's "godarm" (its SDK
+	  builds one U-Boot for both, godarm_config and godcare_config, and
+	  only the DDR table differs). It shares the Hi3520D's boot code and
+	  memory map (TARGET_HI3520DV100_FAMILY, which it selects too; the
+	  Hi3520D was derived from it) but has its own clocks, a v300 SPI
+	  flash controller without DMA, a Synopsys GMAC and its own VO
+	  wiring: those are #ifdef CONFIG_TARGET_HI3521V100_FAMILY.
 
 config TARGET_HI3519V101_FAMILY
 	bool

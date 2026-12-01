@@ -34,6 +34,13 @@
 #undef HISFCV350_SUPPORT_BUS_WRITE
 /* #define HISFCV350_SUPPORT_BUS_WRITE */
 
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+/* no DMA on the godarm controller: what its vendor driver does */
+#undef HISFCV350_SUPPORT_REG_READ
+#define HISFCV350_SUPPORT_REG_WRITE
+#define HISFCV350_SUPPORT_BUS_READ
+#endif
+
 #define HISFC350_GLOBAL_CONFIG				0x0100
 #define HISFC350_GLOBAL_CONFIG_READ_DELAY(_n)		(((_n) & 0x03) << 3)
 #define HISFC350_GLOBAL_CONFIG_ADDR_MODE_4B		(1 << 2)
@@ -54,6 +61,13 @@
 #define HISFC350_INT_CLEAR_DMA_DONE			(1<<1)
 
 #define HISFC350_VERSION				0x01F8
+/*
+ * The Hi3521V100/Hi3520AV100's controller ("hisfc300new" in its SDK) has
+ * the v350 command and bus registers but reads 0x300 here, needs
+ * VERSION_SEL set to use them, and has no DMA engine: it writes through
+ * the command data buffer and reads through the memory window.
+ */
+#define HISFC350_VERSION_SEL				0x01FC
 
 #define HISFC350_BUS_CONFIG1				0x0200
 #define HISFC350_BUS_CONFIG1_READ_EN			(1<<31)

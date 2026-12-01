@@ -19,7 +19,9 @@ CONFIG_VERSION_VARIABLE=y
 
 CONFIG_HISFC350_SPI_NOR=y
 
-CONFIG_NET_HISFV300=y
+# The godarm GMAC, behind the TNK TOE (drivers/net/histmmac)
+# CONFIG_NET_HISFV300 is not set
+CONFIG_NET_STMMAC_HI3536=y
 CONFIG_MII=y
 # CONFIG_NET_FEMAC is not set
 # CONFIG_NET_HIGMACV300 is not set
@@ -37,3 +39,11 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 # CONFIG_CMD_CREAD is not set
 # CONFIG_CMD_UGZIP is not set
 # CONFIG_DDR_TRAINING_V2 is not set
+
+# Boot logo on HDMI and VGA (no JPEG: the vendor U-Boot decodes in software
+# and has no driver for this die's JPGD, see drivers/video/hisilicon)
+CONFIG_HI_VO=y
+CONFIG_HI3520D_HDMI=y
+CONFIG_CMD_HI_BOOTLOGO=y
+CONFIG_USE_PREBOOT=y
+CONFIG_PREBOOT="run showlogo"

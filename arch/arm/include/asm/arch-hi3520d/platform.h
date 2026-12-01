@@ -61,7 +61,11 @@
 #define WDG_REG_BASE			0x20040000
 #define CRG_REG_BASE			0x20030000
 #define PERI_CRG57			0xe4
+#ifdef CONFIG_TARGET_HI3521V100_FAMILY
+#define UART_CKSEL_APB			(1 << 13)	/* godarm.h */
+#else
 #define UART_CKSEL_APB			(1 << 14)
+#endif
 
 #define REG_ETH_CRG			0xCC
 #define EFUSE_CTRL_CRG			0xD8

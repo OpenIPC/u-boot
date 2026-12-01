@@ -1,5 +1,6 @@
 /*
- * Board init for Hi3520DV100 (ARMv7-a).
+ * Board init for the Hi3520D dies (Hi3520DV100/DV200, Hi3515AV100) and the
+ * Hi3521V100/Hi3520AV100 die, the vendor's "godarm" (ARMv7-a).
  */
 
 #include <config.h>
@@ -36,6 +37,9 @@ int board_eth_init(struct bd_info *bis)
 
 #ifdef CONFIG_NET_HISFV300
 	rc = hieth_initialize(bis);
+#endif
+#ifdef CONFIG_NET_STMMAC_HI3536
+	rc = stmmac_initialize(bis);
 #endif
 	return rc;
 }
