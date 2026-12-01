@@ -87,6 +87,8 @@
 #define CG(off)		(NVT_CG_BASE + (off))
 #define CG_DISP0_PLL	0x10620		/* PLL9's ratio, a byte at +0, 4, 8 */
 #define CG_LCD_CLK	0x174		/* [23:18] divider - 1, [17:16] PLL */
+#define CG_APB_RSTN	0x58		/* 1: out of reset; 8 LCD310, 30 HDMI */
+#define CG_APB_GATE	0x70		/* 1: gated; 8 LCD310, 6 HDMI */
 #define DISP_PLL_KHZ	297000
 
 /* TVE100 */
@@ -349,14 +351,30 @@ int nvt_disp_show(phys_addr_t rgb, int width, int height)
 	return 0;
 }
 
+/*
+ * LCD310 and the HDMI transmitter answer only with their APB reset
+ * released and clock ungated: a block a loader never woke stays alone.
+ */
+static bool cg_awake(u32 rstn_bit, u32 gate_bit)
+{
+	return (readl(CG(CG_APB_RSTN)) & rstn_bit) &&
+	       !(readl(CG(CG_APB_GATE)) & gate_bit);
+}
+
 void nvt_disp_stop(void)
 {
-	if (!cur)
-		return;
-	nvt_hdmi_stop();
-	lcd_enable(false);
-	clrbits_le32(LCD_BASE + CH0_CTRL, CH_EN);
-	setbits_le32(LCD_BASE + FUNC_CTRL, FUNC_UPDATE);
+	/*
+	 * Whatever left them on (this U-Boot's bootlogo, or something
+	 * before it), not only what bootlogo started
+	 */
+	if (cg_awake(BIT(30), BIT(6)))
+		nvt_hdmi_stop();
+	if (cg_awake(BIT(8), BIT(8)) &&
+	    (cur || (readl(LCD_BASE + VTC_CTRL) & VTC_EN))) {
+		lcd_enable(false);
+		clrbits_le32(LCD_BASE + CH0_CTRL, CH_EN);
+		setbits_le32(LCD_BASE + FUNC_CTRL, FUNC_UPDATE);
+	}
 	cur = NULL;
 }
 
