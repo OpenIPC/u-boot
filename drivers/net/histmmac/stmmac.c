@@ -12,7 +12,11 @@
 #include "stmmac.h"
 #include "ctrl.h"
 #include "mdio.h"
+#if defined(CONFIG_TARGET_HI3535)
+#include "sys_hi3535.h"
+#else
 #include "sys_hi3536.h"
+#endif
 #include <cpu_func.h>
 #include <env.h>
 #include <netdev.h>

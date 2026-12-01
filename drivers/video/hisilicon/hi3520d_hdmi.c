@@ -35,6 +35,15 @@
  *   are all 0x201fxxxx: an address seen in the binary, nothing of its code)
  *   put the block at 0x201f0000; so the values go to TX_PHY here.
  * - The AVI InfoFrame layout is CEA-861-D's.
+ * - Hi3535: the same core, at 0x20100000 (the Hi3535 data sheet's memory
+ *   map, "HDMI register"; its vendor hi3535_hdmi.ko reads 0x20101804 and
+ *   0x201004bc, the PHY's second register and HDMI_CTRL: addresses seen in
+ *   the binary, nothing of its code), so the same PHY values. Its clocks
+ *   are PERI_CRG15 bits 2 (bus) and 3 (pixel), from the data sheet; the VO
+ *   driver in hi3535/ only releases the resets. Its VO feeds HDMI YCbCr
+ *   4:4:4 on a 30-bit bus with no CSC on that interface (hi3535/vou_drv.c),
+ *   so the transmitter takes 10-bit components and sends YCbCr 4:4:4,
+ *   BT.709, which the InfoFrame says.
  *
  * Every wait is bounded and nothing depends on a monitor: no EDID, no
  * HDCP, no audio. The mode goes out as RGB 4:4:4, full range, with the
@@ -46,7 +55,15 @@
 #include <linux/delay.h>
 #include <linux/errno.h>
 
+#if defined(CONFIG_TARGET_HI3535)
+#include <asm/arch/platform.h>
+#define TX_BASE		HDMI_REG_BASE
+#define HDMI_IN_YCBCR444
+#define HDMI_CRG	0x2003003c	/* PERI_CRG15 */
+#define  HDMI_CRG_CKEN	(BIT(2) | BIT(3))	/* bus, pixel */
+#else
 #define TX_BASE		0x201f0000
+#endif
 #define TX_P0(r)	(TX_BASE + (r) * 4)		/* I2C page 0x72 */
 #define TX_P1(r)	(TX_BASE + 0x400 + (r) * 4)	/* I2C page 0x7a */
 #define TX_PHY(r)	(TX_BASE + 0x1800 + (r) * 4)
@@ -119,9 +136,15 @@ static void hdmi_avi(int vic, int aspect)
 {
 	u8 f[17] = {
 		0x82, 0x02, 13, 0,		/* AVI, version 2, length */
+#ifdef HDMI_IN_YCBCR444
+		0x50,				/* Y = YCbCr 4:4:4, A0 = 1 */
+		0x80 | (aspect & 3) << 4 | 0x08, /* C = BT.709, M, R */
+		0x00,				/* Q: by the YQ default */
+#else
 		0x10,				/* Y = RGB, A0 = 1 */
 		(aspect & 3) << 4 | 0x08,	/* M, R = as the picture */
 		0x08,				/* Q = full range */
+#endif
 		vic & 0x7f,
 	};
 	u8 sum = 0;
@@ -154,6 +177,9 @@ int hi3520d_hdmi_start(int vic, int aspect)
 {
 	ulong start;
 
+#ifdef HDMI_CRG
+	writel(readl(HDMI_CRG) | HDMI_CRG_CKEN, HDMI_CRG);
+#endif
 	debug("hdmi: id %02x%02x\n", p0_read(DEV_IDH), p0_read(DEV_IDL));
 
 	p0_clrset(SRST, 0, SRST_SWRST);
@@ -173,7 +199,11 @@ int hi3520d_hdmi_start(int vic, int aspect)
 	p0_write(SYS_CTRL1, SYS_CTRL1_VEN | SYS_CTRL1_HEN | SYS_CTRL1_BSEL |
 		 SYS_CTRL1_PD_N);
 	p0_clrset(DE_CTRL, DE_CTRL_DE_GEN, 0);
+#ifdef HDMI_IN_YCBCR444
+	p0_clrset(VID_ACEN, VID_ACEN_WIDE_BUS, 1 << 6);	/* 10 bits */
+#else
 	p0_clrset(VID_ACEN, VID_ACEN_WIDE_BUS, 0);
+#endif
 	p0_write(VID_MODE, 0);
 	p0_clrset(TMDS_CTRL, TMDS_CTRL_TCLKSEL, 1 << 5);
 	p1_write(HDMI_CTRL, HDMI_CTRL_PKT_24BPP | HDMI_CTRL_HDMI);

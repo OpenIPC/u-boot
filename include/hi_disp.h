@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
  * HiSilicon NVR display (Hi3536DV100, Hi3536CV100, the Hi3520D dies:
- * Hi3520DV100/DV200, Hi3515AV100): VGA and HDMI at a fixed
+ * Hi3520DV100/DV200, Hi3515AV100; Hi3535): VGA and HDMI at a fixed
  * mode, one picture on a graphics layer (ARGB8888) or on the video layer
  * (a decoded JPEG, YUV 4:2:0 semi-planar) -- what a boot logo needs.
  */

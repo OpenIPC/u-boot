@@ -2,28 +2,29 @@ config HI_VO
 	bool "HiSilicon NVR display: HDMI and VGA output for a boot logo"
 	depends on TARGET_HI3536DV100 || TARGET_HI3536CV100 || \
 		   TARGET_HI3520DV100 || TARGET_HI3520DV200 || \
-		   TARGET_HI3515AV100 || TARGET_HI3536V100
+		   TARGET_HI3515AV100 || TARGET_HI3536V100 || TARGET_HI3535
 	help
 	  Starts the video output device at a fixed mode on HDMI and VGA
 	  and shows one picture on a graphics or video layer, with the
 	  vendor's VO and HDMI TX drivers from its U-Boot 2010.06, trimmed
 	  to a boot picture (no HDCP, CEC, MHL, EDID or audio). Hi3536DV100,
 	  Hi3536CV100 and the Hi3520D dies (Hi3520DV100, Hi3520DV200,
-	  Hi3515AV100), which the vendor's "hi3520d" U-Boot served; those
-	  on VGA, and on HDMI with HI3520D_HDMI (their vendor HDMI driver
-	  is not GPL). The Hi3536 V100 on VGA only: its vendor HDMI driver
-	  is not GPL either, and nothing replaces it yet.
+	  Hi3515AV100), which the vendor's "hi3520d" U-Boot served, and
+	  Hi3535; those on VGA, and on HDMI with HI3520D_HDMI (their vendor
+	  HDMI driver is not GPL). The Hi3536 V100 on VGA only: its vendor
+	  HDMI driver is not GPL either, and nothing replaces it yet.
 
 config HI3520D_HDMI
 	bool "Hi3520D HDMI transmitter for the boot logo"
-	depends on HI_VO && TARGET_HI3520DV100_FAMILY
+	depends on HI_VO && (TARGET_HI3520DV100_FAMILY || TARGET_HI3535)
 	help
 	  Starts the Hi3520D's HDMI transmitter (a Silicon Image SiI9134
 	  core) on the VO's output, so the boot logo shows on HDMI as well
 	  as VGA: RGB, HDMI mode with an AVI InfoFrame, no EDID, HDCP or
 	  audio; turned off before Linux starts. Written from public
 	  sources (hi3520d_hdmi.c), not from the vendor's driver. On the
-	  Hi3520DV100, Hi3520DV200 and Hi3515AV100 (one die); a board with
+	  Hi3520DV100, Hi3520DV200 and Hi3515AV100 (one die) and the
+	  Hi3535 (the same core at 0x20100000); a board with
 	  the connector not wired gives up after 100 ms and keeps VGA.
 
 config HI_JPEGD
