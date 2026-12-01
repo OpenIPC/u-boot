@@ -10,12 +10,15 @@
  *   SoC          device       graphics layer    video layer
  *   Hi3536DV100  DHD (dev 0)  G4 (Linux fb0)    VHD1
  *   Hi3536CV100  DHD0         G0 (Linux fb0)    VHD0
+ *   Hi3536 V100  DHD0         G0 (Linux fb0)    VHD0  (VGA only)
  *   Hi3520D      DHD0         G0 (Linux fb0)    -   (Hi3520DV100/DV200,
  *                                                    Hi3515AV100)
  *
  * The Hi3520D's HDMI transmitter is a Silicon Image core whose vendor
  * driver may not be distributed; hi3520d_hdmi.c starts it instead, written
- * from public sources (HI3520D_HDMI, on all three Hi3520D dies).
+ * from public sources (HI3520D_HDMI, on all three Hi3520D dies). The
+ * Hi3536 V100's is another Silicon Image core under the same terms, with
+ * no replacement yet: VGA only there.
  *
  * Nothing here waits on the hardware without a bound: the VO driver only
  * writes registers (its one wait is a fixed 25 ms for the last frame after
@@ -40,6 +43,11 @@ DECLARE_GLOBAL_DATA_PTR;
 #define HI_VO_DEV	VOU_DEV_DHD0
 #define HI_VO_VIDEO	1
 #define HI_VO_HDMI	1
+#elif defined(CONFIG_TARGET_HI3536V100)
+#include "hi3536v100/hi3536_vo.h"
+#define HI_VO_DEV	VOU_DEV_DHD0
+#define HI_VO_VIDEO	1
+#define HI_VO_HDMI	0	/* its HDMI TX driver is Silicon Image's */
 #elif defined(CONFIG_TARGET_HI3520DV100_FAMILY)
 #include "hi3520d/hi3520d_vo.h"
 #define HI_VO_DEV	VOU_DEV_DHD0

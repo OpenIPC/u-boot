@@ -2270,6 +2270,14 @@ config TARGET_HI3536DV100
 	help
 	  Support for HiSilicon Hi3536DV100 platform.
 
+config TARGET_HI3536V100
+	bool "Support HI3536V100"
+	select CPU_V7A
+	help
+	  Support for the HiSilicon Hi3536 V100 NVR SoC (quad Cortex-A17,
+	  DDR at 0x40000000). Not the Hi3536DV100 or Hi3536CV100, which are
+	  other dies with their own targets.
+
 config TARGET_HI3516AV100
 	bool "Support HI3516AV100"
 	select CPU_V7A
@@ -2605,6 +2613,7 @@ source "board/hisilicon/hi3518ev200/Kconfig"
 source "board/hisilicon/hi3518ev100/Kconfig"
 source "board/hisilicon/hi3516av100/Kconfig"
 source "board/hisilicon/hi3536dv100/Kconfig"
+source "board/hisilicon/hi3536v100/Kconfig"
 source "board/hisilicon/hi3536c/Kconfig"
 source "board/hisilicon/hi3520dv100/Kconfig"
 source "board/hisilicon/hi3519v101/Kconfig"
