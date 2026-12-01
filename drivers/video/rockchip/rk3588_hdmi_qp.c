@@ -87,6 +87,7 @@ struct rk3588_hdmi_qp_priv {
 	struct regmap *grf;
 	struct regmap *vo_grf;
 	struct phy phy;
+	struct clk_bulk clks;
 	struct gpio_desc enable_gpio;
 	int port_id;
 	bool phy_on;
@@ -276,7 +277,6 @@ static int rk3588_hdmi_qp_of_to_plat(struct udevice *dev)
 static int rk3588_hdmi_qp_probe(struct udevice *dev)
 {
 	struct rk3588_hdmi_qp_priv *priv = dev_get_priv(dev);
-	struct clk_bulk clks;
 	int ret;
 
 	ret = generic_phy_get_by_index(dev, 0, &priv->phy);
@@ -285,10 +285,18 @@ static int rk3588_hdmi_qp_probe(struct udevice *dev)
 		return ret;
 	}
 
-	/* pclk, earc, ref, aud, hdp, hclk_vo1: open from reset */
-	ret = clk_get_bulk(dev, &clks);
-	if (!ret)
-		clk_enable_bulk(&clks);
+	/* pclk, earc, ref, aud, hdp, hclk_vo1 */
+	ret = clk_get_bulk(dev, &priv->clks);
+	if (ret) {
+		dev_err(dev, "no clocks: %d\n", ret);
+		return ret;
+	}
+	ret = clk_enable_bulk(&priv->clks);
+	if (ret) {
+		dev_err(dev, "clocks not enabled: %d\n", ret);
+		clk_release_bulk(&priv->clks);
+		return ret;
+	}
 
 	gpio_request_by_name(dev, "enable-gpios", 0, &priv->enable_gpio,
 			     GPIOD_IS_OUT);
@@ -307,6 +315,7 @@ static int rk3588_hdmi_qp_remove(struct udevice *dev)
 	if (priv->phy_on)
 		generic_phy_power_off(&priv->phy);
 	priv->phy_on = false;
+	clk_release_bulk(&priv->clks);
 	return 0;
 }
 

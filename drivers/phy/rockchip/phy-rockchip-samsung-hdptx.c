@@ -393,6 +393,7 @@ struct rk_hdptx_phy {
 	void __iomem *regs;
 	struct regmap *grf;
 	struct reset_ctl rsts[RST_MAX];
+	struct clk_bulk clks;
 	int phy_id;
 	/* the TMDS character rate the PLL runs at, 0 while it is off */
 	unsigned long rate;
@@ -644,7 +645,6 @@ static const struct phy_ops rk_hdptx_phy_ops = {
 static int rk_hdptx_phy_probe(struct udevice *dev)
 {
 	struct rk_hdptx_phy *hdptx = dev_get_priv(dev);
-	struct clk_bulk clks;
 	fdt_addr_t base;
 	int i, ret;
 
@@ -676,10 +676,18 @@ static int rk_hdptx_phy_probe(struct udevice *dev)
 		}
 	}
 
-	/* ref and apb; the CRU gates are open from reset */
-	ret = clk_get_bulk(dev, &clks);
-	if (!ret)
-		clk_enable_bulk(&clks);
+	/* ref and apb */
+	ret = clk_get_bulk(dev, &hdptx->clks);
+	if (ret) {
+		dev_err(dev, "no clocks: %d\n", ret);
+		return ret;
+	}
+	ret = clk_enable_bulk(&hdptx->clks);
+	if (ret) {
+		dev_err(dev, "clocks not enabled: %d\n", ret);
+		clk_release_bulk(&hdptx->clks);
+		return ret;
+	}
 
 	reset_deassert(&hdptx->rsts[RST_APB]);
 	reset_deassert(&hdptx->rsts[RST_CMN]);
@@ -751,6 +759,7 @@ static int rk_hdptx_phy_remove(struct udevice *dev)
 
 	if (hdptx->rate)
 		rk_hdptx_phy_disable(hdptx);
+	clk_release_bulk(&hdptx->clks);
 	return 0;
 }
 
