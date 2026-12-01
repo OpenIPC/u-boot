@@ -68,6 +68,7 @@
 | `hi3520av100` `hi3521v100` | ARMv7 | external | NOR | DVR/NVR, one die (the Hi3520D's parent) |
 | `hi3535` | Cortex-A9 | external | NOR | NVR |
 | `hi3536cv100` `hi3536dv100` | ARMv7 | external | NOR | NVR |
+| `hi3521dv100` `hi3520dv400` | Cortex-A7 | external | NOR, NAND | DVR/NVR, one die |
 
 - hi3519dv500: on NOR the boot partition is 512 KiB, so env is at `0x80000`
   and firmware at `0xc0000`; on NAND it is the usual `768k(boot),256k(env),-(ubi)`.
