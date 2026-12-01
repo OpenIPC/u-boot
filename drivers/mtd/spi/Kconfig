@@ -44,6 +44,19 @@ config XMSFC_SPI_NOR
 	  NOR transactions itself and provides spi_flash_probe() directly,
 	  without the SPI and spi-nor layers.
 
+config XMSFC_UNPROTECT_ON_PROBE
+	bool "Clear the flash's write protection when it is probed"
+	depends on XMSFC_SPI_NOR
+	default y
+	help
+	  Xiongmai bootloaders leave the flash write-protected (SR3.WPS with
+	  every block locked, or BP bits), which drops every erase and
+	  program, the kernel's included. With this, sf probe clears it, a
+	  write to the non-volatile status registers. Without it, a probe
+	  and a read leave the chip as it was, and the protection is
+	  cleared before the first erase or program instead: for a U-Boot
+	  started from RAM to back the flash up, which must not change it.
+
 config SF_DEFAULT_BUS
 	int "SPI Flash default bus identifier"
 	depends on SPI_FLASH || DM_SPI_FLASH || XMSFC_SPI_NOR
