@@ -414,7 +414,7 @@ their wall clock queued, not building.
 - **Three SoC lists must agree**: the `build` matrix, the `qemu_smoke` matrix,
   and the README's SoC list. The comment above `qemu_smoke` names the SoCs that
   have no qemu machine model and therefore no smoke leg. Keep that comment and
-  the README count ("35 SoCs with a machine model, eleven without") in sync.
+  the README count ("36 SoCs with a machine model, ten without") in sync.
 - **Partition limits**: NOR images must be ≤ 256 KiB (env at 0x40000), or a
   leg's `nor_kb` (hi3519dv500: 512 KiB, env at 0x80000); NAND images ≤ 768 KiB
   (0xc0000). An oversized image bricks the device on upgrade.

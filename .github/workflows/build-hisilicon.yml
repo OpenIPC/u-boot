@@ -236,7 +236,7 @@ jobs:
           if-no-files-found: error
 
   # Build qemu-system-arm and -aarch64 once and share them with every smoke
-  # leg (35 SoCs; hi3519dv500 is the aarch64 one).
+  # leg (36 SoCs; hi3519dv500 is the aarch64 one).
   qemu:
     needs: resolve
     if: needs.resolve.outputs.needs_qemu == 'true'
@@ -295,7 +295,7 @@ jobs:
   # qemu-hisilicon machine model and asserts it prints a u-boot banner.
   # Every SoC with a machine model is a hard gate on publish; the ones
   # without (hi3518ev200, hi3516ev100, hi3515av100, hi3520av100,
-  # hi3521v100, hi3520dv100, hi3535, gk7201v300, gk7206v11a, gk7206v12a) have
+  # hi3521v100, hi3520dv100, gk7201v300, gk7206v11a, gk7206v12a) have
   # no smoke leg, nor has hi3536v100 yet: qemu-hisilicon's machine for it is
   # "hi3536", and it boots a flash image only with OpenIPC/qemu-bench#411.
   qemu_smoke:
