@@ -251,7 +251,7 @@ build_nor_ddr() {
     cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${soc}-nand.bin || return 1
 }
 
-# hi3519v101/av200, hi3520, hi3536 (dv100, cv100, v100), hi3521d, hi3521a,
+# hi3519v101/av200, hi3520, hi3536 (dv100, cv100, v100), hi3521d, hi3521a, hi3531a,
 # hi3516a, hi3518ev100: NOR, reg_info splice; plus NAND when the third
 # argument is "nand"
 build_nor_splice() {
@@ -395,6 +395,8 @@ build_soc() {
             build_nor_splice ${soc} u-boot-hi3536c.bin nand ;;
         hi3521a|hi3520dv300)
             build_nor_splice ${soc} u-boot-hi3521a.bin nand ;;
+        hi3531a)
+            build_nor_splice ${soc} u-boot-hi3531a.bin nand ;;
         hi3516av100|hi3516dv100)
             build_nor_splice ${soc} u-boot-hi3516a.bin ;;
         hi3518av100|hi3518cv100|hi3518ev100|hi3516cv100)
@@ -421,7 +423,7 @@ ALL_SOCS="hi3516cv500 hi3516dv300 hi3516av300 \
           hi3515av100 hi3520av100 hi3521v100 hi3520dv100 hi3520dv200 \
           hi3535 hi3536cv100 hi3536dv100 hi3536v100 \
           hi3521dv100 hi3520dv400 \
-          hi3521a hi3520dv300 \
+          hi3521a hi3520dv300 hi3531a \
           hi3516av100 hi3516dv100 \
           hi3518av100 hi3518cv100 hi3518ev100 hi3516cv100 \
           gk7201v200 gk7201v300 gk7205v200 gk7205v300 gk7202v300 gk7605v100 \

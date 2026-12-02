@@ -2299,10 +2299,10 @@ const struct hi_muxctrl hi_muxctrl_table[] = {
 
 const int hi_muxctrl_count = ARRAY_SIZE(hi_muxctrl_table);
 
-#elif defined(CONFIG_TARGET_HI3521A_FAMILY)
+#elif defined(CONFIG_TARGET_HI3521A_FAMILY) || defined(CONFIG_TARGET_HI3531A)
 /*
- * No pad-mux data for the Hi3521A/Hi3520DV300 yet: neither ipctool nor the
- * vendor trees carry a table for it. Keep an empty table so the GPIO
+ * No pad-mux data for the Hi3521A/Hi3520DV300 or the Hi3531A yet: neither
+ * ipctool nor the vendor trees carry a table for them. Keep an empty table so the GPIO
  * command still builds and works; `gpio mux` reports that no row is known.
  */
 const char hi_muxctrl_names[] =

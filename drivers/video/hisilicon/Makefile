@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0+
 #
 # HiSilicon NVR boot logo on HDMI and VGA (Hi3536DV100, Hi3536CV100,
-# Hi3521DV100/Hi3520DV400, Hi3520DV100/DV200, Hi3515AV100, Hi3521V100, Hi3520AV100, Hi3535, Hi3521A/Hi3520DV300): the vendor's VO and HDMI drivers from
+# Hi3521DV100/Hi3520DV400, Hi3520DV100/DV200, Hi3515AV100, Hi3521V100, Hi3520AV100, Hi3535, Hi3521A/Hi3520DV300, Hi3531A): the vendor's VO and HDMI drivers from
 # their U-Boot 2010.06 (product/hiosd), trimmed to what a boot logo needs;
-# the HDMI start of the Hi3520D, godarm, Hi3535 and Hi3521A dies is OpenIPC's own
+# the HDMI start of the Hi3520D, godarm, Hi3535, Hi3521A and Hi3531A dies is
+# OpenIPC's own
 # (hi3520d_hdmi.c).
 
 obj-y += hi_disp.o hi_logo.o
@@ -19,6 +20,7 @@ obj-$(CONFIG_TARGET_HI3520DV100_FAMILY) += hi3520d/
 endif
 obj-$(CONFIG_TARGET_HI3535) += hi3535/
 obj-$(CONFIG_TARGET_HI3521A_FAMILY) += hi3521a/
+obj-$(CONFIG_TARGET_HI3531A) += hi3531a/
 obj-$(CONFIG_HI3520D_HDMI) += hi3520d_hdmi.o
 obj-$(CONFIG_TARGET_HI3536DV100) += hdmi/
 obj-$(CONFIG_TARGET_HI3536CV100) += hdmi/
