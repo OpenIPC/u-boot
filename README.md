@@ -70,6 +70,7 @@
 | `hi3536cv100` `hi3536dv100` | ARMv7 | external | NOR | NVR |
 | `hi3521dv100` `hi3520dv400` | Cortex-A7 | external | NOR, NAND | DVR/NVR, one die |
 | `hi3521a` `hi3520dv300` | Cortex-A7 | external | NOR, NAND | DVR, one die; not yet booted on hardware |
+| `hi3531a` | Cortex-A9 ×2 | external | NOR, NAND | DVR/NVR; not yet booted on hardware |
 | `hi3536v100` | Cortex-A17 ×4 (+ A7) | external | NOR | NVR, the Hi3536 V100 (not DV100/CV100); boot logo on VGA only |
 
 - hi3519dv500: on NOR the boot partition is 512 KiB, so env is at `0x80000`
