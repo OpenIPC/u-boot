@@ -30,7 +30,7 @@ CONFIG_XMEDIA_DISABLE_DOWNLOAD=y
 # CONFIG_CMD_UGZIP is not set
 # CONFIG_DDR_TRAINING_V2 is not set
 
-# VGA boot logo (no HDMI: the vendor's HDMI TX driver is not GPL)
+# Boot logo on VGA and HDMI
 CONFIG_HI_VO=y
 CONFIG_HI_JPEGD=y
 CONFIG_CMD_HI_BOOTLOGO=y
