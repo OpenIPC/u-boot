@@ -284,7 +284,6 @@ static void nvt_phy_reset(unsigned int gpio)
  */
 struct nvt_mac {
 	ulong base;
-	const char *node;
 	u32 rgmii, rmii, refclk;
 	u32 clken, rstn, phyclk;	/* CG+0x70, CG+0x94, CG+0x74 bits */
 	u32 top_phyclk;			/* TOP+0x0C: the PHY's clock out */
@@ -295,11 +294,11 @@ struct nvt_mac {
 
 static const struct nvt_mac nvt_macs[] = {
 	{
-		NVT_ETH_BASE, "/eth0", ETH_PIN_RGMII, ETH_PIN_RMII,
+		NVT_ETH_BASE, ETH_PIN_RGMII, ETH_PIN_RMII,
 		ETH_PIN_REFCLK, BIT(27), BIT(16), BIT(7), BIT(8),
 		0xB0, 0, 12, E_GPIO(1),
 	}, {
-		NVT_ETH1_BASE, "/eth1", ETH2_PIN_RGMII, ETH2_PIN_RMII,
+		NVT_ETH1_BASE, ETH2_PIN_RGMII, ETH2_PIN_RMII,
 		ETH2_PIN_REFCLK, BIT(28), BIT(18), BIT(8), BIT(16),
 		0xC0, 4, 20, S_GPIO(1),
 	},
@@ -361,12 +360,47 @@ static void nvt_eth_leds(u32 pins)
 	}
 }
 
-/* The MAC the loader's tree describes: its eth0, else its eth1 */
-static const struct nvt_mac *nvt_eth_mac(const void *fdt)
+/* A u32 property of a node, or @def */
+static u32 nvt_node_u32(const void *fdt, int node, const char *prop, u32 def)
 {
-	if (fdt && fdt_path_offset(fdt, "/eth0") < 0 &&
-	    fdt_path_offset(fdt, "/eth1") >= 0)
-		return &nvt_macs[1];
+	const fdt32_t *val = node >= 0 ?
+			     fdt_getprop(fdt, node, prop, NULL) : NULL;
+
+	return val ? fdt32_to_cpu(*val) : def;
+}
+
+/*
+ * The MAC the loader's tree describes, as eth_na51103.c finds it by its
+ * node: the first enabled "nvt,synopsys_eth" node, by the low 32 bits of
+ * its reg (a 2-cell AArch64 address leads with 0x2), whatever the node is
+ * named (Xiongmai's eth0@f0440000 / eth1@f0450000, eth0@2,f0440000).
+ * Without one, the first MAC. *node is the MAC's node or -1.
+ */
+static const struct nvt_mac *nvt_eth_mac(const void *fdt, int *node)
+{
+	int n, i, len;
+
+	*node = -1;
+	if (!fdt)
+		return &nvt_macs[0];
+	for (n = fdt_node_offset_by_compatible(fdt, -1, "nvt,synopsys_eth");
+	     n >= 0;
+	     n = fdt_node_offset_by_compatible(fdt, n, "nvt,synopsys_eth")) {
+		const fdt32_t *reg = fdt_getprop(fdt, n, "reg", &len);
+		int ac = fdt_address_cells(fdt, fdt_parent_offset(fdt, n));
+		const char *st = fdt_getprop(fdt, n, "status", NULL);
+
+		if ((st && strcmp(st, "okay") && strcmp(st, "ok")) ||
+		    !reg || ac < 1 ||
+		    len < ac * (int)sizeof(*reg))
+			continue;
+		for (i = 0; i < ARRAY_SIZE(nvt_macs); i++) {
+			if (fdt32_to_cpu(reg[ac - 1]) == (u32)nvt_macs[i].base) {
+				*node = n;
+				return &nvt_macs[i];
+			}
+		}
+	}
 	return &nvt_macs[0];
 }
 
@@ -380,10 +414,11 @@ static const struct nvt_mac *nvt_eth_mac(const void *fdt)
  */
 static ulong nvt_eth_setup(const void *fdt)
 {
-	const struct nvt_mac *m = nvt_eth_mac(fdt);
+	int node;
+	const struct nvt_mac *m = nvt_eth_mac(fdt, &node);
 	u32 pins = nvt_fdt_u32(fdt, "/top/eth", "pinmux", 0);
 	bool ext_clk = pins & m->refclk ||
-		       nvt_fdt_u32(fdt, m->node, "sp-clk", 0);
+		       nvt_node_u32(fdt, node, "sp-clk", 0);
 	phy_interface_t intf;
 	ulong glue = m->base + 0x3000;
 
@@ -434,7 +469,7 @@ static ulong nvt_eth_setup(const void *fdt)
 		/* The reference clock: from the PHY, or out to it */
 		v &= ~(BIT(2) | BIT(4) | 3 << 30);
 		v |= BIT(0) | BIT(5);
-		if (nvt_fdt_u32(fdt, m->node, "ref-clk-out", 0))
+		if (nvt_node_u32(fdt, node, "ref-clk-out", 0))
 			v = (v & ~BIT(0)) | BIT(4);
 		writel(v, glue + 0x14);
 	} else if (intf == PHY_INTERFACE_MODE_RGMII) {
