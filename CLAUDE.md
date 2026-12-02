@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this branch is
 
-`openipc-hisilicon` is OpenIPC's U-Boot for 43 HiSilicon and Goke IP-camera
+`openipc-hisilicon` is OpenIPC's U-Boot for 44 HiSilicon and Goke IP-camera
 and NVR SoCs. It is **mainline U-Boot v2022.10** with HiSilicon/XMedia vendor SDK code
 grafted on, plus OpenIPC's own boot layer. CI and user-facing docs live on the
 `openipc` branch:
@@ -29,7 +29,7 @@ History on top of `v2022.10`:
 - **`1ba97e9c9e4` "OpenIPC HiSilicon baseline"**: one squashed commit that
   imports all the vendor code.
 - After it come ~40 OpenIPC commits:
-  - SoC family ports (cv200, cv300, 18ev100, 16av100, 3536, 3520d, 3521a, 3519v101,
+  - SoC family ports (cv200, cv300, 18ev100, 16av100, 3536, 3520d, 3521a, 3531a, 3519v101,
     xmorca);
   - the recovery and env work;
   - flash IDs ported from u-boot-xmedia;
@@ -170,6 +170,11 @@ the one `build_bootimg`.
 V2.0.2.0), a die of its own: not `hi3536dv100`/`hi3536cv100`. Its first
 stage (`arch/arm/cpu/armv7/hi3536v100`) runs the SDK's reg_info table from
 an 8 KiB blank zone, then the SDK's SVB, DDR PLL init and DDR training.
+`hi3531a` (dual Cortex-A9, DDR at 0x40000000) has no SDK of its own here: its
+vendor U-Boot is a target of the Hi3521A SDK V1.0.5.0's tree, which the
+first stage (`arch/arm/cpu/armv7/hi3531a`), board and VO come from. That SDK
+ships no Hi3531A register table, so `openipc/hi3531a_reginfo.bin` is the one
+in the flash of XiongMai's AHB7016T-MH-V2 (its 1 GiB, two DDR PHYs, pad mux).
 
 Several SoCs share one board and binary and differ only in fragment and
 reginfo. For example, `hi3516cv100`/`hi3518*v100` all build

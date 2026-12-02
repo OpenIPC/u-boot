@@ -2292,6 +2292,13 @@ config TARGET_HI3520DV300
 	help
 	  Support for HiSilicon Hi3520DV300 platform (the Hi3521A die).
 
+config TARGET_HI3531A
+	bool "Support HI3531A"
+	select CPU_V7A
+	select SYS_USB_OHCI_CPU_INIT if USB_OHCI_LEGACY
+	help
+	  Support for HiSilicon Hi3531A platform (dual Cortex-A9 DVR/NVR).
+
 config TARGET_HI3536DV100
 	bool "Support HI3536DV100"
 	select CPU_V7A
@@ -2681,6 +2688,7 @@ source "board/hisilicon/hi3536v100/Kconfig"
 source "board/hisilicon/hi3536c/Kconfig"
 source "board/hisilicon/hi3521d/Kconfig"
 source "board/hisilicon/hi3521a/Kconfig"
+source "board/hisilicon/hi3531a/Kconfig"
 source "board/hisilicon/hi3520dv100/Kconfig"
 source "board/hisilicon/hi3535/Kconfig"
 source "board/hisilicon/hi3519v101/Kconfig"
