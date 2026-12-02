@@ -1402,6 +1402,9 @@ HI_S32 HAL_HDMI_Open(HMDI_CALLBACK pCallback, HDMI_HAL_S** pstHalHandle)
     if (instCra == HI_NULL)
     {
         HDMI_ERR("SiiDrvCraCreate fail\n");
+        /* OpenIPC: no half-built HAL left for the caller */
+        SiiLibMallocDelete(pstHdmiHal);
+        *pstHalHandle = HI_NULL;
         return HI_FAILURE;
     }  
 
@@ -1421,7 +1424,11 @@ HI_S32 HAL_HDMI_Open(HMDI_CALLBACK pCallback, HDMI_HAL_S** pstHalHandle)
     if (instTx == HI_NULL)
     {
         SiiDrvCraDelete(instCra);
+        instCra = HI_NULL;
         HDMI_ERR("SiiDrvTxCreate fail!\n"); 
+        /* OpenIPC: no half-built HAL left for the caller */
+        SiiLibMallocDelete(pstHdmiHal);
+        *pstHalHandle = HI_NULL;
         return HI_FAILURE;
     }
 

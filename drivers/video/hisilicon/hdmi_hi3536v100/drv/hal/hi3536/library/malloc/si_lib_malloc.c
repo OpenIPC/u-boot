@@ -83,7 +83,9 @@ void* SiiLibMallocCreate( uint_t size )
         printk("Error In %s,Line %d\n",__FUNCTION__,__LINE__);       
     }
 #else
-    p = malloc(size);
+    /* OpenIPC: zeroed, as kzalloc() is: a second open must not see the
+     * first one's fields (bDithering_en ...) */
+    p = calloc(1, size);
     if (!p)
     {
         printf("Error In %s,Line %d\n",__FUNCTION__,__LINE__);       

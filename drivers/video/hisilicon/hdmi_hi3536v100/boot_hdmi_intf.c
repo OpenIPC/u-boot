@@ -505,6 +505,13 @@ HI_S32 DRV_HDMI_Open(HDMI_DEVICE_S* pstHdmiDev)
 
     /* open hdmi hal module*/
     s32Ret = HAL_HDMI_Open(HI_NULL, &pstHdmiDev->pstHdmiHal);
+    /* OpenIPC: a failed open is the caller's failure, with no HAL left */
+    if (s32Ret != HI_SUCCESS || pstHdmiDev->pstHdmiHal == HI_NULL)
+    {
+        pstHdmiDev->pstHdmiHal = HI_NULL;
+        printf("HDMI: no memory for the transmitter\n");
+        return HI_FAILURE;
+    }
     HdmiDeviceInit(pstHdmiDev);
     pstHdmiDev->pstHdmiHal->stHalCtx.hHdmiDev = pstHdmiDev;
     pstHdmiDev->pstHdmiHal->stHalCtx.u32HdmiID = pstHdmiDev->u32HdmiDevId;
@@ -549,9 +556,13 @@ HI_S32 DRV_HDMI_Stop(HDMI_DEVICE_S* pstHdmiDev)
 HI_S32 DRV_HDMI_Close(HDMI_DEVICE_S* pstHdmiDev)
 {
     CHECK_POINTER(pstHdmiDev);
+    /* OpenIPC: closing what never opened (or closing twice) is a no-op */
+    if (pstHdmiDev->pstHdmiHal == HI_NULL)
+        return HI_SUCCESS;
  
     DRV_HDMI_Stop(pstHdmiDev);
     HAL_HDMI_Close(pstHdmiDev->pstHdmiHal);
+    pstHdmiDev->pstHdmiHal = HI_NULL;
     return HI_SUCCESS;   
 }
 

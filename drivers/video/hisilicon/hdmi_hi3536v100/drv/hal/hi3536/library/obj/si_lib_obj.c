@@ -122,6 +122,9 @@ void* SiiLibObjCreate( SiiLibObjList_t* pInstList, const char* pClassStr, const 
 		/* Create new list */
 		pLst = (Lst_t*)SiiLibMallocCreate(sizeof(Lst_t));
 		SII_PLATFORM_DEBUG_ASSERT(pLst);
+		/* OpenIPC: the assert only logs; do not write through NULL */
+		if (!pLst)
+			return NULL;
 		pLst->pClassStr = pClassStr;
 		pLst->pLstHdr   = NULL;
 		pLst->pNxtLst   = NULL;

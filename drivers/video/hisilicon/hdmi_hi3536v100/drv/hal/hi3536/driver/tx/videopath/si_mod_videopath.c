@@ -251,6 +251,9 @@ SiiInst_t SiiModVideoPathCreate(char *pNameStr, SiiDrvVideoPathCfg_t *pConfig)
 	//uint32_t				vp_fdet_irq_mask;
 	pvidPathParam = (VideoPathParam_t *) SII_LIB_OBJ_CREATE(pNameStr, sizeof(VideoPathParam_t));
 	SII_PLATFORM_DEBUG_ASSERT(pvidPathParam);
+	/* OpenIPC: an allocation failure is returned, not written through */
+	if (!pvidPathParam)
+		return (SiiInst_t)NULL;
     sSoftwareInit(pvidPathParam);
     pvidPathParam->instTxCra = pConfig->instTxCra;
 #if 0

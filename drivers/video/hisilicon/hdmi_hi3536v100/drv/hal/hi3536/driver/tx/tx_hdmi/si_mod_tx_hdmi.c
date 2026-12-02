@@ -234,8 +234,16 @@ SiiInst_t SiiModHdmiTxCreate(char *pNameStr, SiiModHdmiTxConfig_t *pConfig)
 	/* Allocate memory for hdmi_tx object */
 	hdmiObj = (HdmiTxObj_t*)SII_LIB_OBJ_CREATE(pNameStr, sizeof(HdmiTxObj_t));
 	SII_PLATFORM_DEBUG_ASSERT(hdmiObj);
+	/* OpenIPC: an allocation failure is returned, not written through */
+	if (!hdmiObj)
+		return (SiiInst_t)NULL;
 
 	hdmiObj->pConfig = (SiiModHdmiTxConfig_t*)SiiLibMallocCreate(sizeof(SiiModHdmiTxConfig_t));
+	if (!hdmiObj->pConfig)
+	{
+		SII_LIB_OBJ_DELETE(hdmiObj);
+		return (SiiInst_t)NULL;
+	}
 	memcpy(hdmiObj->pConfig, pConfig, sizeof(SiiModHdmiTxConfig_t));
 #ifndef HDMI_BUILD_IN_BOOT
     HDMI_INIT_MUTEX(hdmiObj->pConfig->stDdcLock);

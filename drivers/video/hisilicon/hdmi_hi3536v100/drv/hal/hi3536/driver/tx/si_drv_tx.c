@@ -106,8 +106,16 @@ SiiInst_t SiiDrvTxCreate(char *pNameStr, SiiDrvTxConfig_t *pConfig)
 	/* Allocate memory for object */
 	pObj = (TxObj_t*)SII_LIB_OBJ_CREATE(pNameStr, sizeof(TxObj_t));
 	SII_PLATFORM_DEBUG_ASSERT(pObj);
+	/* OpenIPC: allocation failures are returned, what was built freed */
+	if (!pObj)
+		return (SiiInst_t)NULL;
 
 	pObj->pConfig = (SiiDrvTxConfig_t*)SiiLibMallocCreate(sizeof(SiiDrvTxConfig_t));
+	if (!pObj->pConfig)
+	{
+		SII_LIB_OBJ_DELETE(pObj);
+		return (SiiInst_t)NULL;
+	}
 	memcpy(pObj->pConfig, pConfig, sizeof(SiiDrvTxConfig_t));
 
 	baseAddr = sBaseAddrGet(pObj);
@@ -137,6 +145,12 @@ SiiInst_t SiiDrvTxCreate(char *pNameStr, SiiDrvTxConfig_t *pConfig)
 
 	pObj->instHdmiTx = SiiModHdmiTxCreate("tx_hdmi", &pObj->hdmiConfig);
 	SII_PLATFORM_DEBUG_ASSERT(pObj->instHdmiTx);
+	if (!pObj->instHdmiTx)
+	{
+		SiiLibMallocDelete(pObj->pConfig);
+		SII_LIB_OBJ_DELETE(pObj);
+		return (SiiInst_t)NULL;
+	}
 
 #ifdef HISI_TX_MHL			
 	if(pObj->pConfig->bMhlen)
@@ -177,6 +191,13 @@ SiiInst_t SiiDrvTxCreate(char *pNameStr, SiiDrvTxConfig_t *pConfig)
 		pObj->vidPathConfig.instTx		= SII_LIB_OBJ_INST(pObj);
 		pObj->instVideoPath	= SiiModVideoPathCreate("VideoPath", &pObj->vidPathConfig);
 		SII_PLATFORM_DEBUG_ASSERT(pObj->instVideoPath);
+		if (!pObj->instVideoPath)
+		{
+			SiiModHdmiTxDelete(pObj->instHdmiTx);
+			SiiLibMallocDelete(pObj->pConfig);
+			SII_LIB_OBJ_DELETE(pObj);
+			return (SiiInst_t)NULL;
+		}
 	}
 
 	//clear reset

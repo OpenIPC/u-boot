@@ -44,9 +44,17 @@ SiiInst_t SiiDrvCraCreate( SiiDrvCraConfig_t *pCfg)
     //SiiPlatformStatus_t platStat = SII_PLATFORM_STATUS__FAILED;
     CraObj_t *pObj = (CraObj_t *)SII_LIB_OBJ_CREATE("cra", sizeof(CraObj_t));
     SII_PLATFORM_DEBUG_ASSERT(pObj);
+    /* OpenIPC: an allocation failure is returned, not written through */
+    if (!pObj)
+        return (SiiInst_t)NULL;
 
     pObj->pConfig = (SiiDrvCraConfig_t *) SiiLibMallocCreate(sizeof(SiiDrvCraConfig_t));
     SII_PLATFORM_DEBUG_ASSERT(pObj->pConfig);
+    if (!pObj->pConfig)
+    {
+        SII_LIB_OBJ_DELETE(pObj);
+        return (SiiInst_t)NULL;
+    }
 
     memcpy(pObj->pConfig, pCfg, sizeof(SiiDrvCraConfig_t));
 #if 0
