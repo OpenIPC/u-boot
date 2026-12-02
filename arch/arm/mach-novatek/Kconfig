@@ -167,7 +167,7 @@ config NVT_DDR_SIZE
 	  the fallback.
 
 config NVT_OSMEM
-	string
+	string "Linux's share of the DDR (mem=)"
 	default "0x57600000" if NVT_NA51090
 	default "0x15e00000" if NVT_NA51103
 	default "160M" if TARGET_NT98321
