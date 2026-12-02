@@ -255,9 +255,15 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   written from public sources (OMAP4's hdmi4_core in Linux, the SiI9134
   data sheet, qemu-bench's model). Keep it that way: do not open or copy
   the vendor tree's `product/hiosd/hdmi/` for it.
-- The Hi3536 V100 (`hi3536v100/`) shows both pictures, on VGA only: its
-  vendor HDMI driver (`product/hiosd/hdmi/hi3536`) is Silicon Image's
-  non-GPL code too, and is not here. Its JPGD is `jpegd/`'s.
+- The Hi3536 V100 (`hi3536v100/`) shows both pictures, on VGA and HDMI.
+  Its HDMI TX is another Silicon Image core (HiSTB's "imagev200"), driven
+  by the vendor's own U-Boot boot path in `hdmi_hi3536v100/`
+  (`product/hiosd/hdmi/hi3536`: boot_hdmi_intf.c, the HAL and the SiI
+  TX/video path/CRA modules; no HDCP, CEC, MHL, EDID or audio). By the
+  maintainers' decision it ships under U-Boot's GPL, as it did inside the
+  vendor's U-Boot; each file keeps its original header under an SPDX line.
+  That decision is for this die only: the Hi3520D rule above stands. Its
+  JPGD is `jpegd/`'s.
 - Hi3535 (`hi3535/`, its own VDP register file at 0x205c0000) is drawn
   logo only too, on DHD0 and G0: its vendor U-Boot decodes JPEG in
   software and its vou.c has no video layer path (the die has a JPGD at

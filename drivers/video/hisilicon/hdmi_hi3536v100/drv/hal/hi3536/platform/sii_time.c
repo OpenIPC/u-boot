@@ -10,6 +10,11 @@
 
 
 #include "sii_time.h"
+#ifdef HDMI_BUILD_IN_BOOT
+#include <common.h>
+#include <time.h>
+#include <linux/delay.h>
+#endif
 
 
 static unsigned long processInitTime;
@@ -36,7 +41,8 @@ unsigned long SiI_get_global_time( void )
     return tv.tv_sec * 1000 + tv.tv_usec / 1000;
 
 #else
-    return 0;
+    /* OpenIPC: U-Boot's milliseconds; 0 made every timed wait endless */
+    return get_timer(0);
 #endif
 }
 unsigned long SiI_difftime( unsigned long t )
