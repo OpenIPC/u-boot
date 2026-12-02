@@ -24,7 +24,9 @@ build:
     - { soc: nt98533, image: nor, limit_kb: 256 }
     - { soc: nt98321, image: nor, limit_kb: 256 }
     - { soc: nt98323, image: nor, limit_kb: 256 }
-    - { soc: nt98332, image: nor, limit_kb: 128 }
+    - { soc: nt98331, image: nor, limit_kb: 256 }
+    - { soc: nt98332, image: nor, limit_kb: 256 }
+    - { soc: nt98332-a64, image: nor, limit_kb: 128 }
     - { soc: nt98633, image: nand, limit_kb: 896 }
     - { soc: nt98560, target: nt98560-nand, image: nand, limit_kb: 2816 }
     - { soc: nt98562, target: nt98562-nand, image: nand, limit_kb: 2816 }
@@ -51,7 +53,9 @@ smoke:
     - { soc: nt98533, machine: nt98533, qemu: arm, artifact: u-boot-nt98533, file: u-boot-nt98533-nor.bin, mib: 8, args: "" }
     - { soc: nt98321, machine: nt98321, qemu: arm, artifact: u-boot-nt98321, file: u-boot-nt98321-nor.bin, mib: 8, args: "" }
     - { soc: nt98323, machine: nt98323, qemu: arm, artifact: u-boot-nt98323, file: u-boot-nt98323-nor.bin, mib: 8, args: "" }
-    - { soc: nt98332, machine: nt98332, qemu: aarch64, artifact: qemu-image-nt98332, file: u-boot-nt98332-qemu.bin, mib: 16, args: "-smp 2" }
+    # nt98331/nt98332 are NA51103 in AArch32 behind the board's own loader,
+    # which the nt98332 machine cannot run yet: no smoke leg for them
+    - { soc: nt98332-a64, machine: nt98332, qemu: aarch64, artifact: qemu-image-nt98332-a64, file: u-boot-nt98332-a64-qemu.bin, mib: 16, args: "-smp 2" }
     - { soc: nt98633, machine: nt98633, qemu: aarch64, artifact: qemu-image-nt98633, file: u-boot-nt98633-qemu.bin, mib: 128, args: "-smp 4" }
     # SPI NAND: a 128 MiB image is a W25N01 to the machine, and its
     # mask ROM model runs the image's NandSpi loader from block 0
@@ -172,11 +176,23 @@ owners:
       - openipc/nt98323.dts
       - openipc/nvt-image.py
       - board/novatek/na51068/
+  nt98331:
+    board: novatek/na511xx
+    paths:
+      - openipc/nt98331_config
+      - openipc/nvt-nvr-image.py
+      - board/novatek/na511xx/loader/
   nt98332:
     board: novatek/na511xx
     paths:
       - openipc/nt98332_config
-      - openipc/nt98332.dts
+      - openipc/nvt-nvr-image.py
+      - board/novatek/na511xx/loader/
+  nt98332-a64:
+    board: novatek/na511xx
+    paths:
+      - openipc/nt98332-a64_config
+      - openipc/nt98332-a64.dts
       - openipc/nvt-nvr-image.py
   nt98633:
     board: novatek/na511xx
