@@ -236,7 +236,7 @@ either:
   rootfs;
 - the NOR offsets in `openipc-common.h`.
 
-## Boot logo (Hi3536DV100, Hi3536CV100, Hi3536 V100, Hi3521DV100/Hi3520DV400, Hi3520DV100/DV200, Hi3515AV100, Hi3535, Hi3521V100, Hi3520AV100, Hi3521A, Hi3520DV300)
+## Boot logo (Hi3536DV100, Hi3536CV100, Hi3536 V100, Hi3521DV100/Hi3520DV400, Hi3520DV100/DV200, Hi3515AV100, Hi3535, Hi3521V100, Hi3520AV100, Hi3521A, Hi3520DV300, Hi3531A)
 
 The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
 `cmd/ms_bootlogo.c`): same command, env and default.
@@ -288,6 +288,10 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   Hi3520D's Silicon Image HDMI core (at 0x13010000): its vendor HDMI
   driver is not here either, and `hi3520d_hdmi.c` starts it the same
   way. The same rule holds for its `product/hiosd/hdmi/hi3521a`.
+- The Hi3531A (`hi3531a/`, DHD0 with G0 and VHD0) has the same JPGD and
+  the same HDMI core at 0x13010000, fed YCbCr like the Hi3535's, its
+  clocks and resets in CRG42: `hi3520d_hdmi.c` again, and the same rule
+  for `product/hiosd/hdmi/hi3531a`.
 - The picture is in the top 8 MiB of DRAM: `board_get_usable_ram_top()`
   keeps U-Boot below it, and it is the end of the MMZ that
   `load_hisilicon` gives the media heap (`mem=${osmem}` is the bottom).
