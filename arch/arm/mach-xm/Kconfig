@@ -62,6 +62,27 @@ config TARGET_XM232
 	  on a DesignWare uMCTL2. Its flash starts with a 32-byte header,
 	  so U-Boot runs in place from 0x60000020.
 
+config TARGET_XM8520D
+	bool "XM8520D (DVR)"
+	select XM_SFC_V2
+	select XM_DDR3
+	help
+	  XM8520D, Xiongmai's 4-channel AHD DVR chip (kernel machine
+	  "xm580"): two cores, 128 or 256 MiB of DDR3 on the XM530's
+	  uPCTL, a 24 MHz reference, and the XM530's MAC with its internal
+	  PHY. U-Boot runs in place from the v2 read window at 0x60000000.
+
+config TARGET_XM8521DV200
+	bool "XM8521DV200 (DVR)"
+	select XM_SFC_V2
+	select XM_V200
+	select XM_DDR3
+	help
+	  XM8521DV200, Xiongmai's 8-channel AHD DVR chip (kernel machine
+	  "xm8520v200"): two cores, 256 MiB of DDR3-1600 on a DesignWare
+	  uMCTL2 at 0x20040000, and an external RMII PHY. U-Boot runs in
+	  place from the v2 read window at 0x60000000.
+
 endchoice
 
 config XM_SFC_V2
@@ -70,8 +91,9 @@ config XM_SFC_V2
 config XM_V200
 	bool
 	help
-	  The V200 series (XM530V200, XM533, XM535, XM232): a DesignWare uMCTL2 for DDR, a
-	  24 MHz reference clock, and U-Boot linked at the flash window.
+	  The V200 series (XM530V200, XM533, XM535, XM232) and the XM8521DV200
+	  DVR: a DesignWare uMCTL2 for DDR, a 24 MHz reference clock, and
+	  U-Boot linked at the flash window.
 
 config XM_DDR3
 	bool

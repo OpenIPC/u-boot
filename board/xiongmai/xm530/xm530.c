@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
  * Xiongmai XM530 / XM550 camera board, from the vendor U-Boot 2014.04
- * (board/xm/xm530/xm530.c). PLL and DDR set-up live in arch/arm/mach-xm.
+ * (board/xm/xm530/xm530.c), also the V200 series' and the XM8520D and
+ * XM8521DV200 DVRs'. PLL and DDR set-up live in arch/arm/mach-xm.
  */
 
 #include <common.h>
@@ -102,26 +103,35 @@ static void v200_phy_fixup(void)
 #endif
 
 /*
- * The V200 series has an external RMII PHY: its pads, then its reset
- * on pad 0x224 (output low, then high), as the vendor U-Boots set them.
+ * The V200 series and the XM8521DV200 have an external RMII PHY: its
+ * pads, then its reset (output low, then high), as the vendor U-Boots set
+ * them. The V200 cameras reset it on pad 0x224, after pads 0x200..0x220;
+ * the XM8521DV200 on pad 0x200, after pads 0x204..0x23c and 0xC4C.
  */
 int board_eth_init(struct bd_info *bis)
 {
-#ifdef CONFIG_TARGET_XM535
+#if defined(CONFIG_TARGET_XM535)
 	static const u32 pads[] = { 0x82, 0x32, 0x32, 0x72, 0x42, 0x42, 0x42, 0x42, 0x32 };
-	const u32 rmii = 0x18;
+	const u32 first = 0x200, reset = 0x224, rmii = 0x18;
+#elif defined(CONFIG_TARGET_XM8521DV200)
+	static const u32 pads[] = { 0x82, 0x82, 0x82, 0x82, 0x82, 0x82, 0x82, 0x82,
+				    0x82, 0x82, 0x82, 0x82, 0x82, 0x82, 0x82 };
+	const u32 first = 0x204, reset = 0x200, rmii = 0x30;
 #else
 	static const u32 pads[] = { 0x82, 0x82, 0x82, 0x82, 0x82, 0x82, 0x82, 0x82, 0x82 };
-	const u32 rmii = 0x20;
+	const u32 first = 0x200, reset = 0x224, rmii = 0x20;
 #endif
 	int i;
 
 	for (i = 0; i < ARRAY_SIZE(pads); i++)
-		writel(pads[i], XM_GPIO_BASE + 0x200 + i * 4);
+		writel(pads[i], XM_GPIO_BASE + first + i * 4);
+#ifdef CONFIG_TARGET_XM8521DV200
+	writel(4, XM_GPIO_BASE + 0xC4C);
+#endif
 	writel(rmii, XM_GPIO_BASE + 0xC48);
-	writel(0x400, XM_GPIO_BASE + 0x224);
+	writel(0x400, XM_GPIO_BASE + reset);
 	mdelay(100);
-	writel(0xC00, XM_GPIO_BASE + 0x224);
+	writel(0xC00, XM_GPIO_BASE + reset);
 	mdelay(100);
 #ifndef CONFIG_TARGET_XM535
 	v200_phy_fixup();
@@ -132,6 +142,15 @@ int board_eth_init(struct bd_info *bis)
 #else
 int board_eth_init(struct bd_info *bis)
 {
+#ifdef CONFIG_TARGET_XM8520D
+	int i;
+
+	/* the XM8520D vendor U-Boot's pads before the MAC */
+	writel(0x400, XM_GPIO_BASE + 0x080);
+	for (i = 0; i <= 6; i++)
+		if (i != 2)
+			writel(0x84, XM_GPIO_PAD(i));
+#endif
 	/* MAC glue: RMII, clocks, then the internal PHY out of reset */
 	writel(0, XM_GMAC_GLUE + 0x00);
 	writel(1, XM_GMAC_GLUE + 0x04);
@@ -149,7 +168,11 @@ int board_eth_init(struct bd_info *bis)
 	udelay(100);
 	writel(1, XM_GMAC_GLUE + 0x0C);
 	udelay(100);
+#ifdef CONFIG_TARGET_XM8520D
+	writel(0x40, XM_GPIO_BASE + 0xC44);
+#else
 	writel(0x80, XM_GPIO_BASE + 0x404);
+#endif
 
 	return designware_initialize(XM_GMAC_BASE, PHY_INTERFACE_MODE_RMII);
 }
