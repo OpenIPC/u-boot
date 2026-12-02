@@ -20,7 +20,8 @@
 #ifdef CONFIG_NVT_NA511XX
 /*
  * Staging buffer for kernels and images: past the loader's areas and
- * BL31 (0x1F00000, secure), where the vendor U-Boot stages them
+ * BL31 (0x1F00000, secure, on the AArch64 boards), where the vendor
+ * U-Boot stages them
  */
 #define OPENIPC_BASEADDR		0x02000000
 #ifdef CONFIG_NVT_NA51090
@@ -34,11 +35,12 @@
 #define OPENIPC_NAND_MTDPARTS		"1664k(boot),256k(env),-(ubi)"
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
 #endif
-#ifdef CONFIG_NVT_NA51103
+#if defined(CONFIG_NVT_NA51103) && !defined(CONFIG_NVT_NA511XX_A32)
 /*
  * The board's loader and device tree stay in the first 128 KiB of the
  * NOR: ${ubfile} is U-Boot's slot alone, 0x20000..0x40000
- * (openipc/nvt-nvr-image.py)
+ * (openipc/nvt-nvr-image.py). In AArch32 (NVT_NA511XX_A32) ${ubfile} is
+ * the whole boot area from 0, the loader included, as on the cameras.
  */
 #define OPENIPC_UBWRITE			"sf probe 0; sf erase 0x20000 0x20000; sf write ${baseaddr} 0x20000 ${filesize}"
 #endif
@@ -98,7 +100,14 @@
 #endif
 #define CONFIG_SYS_NS16550_COM1		NVT_UART0_BASE
 
-#if !defined(CONFIG_ARM64) && !defined(CONFIG_NVT_NA51068)
+#if defined(CONFIG_NVT_NA511XX_A32)
+/*
+ * The generic timer, read through CP15 (arch/arm/cpu/armv7/arch_timer.c),
+ * at the 12 MHz of the boards' trees (/timer clock-frequency): the
+ * loader leaves CNTFRQ as it may
+ */
+#define CONFIG_SYS_HZ_CLOCK		12000000
+#elif !defined(CONFIG_ARM64) && !defined(CONFIG_NVT_NA51068)
 /* Timer 0 of the timer block, free running at 1 MHz */
 #define CONFIG_SYS_TIMER_RATE		NVT_TIMER_HZ
 #define CONFIG_SYS_TIMER_COUNTER	NVT_TIMER0_COUNT

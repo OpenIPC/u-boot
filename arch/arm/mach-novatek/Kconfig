@@ -81,13 +81,32 @@ config TARGET_NT98533
 	  NS02501 with 256 MiB of DDR in the package (533QD), as the SDK's
 	  533QD boards.
 
+config TARGET_NT98331
+	bool "NT98331 (NA51103, AArch32)"
+	select NVT_NA51103
+	select NVT_NA511XX_A32
+	help
+	  NA51103, the NVR die with two Cortex-A53s, as the NT98331: 1 GiB
+	  of DDR on the boards. The loader (Xiongmai's FW98331A) keeps the
+	  cores in AArch32 and starts U-Boot there, as the SDK's
+	  nvt-na51103_a32 U-Boot.
+
 config TARGET_NT98332
-	bool "NT98332 (NA51103)"
+	bool "NT98332 (NA51103, AArch32)"
+	select NVT_NA51103
+	select NVT_NA511XX_A32
+	help
+	  NA51103 as the NT98332, 1 GiB of DDR, its loader (Xiongmai's
+	  FW98332A of the NBD80N32RA-KL-V3) keeping the cores in AArch32.
+
+config TARGET_NT98332_A64
+	bool "NT98332 (NA51103) behind a BL31"
 	select NVT_NA51103
 	help
 	  NA51103, the NVR die with two Cortex-A53s, 1 GiB of DDR on the
-	  boards. U-Boot runs in AArch64 at EL2, started by the board's
-	  BL31.
+	  boards, with a loader that warm-resets the cores into AArch64
+	  (Xiongmai's NBD80N36RA-KL). U-Boot runs in AArch64 at EL2,
+	  started by the board's BL31.
 
 config TARGET_NT98633
 	bool "NT98633 (NA51090)"
@@ -132,10 +151,20 @@ config NVT_NS02501
 
 # The NVR dies: the board's loader warm-resets the A53s into AArch64 and
 # its BL31 (TF-A v2.2) enters U-Boot at EL2 with a fixed SPSR (0x3C9), so
-# U-Boot is an AArch64 one.
+# U-Boot is an AArch64 one; or (NVT_NA511XX_A32) the loader keeps them in
+# AArch32 and starts U-Boot there, with no BL31.
 config NVT_NA511XX
 	bool
-	select ARM64
+	select ARM64 if !NVT_NA511XX_A32
+	select SYS_ARCH_TIMER if NVT_NA511XX_A32
+
+config NVT_NA511XX_A32
+	bool
+	help
+	  The A53s in AArch32, as the SDK's *_a32 configurations: the blocks
+	  at 0xF000_0000 rather than 0x2_F000_0000, the generic timer
+	  through CP15, no BL31. U-Boot is an ARMv7 one, the image the
+	  board's loader followed by U-Boot (openipc/nvt-nvr-image.py).
 
 config NVT_NA51103
 	bool
@@ -151,7 +180,7 @@ config NVT_NA51068
 config NVT_DDR_SIZE
 	hex
 	default 0x80000000 if TARGET_NT98633
-	default 0x40000000 if TARGET_NT98332
+	default 0x40000000 if NVT_NA51103
 	default 0x20000000 if TARGET_NT98560 || NVT_NA51068
 	default 0x08000000 if TARGET_NT98566
 	default 0x20000000 if TARGET_NT98520 || TARGET_NT98525
