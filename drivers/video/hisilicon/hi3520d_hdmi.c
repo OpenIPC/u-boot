@@ -2,7 +2,7 @@
 /*
  * HDMI for the boot logo on the Hi3520D dies (Hi3520DV100, Hi3520DV200,
  * Hi3515AV100), the die they came from, Hi3521V100/Hi3520AV100
- * ("godarm"), and the Hi3521A die (Hi3521A, Hi3520DV300):
+ * ("godarm"), the Hi3521A die (Hi3521A, Hi3520DV300) and the Hi3531A:
  * start the SoC's HDMI transmitter on what the VO sends it, in HDMI mode
  * with an AVI InfoFrame, and stop it before Linux.
  *
@@ -67,6 +67,24 @@
  *   on the Hi3520D, and the PHY values are the Hi3520D's; on this die
  *   they are the least certain part of all.
  *
+ * The Hi3531A has it too, at 0x13010000:
+ *
+ * - Its vendor U-Boot's tree carries the same Silicon Image driver for it
+ *   (product/hiosd/hdmi/hi3531a, HDMI_PHY_BASE_ADDR 0x13010000), and the
+ *   shipped hi3531a_hdmi.ko reaches the PHY at 0x13011804..0x13011818
+ *   (addresses seen in the binary, nothing of its code): the Hi3521A's
+ *   +0x1800, so the same PHY values, as uncertain as there.
+ * - Its clocks and resets are CRG42 (CRG+0xa8), which its VO driver
+ *   (hi3531a/vou_hal.c) names CRG_PERCTL15 and uses only for the HDMI
+ *   clock's source device (bit 15, set by start_vo for VO_INTF_HDMI). The
+ *   other bits are the ones the closed hi3531a_sys.ko exports helpers for
+ *   (SYS_HAL_HdmiBusClkEn bit 0, SYS_HAL_HdmiPixelClkEn bits 0-5 and 14,
+ *   SYS_HAL_HdmiResetSel bits 8 and 9; register and bit numbers read from
+ *   the binary, nothing of its code): clocks on, resets released here.
+ * - Its VO feeds HDMI the device's YCbCr with no CSC on that interface
+ *   (hi3531a/vou_drv.c configures one for VGA only) and clips it to
+ *   10 bits, as the Hi3535's does, so it is driven the Hi3535's way.
+ *
  * Every wait is bounded and nothing depends on a monitor: no EDID, no
  * HDCP, no audio. The mode goes out as RGB 4:4:4, full range, with the
  * mode's CEA-861 VIC (0 for the VESA modes).
@@ -87,6 +105,12 @@
 #define TX_BASE		0x205d0000
 #elif defined(CONFIG_TARGET_HI3521A_FAMILY)
 #define TX_BASE		0x13010000
+#elif defined(CONFIG_TARGET_HI3531A)
+#define TX_BASE		0x13010000
+#define HDMI_IN_YCBCR444
+#define HDMI_CRG	0x120400a8	/* CRG42 */
+#define  HDMI_CRG_CKEN	(BIT(14) | GENMASK(5, 0))	/* bus, pixel */
+#define  HDMI_CRG_SRST	(BIT(8) | BIT(9))
 #else
 #define TX_BASE		0x201f0000
 #endif
@@ -197,7 +221,9 @@ void hi3520d_hdmi_stop(void)
  * Start HDMI on the timing VO's HD device already sends: start_vo with
  * VO_INTF_HDMI has released the transmitter's reset and enabled its bus and
  * pixel clocks (Hi3520D CRG PERCTL15 = 0x0c, 0x4c on godarm; Hi3521A
- * PERI_CRG14 bits 8, 9 cleared, its clocks on from reset) and routed the
+ * PERI_CRG14 bits 8, 9 cleared, its clocks on from reset; on the Hi3535
+ * and the Hi3531A the clocks, and the Hi3531A's resets, are HDMI_CRG's
+ * here) and routed the
  * device's RGB888 with its syncs and DE to it (VOMUX), so the TMDS clock is
  * the VO pixel clock.
  */
@@ -206,7 +232,10 @@ int hi3520d_hdmi_start(int vic, int aspect)
 	ulong start;
 
 #ifdef HDMI_CRG
-	writel(readl(HDMI_CRG) | HDMI_CRG_CKEN, HDMI_CRG);
+#ifndef HDMI_CRG_SRST
+#define HDMI_CRG_SRST	0
+#endif
+	clrsetbits_le32(HDMI_CRG, HDMI_CRG_SRST, HDMI_CRG_CKEN);
 #endif
 	debug("hdmi: id %02x%02x\n", p0_read(DEV_IDH), p0_read(DEV_IDL));
 

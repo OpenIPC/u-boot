@@ -1,0 +1,15 @@
+if TARGET_HI3531A
+
+config SYS_BOARD
+	default "hi3531a"
+
+config SYS_VENDOR
+	default "hisilicon"
+
+config SYS_SOC
+	default "hi3531a"
+
+config SYS_CONFIG_NAME
+	default "hi3531a"
+
+endif

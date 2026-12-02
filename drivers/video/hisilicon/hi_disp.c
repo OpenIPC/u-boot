@@ -19,11 +19,13 @@
  *   godarm       DHD0         G0 (Linux fb0)    -   (Hi3521V100,
  *                                                    Hi3520AV100)
  *   Hi3521A      DHD (dev 0)  G4 (Linux fb0)    VHD1 (and Hi3520DV300)
+ *   Hi3531A      DHD0         G0 (Linux fb0)    VHD0
  *
- * The HDMI transmitter of the Hi3520D, the Hi3535 and the Hi3521A die is a
- * Silicon Image core whose vendor driver may not be distributed;
- * hi3520d_hdmi.c starts it instead, written from public sources
- * (HI3520D_HDMI, on all three Hi3520D dies, the Hi3535 and the Hi3521A die).
+ * The HDMI transmitter of the Hi3520D, the Hi3535, the Hi3521A die and the
+ * Hi3531A is a Silicon Image core whose vendor driver may not be
+ * distributed; hi3520d_hdmi.c starts it instead, written from public sources
+ * (HI3520D_HDMI, on all three Hi3520D dies, the Hi3535, the Hi3521A die and
+ * the Hi3531A).
  * The godarm die, which the Hi3520D was derived from, has the same core at
  * another address, and the same vendor HDMI driver. The Hi3536 V100's is
  * another Silicon Image core, started with the vendor's own U-Boot boot
@@ -77,6 +79,11 @@ DECLARE_GLOBAL_DATA_PTR;
 #elif defined(CONFIG_TARGET_HI3521A_FAMILY)
 #include "hi3521a/hi3521a_vo.h"
 #define HI_VO_DEV	VOU_DEV_DHD1	/* the vendor's name for device 0 */
+#define HI_VO_VIDEO	1
+#define HI_VO_HDMI	IS_ENABLED(CONFIG_HI3520D_HDMI)
+#elif defined(CONFIG_TARGET_HI3531A)
+#include "hi3531a/hi3531a_vo.h"
+#define HI_VO_DEV	VOU_DEV_DHD0	/* the vendor mixes G0 and VHD0 on it */
 #define HI_VO_VIDEO	1
 #define HI_VO_HDMI	IS_ENABLED(CONFIG_HI3520D_HDMI)
 #endif
