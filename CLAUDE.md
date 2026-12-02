@@ -39,9 +39,10 @@ Adding or dropping a SoC needs both branches:
   `openipc/<soc>.dts`, and `TARGET_*` in `arch/arm/mach-novatek/Kconfig`;
 - there: `build-novatek.yml`'s matrices and the README.
 
-The NVR dies NA51103 (NT98332) and NA51090 (NT98633) are supported as
-AArch64 targets behind the board's own loader and BL31 (see "The NVR
-dies"), the NA51068 DVR/NVR die (NT98321, NT98323) on SPI NOR (see
+The NVR dies are NA51103 (NT98331, NT98332) and NA51090 (NT98633), see
+"The NVR dies": NA51103 in AArch32 behind the board's loader, carried in
+the image (nt98331, nt98332), or as AArch64 targets behind the board's own
+loader and BL31 (nt98332-a64, nt98633), the NA51068 DVR/NVR die (NT98321, NT98323) on SPI NOR (see
 "NA51068"), and NS02501 (NT98532, NT98533) with NA51089's layout and its
 own loader (see "NS02501"). The other dies of the SDKs (NA51102, the
 other NS02xxx parts) are not supported.
@@ -273,11 +274,15 @@ bash build.sh nt98566-nand  # the SPI NAND image (NAND_SOCS: nt98560 nt98562 nt9
   101 KiB), in the 128 KiB slot;
   `nvt-image.py` fails the build if a part does not fit. Check the packed
   size after enabling anything.
-- nt98332 and nt98633 are AArch64: `CROSS_COMPILE_A64`, default
+- nt98332-a64 and nt98633 are AArch64: `CROSS_COMPILE_A64`, default
   `aarch64-linux-gnu-` (Debian/Ubuntu `gcc-aarch64-linux-gnu`; CI must
-  install it). Their outputs are `output/u-boot-nt98332-nor.bin` /
+  install it). Their outputs are `output/u-boot-nt98332-a64-nor.bin` /
   `u-boot-nt98633-nand.bin` (U-Boot's slot alone) and
-  `u-boot-<soc>-qemu.bin` (the stand-in's boot area, for CI).
+  `u-boot-<soc>-qemu.bin` (the stand-in's boot area, for CI). nt98331
+  and nt98332 are ARMv7 builds with `CROSS_COMPILE`; their
+  `output/u-boot-<soc>-nor.bin` is the 256 KiB boot area from 0, the
+  board's loader included (U-Boot ~200 KiB, ~81 KiB packed, in a 192 KiB
+  slot).
 
 ## Verification
 
@@ -422,12 +427,71 @@ chip ID (`nvt_chip_id()`), as the vendor's U-Boot 2019.04 does.
     build-time check says so); AALE.
   - SD: NA51055 samples on the internal clock (SRC_CLK_SEL).
 
-## The NVR dies: NT98332 (NA51103), NT98633 (NA51090)
+## The NVR dies: NT98331 / NT98332 (NA51103), NT98633 (NA51090)
 
 Two (NA51103) or four (NA51090) Cortex-A53s, 1 / 2 GiB, the blocks at
 `0x2_F000_0000` (`arch/arm/mach-novatek/include/mach/na511xx.h`), board
 code in `board/novatek/na511xx/`, `NVT_NA511XX` selects `ARM64`
-(`ARCH_NOVATEK` selects `CPU_V7A` only without it).
+(`ARCH_NOVATEK` selects `CPU_V7A` only without it) unless
+`NVT_NA511XX_A32` (below).
+
+### NA51103 in AArch32: nt98331, nt98332
+
+Xiongmai ships NA51103 boards whose loader never leaves AArch32: the
+General AHB80N04R-MH-V3 (NT98331, `FW98331A`, LD 331 of 2024-07-09) and
+the NBD80N32RA-KL-V3 (NT98332, `FW98332A`, DDR3 1200). Their vendor
+U-Boot (`ub51103 … 20240709`) is the SDK's `nvt-na51103_a32_nor_defconfig`
+(the loader tree's `/nvt_info` says so), their kernel an ARMv7 4.19.148
+(`na51103_evb_mini_defconfig_nor_release`). The blocks are at
+`0xF000_0000` there (the NS02501 SDK's U-Boot 2021.10 has the AArch32
+board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
+`plat-na51103_a32`), the GIC at `0xFFF01000`, no BL31, no PSCI.
+
+- **Boot.** Mask ROM -> the loader (64 KiB at 0, its LZMA device tree at
+  `0xD908` inside it) -> DDR training -> it unpacks the bare LZMA stream
+  at `0x10000` (`partition_boot`, it reads all 256 KiB) to `0xE000000`
+  and jumps there in AArch32, secure SVC; the tree at `0x100000`,
+  SHMINFO (`LD_NVT`) at `0xA00000` as on the other dies. The HEADINFO's
+  CodeEntry must be `0xE000000`. The vendor's also carries BinLength,
+  a checksum (with an `0xAA55` tag) and `BinFlag` 2; ours has
+  NA51089's length and checksum and `BinFlag` 2. Whether these loaders
+  check them is unknown.
+- **The image.** No SDK has these loaders' sources, so the boards' own
+  are carried byte for byte in `board/novatek/na511xx/loader/` (README
+  there: provenance, sha256), as `openipc-anyka` carries the EV330's.
+  `nvt-nvr-image.py --loader` writes loader + U-Boot (the slot to
+  `0x40000`, where the environment starts): one 256 KiB file for a
+  programmer at 0, and `${ubwrite}` the cameras' "from 0".
+- **U-Boot.** ARMv7 (`CPU_V7A`), the NA51089 linker script (HEADINFO at
+  0x300), the data cache off as on the other ARMv7 targets, the generic
+  timer through CP15 at the trees' 12 MHz (`CONFIG_SYS_HZ_CLOCK`).
+  `board_init()` does what the vendor's AArch32 U-Boot does for Linux
+  in place of BL31: CNTVOFF = 0 from Monitor mode (its lowlevel_init),
+  CPUECTLR.SMPEN, the system counter on (`0xFFE60000`), the AXI bridge
+  timeouts (`0xF0012018` / `0xF0013018`). U-Boot relocates below
+  `/nvt_memory_cfg/core2entry2` (`0xFF80000`), where the loader parks
+  the second core; staging at `0x2000000`, the boot counter at the
+  usual `0x1F20000` (no BL31 here).
+- **Ethernet.** The MAC the loader's tree has: the NBD80N32RA-KL-V3's
+  `eth0@f0440000` (pinmux `0x701`, RGMII, the PHY's clock and reset from
+  the SoC, as the NBD80N36RA), the AHB80N04R-MH-V3's `eth1@f0450000`
+  (pinmux `0xA000000`: the embedded PHY on the second MAC, TOP+0x0C [31]
+  clear, its LEDs on D_GPIO 8/9). Both as eth_na51103.c's
+  `v_nvt_plat_info[]`.
+- **Not ported:** the CPU clock raise (`nvt_cpu_freq` from
+  `/cpus/cpu@0` clock-frequency, OTP-gated; the loader leaves 1 GHz),
+  the USB PHY and LCD clock set-up (no USB or display in U-Boot), and the
+  boot logo: no source describes NA51103's LCD300 and HDMI 2.0
+  transmitter (`nvt_hdmi20.ko`, `flcd300-drv.ko` are binary; the
+  Xiongmai U-Boot's `bootlogo hdmi|cvbs` is too).
+- **Verified:** the build, the image's layout (loader bytes, the LZMA
+  stream unpacking to the HEADINFO'd U-Boot). Not run: qemu-hisilicon's
+  `nt98332` is an AArch64 machine whose blocks are at `0x2_F000_0000`;
+  its real-loader path runs these loaders on an AArch32 boot core but
+  stops in their tree unpacking (`E:tmp_size`), and its stand-in starts
+  the A53s in AArch64. **On silicon:** nothing.
+
+### Behind a BL31: nt98332-a64, nt98633
 
 **Boot chain, and why only U-Boot is replaced.** Mask ROM (AArch32) ->
 the board's loader (Xiongmai's FW98332A, the NVR's FW98633A; no source
@@ -441,7 +505,7 @@ and runs at EL2. The vendor's `_a32` configs are template copies and
 cannot be entered from it. So the OpenIPC image is U-Boot's slot alone;
 the loader, its tree and BL31 stay as the board has them.
 
-| | NT98332 (Xiongmai NBD80N36RA, 16 MiB NOR) | NT98633 (N2032-8HDD, 128 MiB SPI NAND) |
+| | NT98332 (`nt98332-a64`, Xiongmai NBD80N36RA, 16 MiB NOR) | NT98633 (N2032-8HDD, 128 MiB SPI NAND) |
 | --- | --- | --- |
 | loader / tree / BL31 | `0x0` / `0x10000` (`XMFDT32G` + LZMA) / in the loader | `0x0` / `0x40000` / `0x80000` |
 | U-Boot slot | `0x20000`, 128 KiB, bare LZMA (`5D`, 16 MiB dict, end marker) | `0xC0000`, 896 KiB, BCL1 alg 11 (size field = length twice) |
@@ -478,7 +542,12 @@ the slot. Installing from the vendor U-Boot: tftp the slot, then
   (the boards' firmware: `0x15e00000`, `0x57600000`). The tree's
   `/reserved-memory` keeps BL31 out of the kernel's and bootm's way.
 - Not supported: SD (no slot on the NVRs), USB/SATA/HDMI in U-Boot, the
-  second MAC, the CPU clock raise the vendor U-Boot does from the tree.
+  CPU clock raise the vendor U-Boot does from the tree. NA51103's second
+  MAC is taken when the tree has only `eth1` (the AArch32 boards).
+- `nt98332-a64` has `PRODUCT_SOC` nt98332 and the files the firmware
+  expects for it, but `${ubfile}` (the shared layer's
+  `u-boot-<soc>-nor.bin`) names the AArch32 image: fetch the slot under
+  its own name (`u-boot-nt98332-a64-nor.bin`).
 
 **Verified under qemu-hisilicon** (`nt98332`, `nt98633`, the boards'
 dumps with the slot and env replaced, the real loader and BL31): prompt
