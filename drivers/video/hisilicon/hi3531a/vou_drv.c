@@ -17,6 +17,7 @@
 
 #include <common.h>
 #include <command.h>
+#include <linux/delay.h>
 #include <malloc.h>
 //#include <devices.h>
 #include <version.h>

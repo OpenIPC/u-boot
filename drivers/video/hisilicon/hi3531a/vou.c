@@ -203,7 +203,6 @@ HI_VOID VouSetDispMaxSize(VO_DEV VoDev, VO_INTF_SYNC_E enVoOutMode)
     stMaxRect.u32Width = u32MaxWidth;
     stMaxRect.u32Height = u32MaxHeight;
 
-    printf("stMaxRect.u32Width%d, stMaxRect.u32Height%d. \n", stMaxRect.u32Width, stMaxRect.u32Height);
 }
 
 
@@ -289,7 +288,8 @@ int start_gx(unsigned int layer, unsigned addr, unsigned int strd,
     HAL_VIDEO_SetLayerDispRect(enLayer, &stDispRect);
     HAL_VIDEO_SetLayerVideoRect(enLayer, &stDispRect);
 
-    HAL_LAYER_SetLayerDataFmt(enLayer, HAL_INPUTFMT_ARGB_1555);
+    /* OpenIPC: the boot logo is ARGB8888, with no banding in its gradient */
+    HAL_LAYER_SetLayerDataFmt(enLayer, HAL_INPUTFMT_ARGB_8888);
     
     HAL_LAYER_EnableLayer(enLayer, HI_TRUE);
     HAL_LAYER_SetRegUp(enLayer);
@@ -310,8 +310,11 @@ int stop_gx(unsigned int layer)
     return 0;
 }
 
-int start_videolayer(unsigned int layer, unsigned addr, unsigned int strd,
-    unsigned int x, unsigned int y, unsigned int w, unsigned int h)
+/* OpenIPC: the chroma address is the caller's (caddr), as the decoder put
+ * it; the vendor derived it from the shown height, which may be smaller */
+int start_videolayer(unsigned int layer, unsigned addr, unsigned caddr,
+    unsigned int strd, unsigned int x, unsigned int y, unsigned int w,
+    unsigned int h)
 {
     RECT_S stDispRect = {x, y, w, h};
     VOU_LAYER_E enLayer;
@@ -338,7 +341,7 @@ int start_videolayer(unsigned int layer, unsigned addr, unsigned int strd,
     HAL_VIDEO_SetMultiAreaRect(layer, 0, &stDispRect);
     HAL_VIDEO_SetMultiAreaReso(layer, 0, stDispRect.u32Width);
     HAL_VIDEO_SetMultiAreaLAddr(layer, 0, addr, strd);
-    HAL_VIDEO_SetMultiAreaCAddr(layer, 0, addr+strd * VOU_ALAIN(h, 16), strd);
+    HAL_VIDEO_SetMultiAreaCAddr(layer, 0, caddr, strd);
     HAL_VIDEO_SetMultiAreaEnable(layer, 0, 1);
     HAL_LAYER_EnableLayer(enLayer, HI_TRUE);
     HAL_LAYER_SetRegUp(enLayer);
