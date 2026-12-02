@@ -1,0 +1,3 @@
+# The boards' loaders are sources here (the top-level .gitignore drops *.bin)
+!*.bin
+!.gitattributes
