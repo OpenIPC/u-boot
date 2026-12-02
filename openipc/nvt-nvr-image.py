@@ -9,8 +9,11 @@
 #            board/novatek/na511xx/loader): the boot area from 0, ready
 #            for a programmer. The loader (64 KiB, its device tree
 #            inside) at 0, U-Boot from 0x10000 (partition_boot) as a
-#            bare LZMA stream ("compress header 0x5D"); OpenIPC's
-#            environment follows at 0x40000. The loader unpacks U-Boot to
+#            bare LZMA stream ("compress header 0x5D"), the image ending
+#            at 0x2F000: Xiongmai keeps the board's 1 KiB HWID block at
+#            0x2FC00, inside partition_boot, and the image must not cover
+#            it, nor its 4 KiB sector. OpenIPC's environment is at
+#            0x40000. The loader unpacks U-Boot to
 #            /nvt_memory_cfg/uboot and jumps to the HEADINFO's CodeEntry
 #            in AArch32.
 #   nt98332-a64
@@ -45,8 +48,9 @@ BCL1_LZMA = 11
 
 SOCS = {
     # slot offset, slot size, container, image offset (0: from the loader)
-    'nt98331': (0x10000, 0x30000, 'lzma', 0),
-    'nt98332': (0x10000, 0x30000, 'lzma', 0),
+    # to 0x2F000: the 4 KiB sector of the HWID block (0x2FC00) stays off
+    'nt98331': (0x10000, 0x1F000, 'lzma', 0),
+    'nt98332': (0x10000, 0x1F000, 'lzma', 0),
     'nt98332-a64': (0x20000, 0x20000, 'lzma', None),
     'nt98633': (0xC0000, 0xE0000, 'bcl1', None),
 }
@@ -124,8 +128,9 @@ def main():
     img = headinfo(uboot, text_base)
     blob = bare_lzma(img) if kind == 'lzma' else bcl1_lzma(img)
     if len(blob) > size:
-        sys.exit('U-Boot is %d bytes packed, %d too many for its %d KiB slot'
-                 % (len(blob), len(blob) - size, size >> 10))
+        sys.exit('U-Boot is %d bytes packed, %d too many for its %d KiB slot '
+                 '(to %#x)' % (len(blob), len(blob) - size, size >> 10,
+                               offset + size))
     slot = blob + b'\xff' * (size - len(blob))
     if start is None:
         out = slot

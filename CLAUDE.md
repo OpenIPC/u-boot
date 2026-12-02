@@ -282,9 +282,9 @@ bash build.sh nt98566-nand  # the SPI NAND image (NAND_SOCS: nt98560 nt98562 nt9
   `u-boot-nt98633-nand.bin` (U-Boot's slot alone) and
   `u-boot-<soc>-qemu.bin` (the stand-in's boot area, for CI). nt98331
   and nt98332 are ARMv7 builds with `CROSS_COMPILE`; their
-  `output/u-boot-<soc>-nor.bin` is the 256 KiB boot area from 0, the
-  board's loader included (U-Boot ~200 KiB, ~81 KiB packed, in a 192 KiB
-  slot).
+  `output/u-boot-<soc>-nor.bin` is the boot area from 0 to `0x2F000`
+  (188 KiB), the board's loader included (U-Boot ~201 KiB, ~81 KiB
+  packed, in a 124 KiB slot that stops short of the HWID block).
 
 ## Verification
 
@@ -461,9 +461,26 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
 - **The image.** No SDK has these loaders' sources, so the boards' own
   are carried byte for byte in `board/novatek/na511xx/loader/` (README
   there: provenance, sha256), as `openipc-anyka` carries the EV330's.
-  `nvt-nvr-image.py --loader` writes loader + U-Boot (the slot to
-  `0x40000`, where the environment starts): one 256 KiB file for a
-  programmer at 0, and `${ubwrite}` the cameras' "from 0".
+  `nvt-nvr-image.py --loader` writes loader + U-Boot (the slot from
+  `0x10000` to `0x2F000`): one 188 KiB file for a programmer at 0. The
+  build fails if U-Boot packs past `0x2F000`.
+- **The HWID block.** Xiongmai keeps a 1 KiB per-board HWID block at
+  `0x2FC00` (it starts `D2 D4`), inside `partition_boot`. In the dumps
+  the vendor U-Boot's LZMA stream runs past it and is garbage from
+  there: the HWID was written over it. So:
+  - the image ends at `0x2F000`, short of the HWID's 4 KiB sector;
+  - `${ubwrite}` refuses a file past `0x2F000`, reads the HWID into the
+    buffer behind the image (the gap filled with 0xFF), erases
+    `0x0..${kernaddr}` and writes `0x0..0x30000` back whole (the flash
+    erases 64 KiB blocks, and `0x20000..0x30000` holds both);
+  - the SD/USB `*.img` recovery, which writes at any offset an image
+    names, is not built (`novatek.h` has an `#error` if MMC or USB
+    storage come on with FAT); `fwupd`, `ur` and `uk` start at
+    `${kernaddr}`;
+  - a programmer that erases 64 KiB blocks takes the HWID with it:
+    write the image into a copy of the board's dump instead
+    (`nvt-nvr-image.py --loader … SOC U-BOOT.BIN TEXT_BASE OUT DUMP`
+    writes `OUT.flash`).
 - **No `openipc/<soc>.dts`.** The tree U-Boot and the kernel get is the
   one LZMA-packed inside the board's loader (`0xD908`), which the loader
   unpacks to `0x100000` and names in SHMINFO. It has the board's pinmux,
@@ -481,7 +498,14 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
   timeouts (`0xF0012018` / `0xF0013018`). U-Boot relocates below
   `/nvt_memory_cfg/core2entry2` (`0xFF80000`), where the loader parks
   the second core; staging at `0x2000000`, the boot counter at the
-  usual `0x1F20000` (no BL31 here).
+  usual `0x1F20000` (no BL31 here). The DRAM is on the board:
+  `dram_init()` takes its size from the loader's tree
+  (`/nvt_memory_cfg/dram`, the whole DDR its training was built for;
+  `/memory` is only Linux's share), 256 MiB on the AHB80N04R-MH-V3 and
+  1 GiB on the NBD80N32RA-KL-V3. `osmem` defaults to each tree's
+  `/memory`: `0x6e00000` (nt98331), `0x9600000` (nt98332). The V3
+  dumps' environments are blank, so the loader tree is the only record
+  of the vendor's split.
 - **Ethernet.** The MAC the loader's tree has: the NBD80N32RA-KL-V3's
   `eth0@f0440000` (pinmux `0x701`, RGMII, the PHY's clock and reset from
   the SoC, as the NBD80N36RA), the AHB80N04R-MH-V3's `eth1@f0450000`
@@ -494,12 +518,22 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
   boot logo: no source describes NA51103's LCD300 and HDMI 2.0
   transmitter (`nvt_hdmi20.ko`, `flcd300-drv.ko` are binary; the
   Xiongmai U-Boot's `bootlogo hdmi|cvbs` is too).
-- **Verified:** the build, the image's layout (loader bytes, the LZMA
-  stream unpacking to the HEADINFO'd U-Boot). Not run: qemu-hisilicon's
-  `nt98332` is an AArch64 machine whose blocks are at `0x2_F000_0000`;
-  its real-loader path runs these loaders on an AArch32 boot core but
-  stops in their tree unpacking (`E:tmp_size`), and its stand-in starts
-  the A53s in AArch64. **On silicon:** nothing.
+- **Verified under qemu-bench** `nt98331` / `nt98332` with `aarch32=auto`
+  (qemu-bench #425, `xm/dvr-nvr-machines`; the machines before it have
+  no AArch32 path for these loaders), each board's 16 MiB dump with the
+  image at 0 and the environment erased, `-smp 2`:
+  - through the real loader (its own LZMA decoder takes ~30 s under
+    TCG) and with `loader=off`: to "Hit Ctrl-C", DRAM 256 MiB / 1 GiB
+    from the loader's tree (`bdinfo`), `osmem` `0x6e00000` /
+    `0x9600000`; the environment saved on the first boot loads on the
+    next;
+  - nt98332: `dhcp`, `ping`, `tftp`; `ub` refuses a 300 000-byte file,
+    then writes the image with the HWID block kept byte for byte, the
+    gap 0xFF, the flash past `0x50000` unchanged, and boots from it;
+  - nt98331: the same `ubwrite` from a buffer read off the flash, the
+    0x2F001-byte refusal. Its network is not run: the machine has no
+    MAC at `0xF0450000` ("Could not get PHY for eqos").
+  **On silicon:** nothing.
 
 ### Behind a BL31: nt98332-a64, nt98633
 
