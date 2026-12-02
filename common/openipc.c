@@ -11,16 +11,24 @@
 #include <spi.h>
 #include <vsprintf.h>
 #include <spi_flash.h>
+#include <u-boot/crc.h>
+#include <linux/sizes.h>
 #ifdef CONFIG_USB
 #include <usb.h>
 #endif
 #ifdef CONFIG_MMC
 #include <mmc.h>
 #endif
+/* The SPI-NAND paths: the HiSilicon FMC's, the Ingenic SFC's, the
+ * SigmaStar FSP-QSPI's or the Novatek NAND controller's */
+#if defined(CONFIG_FMC_SPI_NAND) || defined(CONFIG_JZ_SFC_NAND) || \
+    defined(CONFIG_NAND_MS_SPINAND) || defined(CONFIG_NAND_NVT_SPI)
+#define OPENIPC_SPI_NAND
+#endif
 #ifdef CONFIG_ENV_IS_IN_NAND
 #include <nand.h>
 #endif
-#ifdef CONFIG_ENV_IS_IN_NAND
+#ifdef OPENIPC_SPI_NAND
 #include <linux/err.h>
 #include <linux/mtd/ubi.h>
 #include <ubifs_uboot.h>
@@ -29,8 +37,9 @@
 #include <ubi_uboot.h>
 #endif
 
-#define SCAN_FROM CONFIG_ENV_OFFSET + CONFIG_ENV_SIZE
+#define SCAN_FROM (CONFIG_ENV_OFFSET + CONFIG_ENV_SIZE)
 #define SCAN_STEP 0x10000
+/* How far to look for the kernel, and for the rootfs past the kernel's end */
 #define SCAN_LIMIT 0x400000
 
 #define UBI_MAGIC_ASCII "UBI#"
@@ -40,14 +49,14 @@
 #define SQSH_MAGIC_BE 0x73717368
 #define SQSH_MAGIC_LE 0x68737173
 
-static int check_squashfs(void *buf) {
+static int __maybe_unused check_squashfs(void *buf) {
   uint32_t magic = get_unaligned_be32(buf);
   if (magic == SQSH_MAGIC_BE || magic == SQSH_MAGIC_LE)
     return 1;
   return 0;
 }
 
-#ifdef CONFIG_ENV_IS_IN_NAND
+#ifdef OPENIPC_SPI_NAND
 #define UBIFS_SB_MAGIC 0x06101831
 
 static int check_ubifs(void *buf) {
@@ -76,7 +85,7 @@ static int ubi_marker_present(void) {
 }
 #endif
 
-static int check_kernel(void *buf) {
+static int __maybe_unused check_kernel(void *buf) {
   struct image_header *hdr = (struct image_header *)buf;
   if (image_check_magic(hdr)) {
     return 1;
@@ -91,7 +100,7 @@ static int check_kernel(void *buf) {
   return 0;
 }
 
-#ifndef CONFIG_ENV_IS_IN_NAND
+#ifndef OPENIPC_SPI_NAND
 
 static uint64_t get_squashfs_size(void *buf) {
   uint32_t magic = get_unaligned_be32(buf);
@@ -118,10 +127,19 @@ static int check_rootfs(void *buf, uint64_t *rootfs_size) {
   return 0;
 }
 
+/* The kernel image's size from its header, or 0 when it has none */
+static ulong kernel_image_size(void *buf) {
+  if (image_check_magic((struct image_header *)buf))
+    return image_get_image_size((struct image_header *)buf);
+  if (fdt_magic(buf) == FDT_MAGIC && fdt_check_header(buf) == 0)
+    return fdt_totalsize(buf);
+  return 0;
+}
+
 static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *rootfs_off, uint64_t *kernel_size,
                            uint64_t *rootfs_size) {
   u8 *buf;
-  ulong offset;
+  ulong offset, limit;
   ulong erase_size;
   int ret;
 
@@ -135,9 +153,10 @@ static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *ro
   erase_size = 0x10000;
 #endif
 
-  printf("Scanning 0x%x-0x%x ...\n", SCAN_FROM, SCAN_LIMIT);
+  limit = min_t(ulong, SCAN_FROM + SCAN_LIMIT, flash->size);
+  printf("Scanning 0x%x-0x%lx ...\n", SCAN_FROM, limit);
 
-  for (offset = SCAN_FROM; offset < SCAN_LIMIT && offset < flash->size; offset += SCAN_STEP) {
+  for (offset = SCAN_FROM; offset < limit; offset += SCAN_STEP) {
     ret = spi_flash_read(flash, offset, SCAN_STEP, buf);
     if (ret != 0)
       continue;
@@ -156,8 +175,20 @@ static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *ro
     }
 
     if (!*kernel_off && check_kernel(buf)) {
+      ulong end = offset + ALIGN(kernel_image_size(buf), SCAN_STEP);
+
       *kernel_off = offset;
       printf("Found Kernel at 0x%08lx\n", offset);
+      /*
+       * The rootfs is past the kernel: skip the image, whose contents could
+       * pass for one, and look as far past its end as before it. A large
+       * kernel (arm64) ends beyond the first window.
+       */
+      if (end > offset) {
+        limit = min_t(ulong, max_t(ulong, limit, end + SCAN_LIMIT), flash->size);
+        offset = end - SCAN_STEP;
+        continue;
+      }
     }
 
     if (!*rootfs_off && check_rootfs(buf, rootfs_size)) {
@@ -183,35 +214,62 @@ static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *ro
   return 0;
 }
 
-#endif /* !CONFIG_ENV_IS_IN_NAND */
+#endif /* !OPENIPC_SPI_NAND */
 
 #if (defined(CONFIG_MMC) || defined(CONFIG_USB_STORAGE)) && defined(CONFIG_FS_FAT)
 #define RECOVERY_KERNEL 0
 #define RECOVERY_ROOTFS 1
 
-/* The medium recovery_mount() found. Every fs_*() call closes the
- * filesystem when it returns, so each one has to select it again. */
 static const char *recovery_if, *recovery_part;
 
-static int recovery_select(void) {
-  return fs_set_blk_dev(recovery_if, recovery_part, FS_TYPE_FAT);
-}
-
+/* The first partition, else the whole medium (a card formatted without a
+ * partition table); the one that worked is remembered for the calls after. */
 static int recovery_mount(const char *ifname) {
-  static const char *const parts[] = { "0:1", "0" };
-  int i;
-
-  for (i = 0; i < ARRAY_SIZE(parts); i++) {
-    if (!fs_set_blk_dev(ifname, parts[i], FS_TYPE_FAT)) {
-      recovery_if = ifname;
-      recovery_part = parts[i];
-      return 0;
-    }
+  if (recovery_if != ifname) {
+    recovery_if = ifname;
+    recovery_part = NULL;
+  }
+  if (recovery_part)
+    return fs_set_blk_dev(ifname, recovery_part, FS_TYPE_FAT) ? -1 : 0;
+  if (!fs_set_blk_dev(ifname, "0:1", FS_TYPE_FAT)) {
+    recovery_part = "0:1";
+    return 0;
+  }
+  if (!fs_set_blk_dev(ifname, "0", FS_TYPE_FAT)) {
+    recovery_part = "0";
+    return 0;
   }
   return -1;
 }
 
-#ifdef CONFIG_ENV_IS_IN_NAND
+/*
+ * Every fs_* call ends in fs_close(), which forgets the device: the next one
+ * would read through no filesystem at all ("failed to read" right after
+ * fs_exists found the file). So each call selects the medium again.
+ */
+static int rfs_exists(const char *name) {
+  return !recovery_mount(recovery_if) && fs_exists(name);
+}
+
+static int rfs_size(const char *name, loff_t *size) {
+  return recovery_mount(recovery_if) ? -1 : fs_size(name, size);
+}
+
+static int rfs_read(const char *name, ulong addr, loff_t offset, loff_t len,
+                    loff_t *actread) {
+  return recovery_mount(recovery_if) ? -1 : fs_read(name, addr, offset, len, actread);
+}
+
+/* What a file read to CONFIG_SYS_LOAD_ADDR may take: the RAM below the
+ * stack and the relocated U-Boot, with room */
+static ulong recovery_ram_room(void) {
+  return gd->start_addr_sp - SZ_1M - CONFIG_SYS_LOAD_ADDR;
+}
+
+#ifdef OPENIPC_SPI_NAND
+/* Room left in the rootfs volume above its image (urwrite's 0x400000 too) */
+#define ROOTFS_HEADROOM SZ_4M
+
 static int recovery_ensure_volume(const char *name, const char *size) {
   struct ubi_volume_desc *desc;
   char cmd[64];
@@ -266,14 +324,14 @@ static int recovery_write(const char *name, int type) {
   ulong size;
   int ret;
 
-  if (recovery_select() || !fs_exists(name))
+  if (!rfs_exists(name))
     return 0;
 
   if (type == RECOVERY_ROOTFS) {
     /* Raw ubifs image, written into the rootfs volume */
     loff_t fsize;
 
-    ret = recovery_select() ? -1 : fs_size(name, &fsize);
+    ret = rfs_size(name, &fsize);
     if (ret || fsize == 0) {
       printf("Recovery: failed to stat %s\n", name);
       return -1;
@@ -281,7 +339,7 @@ static int recovery_write(const char *name, int type) {
     size = fsize;
   } else {
     /* Kernel: uImage or FIT, written to the kernel volume */
-    ret = recovery_select() ? -1 : fs_read(name, (ulong)&hdr, 0, sizeof(hdr), &actread);
+    ret = rfs_read(name, (ulong)&hdr, 0, sizeof(hdr), &actread);
     if (ret || actread != sizeof(hdr)) {
       printf("Recovery: failed to read %s\n", name);
       return -1;
@@ -297,7 +355,7 @@ static int recovery_write(const char *name, int type) {
     }
   }
 
-  ret = recovery_select() ? -1 : fs_read(name, CONFIG_SYS_LOAD_ADDR, 0, size, &actread);
+  ret = rfs_read(name, CONFIG_SYS_LOAD_ADDR, 0, size, &actread);
   if (ret || actread != size) {
     printf("Recovery: failed to read %s\n", name);
     return -1;
@@ -311,11 +369,26 @@ static int recovery_write(const char *name, int type) {
 
   if (type == RECOVERY_ROOTFS) {
     char size_str[24];
+    struct ubi_volume_desc *data;
 
-    /* The volume is sized to the image; if it does not fit, the data
-     * volume is dropped (UBI volumes cannot be resized) */
-    snprintf(size_str, sizeof(size_str), "0x%lx", size);
-    ret = recovery_recreate_volume("rootfs", size_str, true);
+    /* Beside an existing rootfs_data, the volume is the image plus
+     * ROOTFS_HEADROOM, as the firmware's rootfs.ubi and sysupgrade make
+     * it, so the next image may grow that much without touching
+     * rootfs_data. With no rootfs_data yet, the blocks are left to the one
+     * created below. Without room for the headroom, the image alone; if
+     * even that does not fit, the data volume is dropped (UBI volumes
+     * cannot be resized) */
+    ret = -1;
+    data = ubi_open_volume_nm(0, "rootfs_data", UBI_READONLY);
+    if (!IS_ERR(data)) {
+      ubi_close_volume(data);
+      snprintf(size_str, sizeof(size_str), "0x%lx", size + ROOTFS_HEADROOM);
+      ret = recovery_recreate_volume("rootfs", size_str, false);
+    }
+    if (ret) {
+      snprintf(size_str, sizeof(size_str), "0x%lx", size);
+      ret = recovery_recreate_volume("rootfs", size_str, true);
+    }
     if (ret) {
       printf("Recovery: cannot recreate rootfs volume (%d)\n", ret);
       return -1;
@@ -352,86 +425,132 @@ static int recovery_write(const char *name, int type) {
 #else
 static struct spi_flash *recovery_flash;
 
-/* Whether the flash at addr already holds these bytes */
-static int recovery_same(ulong addr, const u8 *data, ulong size) {
+static int recovery_flash_holds(ulong addr, const void *data, ulong len) {
   const ulong chunk = 0x10000;
   u8 *buf = malloc(chunk);
   ulong off, n;
-  int same = buf != NULL;
+  int same = 1;
 
-  for (off = 0; same && off < size; off += n) {
-    n = min(chunk, size - off);
+  if (!buf)
+    return 0;
+  for (off = 0; same && off < len; off += n) {
+    n = min(len - off, chunk);
     same = !spi_flash_read(recovery_flash, addr + off, n, buf) &&
-           !memcmp(buf, data + off, n);
+           !memcmp(buf, (const u8 *)data + off, n);
   }
   free(buf);
   return same;
 }
 
-static ulong recovery_env(const char *name, ulong def) {
-  const char *str = env_get(name);
-
-  return str ? hextoul(str, NULL) : def;
-}
-
 /*
- * A uImage on the card is flashed where its header's load address says,
- * without the header (mkimage -a <flash offset>); a FIT goes to kernaddr.
- * A card left in reflashes nothing: an image the flash already holds is
- * skipped.
+ * One recovery image: a uImage wrapper whose load address is where in the
+ * flash its payload goes. Whatever the payload is -- a kernel, a rootfs, a
+ * whole firmware, U-Boot itself -- it is written there; the wrapper header
+ * never is. Returns 1 when it wrote, 0 when it skipped, -1 on a failed write.
  */
-static int recovery_write(const char *name, int type) {
+static int recovery_write_img(const char *name, loff_t size) {
   struct image_header hdr;
   loff_t actread;
-  ulong addr, offset = 0, size, erase_len;
-  int ret;
+  ulong addr, len, sect = recovery_flash->sector_size;
 
-  if (recovery_select() || !fs_exists(name))
+  if (size <= (loff_t)sizeof(hdr) ||
+      rfs_read(name, (ulong)&hdr, 0, sizeof(hdr), &actread) ||
+      actread != sizeof(hdr) || !image_check_magic(&hdr) ||
+      !image_check_hcrc(&hdr)) {
+    printf("Recovery: %s is not a uImage, skipped\n", name);
     return 0;
+  }
+  addr = image_get_load(&hdr);
+  len = image_get_data_size(&hdr);
+  /* a read of length 0 would be a read of the whole file */
+  if (!len) {
+    printf("Recovery: %s has no data, skipped\n", name);
+    return 0;
+  }
+  /* in 64 bits: a size near 4 GiB would wrap a 32-bit sum */
+  if ((loff_t)len > size - (loff_t)sizeof(hdr)) {
+    printf("Recovery: %s is shorter than its header says, skipped\n", name);
+    return 0;
+  }
+  if (addr >= recovery_flash->size || len > recovery_flash->size - addr) {
+    printf("Recovery: %s (0x%lx + %lu bytes) is outside the flash, skipped\n",
+           name, addr, len);
+    return 0;
+  }
+  if (addr % sect) {
+    printf("Recovery: %s: 0x%lx is not on a %lu-byte erase boundary, skipped\n",
+           name, addr, sect);
+    return 0;
+  }
+  if (len > recovery_ram_room()) {
+    printf("Recovery: %s (%lu bytes) does not fit the free RAM, skipped\n",
+           name, len);
+    return 0;
+  }
+  if (rfs_read(name, CONFIG_SYS_LOAD_ADDR, sizeof(hdr), len, &actread) ||
+      actread != len) {
+    printf("Recovery: failed to read %s, skipped\n", name);
+    return 0;
+  }
+  if (crc32(0, (const u8 *)CONFIG_SYS_LOAD_ADDR, len) != image_get_dcrc(&hdr)) {
+    printf("Recovery: %s: the data CRC does not match, skipped\n", name);
+    return 0;
+  }
+  /* A card left in the slot: nothing to do, the system boots */
+  if (recovery_flash_holds(addr, (void *)CONFIG_SYS_LOAD_ADDR, len)) {
+    printf("Recovery: %s is already on the flash at 0x%lx\n", name, addr);
+    return 0;
+  }
 
-  ret = recovery_select() ? -1 : fs_read(name, (ulong)&hdr, 0, sizeof(hdr), &actread);
-  if (ret || actread != sizeof(hdr)) {
-    printf("Recovery: failed to read %s\n", name);
+  printf("Recovery: writing %s (%lu bytes) at 0x%lx\n", name, len, addr);
+  if (spi_flash_erase(recovery_flash, addr, ALIGN(len, sect)) ||
+      spi_flash_write(recovery_flash, addr, len, (void *)CONFIG_SYS_LOAD_ADDR)) {
+    printf("Recovery: writing %s failed\n", name);
     return -1;
   }
-
-  if (image_check_magic(&hdr)) {
-    addr = image_get_load(&hdr);
-    offset = sizeof(hdr);
-    size = image_get_data_size(&hdr);
-  } else if (type == RECOVERY_KERNEL && fdt_magic(&hdr) == FDT_MAGIC &&
-             fdt_check_header(&hdr) == 0) {
-    addr = recovery_env("kernaddr", OPENIPC_KERNADDR);
-    size = fdt_totalsize(&hdr);
-  } else {
-    printf("Recovery: no valid uImage/FIT header in %s\n", name);
-    return -1;
-  }
-
-  ret = recovery_select() ? -1 : fs_read(name, CONFIG_SYS_LOAD_ADDR, offset, size, &actread);
-  if (ret || actread != size) {
-    printf("Recovery: failed to read %s\n", name);
-    return -1;
-  }
-
-  if (recovery_same(addr, (u8 *)CONFIG_SYS_LOAD_ADDR, size)) {
-    printf("Recovery: %s already in flash at 0x%lx\n", name, addr);
-    return 1;
-  }
-
-  erase_len = (size + recovery_flash->sector_size - 1) &
-              ~(recovery_flash->sector_size - 1);
-  if (spi_flash_erase(recovery_flash, addr, erase_len) ||
-      spi_flash_write(recovery_flash, addr, size,
-                      (void *)CONFIG_SYS_LOAD_ADDR)) {
-    printf("Recovery: failed to write %s to flash at 0x%lx\n", name, addr);
-    return -1;
-  }
-
-  printf("Recovery: wrote %s (%lu bytes) to flash at 0x%lx\n", name, size,
-         addr);
-
+  printf("Recovery: wrote %s\n", name);
   return 1;
+}
+
+struct recovery_file {
+  char name[256];
+  loff_t size;
+};
+
+/* Every *.img in the root of the medium, in the order the directory lists
+ * them. The names are collected first: reading a file closes the
+ * filesystem under an open directory stream. */
+static int recovery_images(void) {
+  struct recovery_file *files = NULL, *more;
+  struct fs_dir_stream *dirs;
+  struct fs_dirent *d;
+  int n = 0, i, written = 0;
+  size_t l;
+
+  if (recovery_mount(recovery_if))
+    return 0;
+  dirs = fs_opendir("/");
+  if (!dirs)
+    return 0;
+  while ((d = fs_readdir(dirs))) {
+    l = strlen(d->name);
+    if (d->type != FS_DT_REG || l < 5 || l >= sizeof(files->name) ||
+        strcasecmp(d->name + l - 4, ".img"))
+      continue;
+    more = realloc(files, (n + 1) * sizeof(*files));
+    if (!more)
+      break;
+    files = more;
+    strcpy(files[n].name, d->name);
+    files[n++].size = d->size;
+  }
+  fs_closedir(dirs);
+
+  for (i = 0; i < n; i++)
+    if (recovery_write_img(files[i].name, files[i].size) > 0)
+      written++;
+  free(files);
+  return written;
 }
 #endif
 
@@ -442,16 +561,20 @@ static int recovery_run_script(const char *name) {
   int ret;
   char cmd[32];
 
-  if (recovery_select() || !fs_exists(name))
+  if (!rfs_exists(name))
     return 0;
 
-  ret = recovery_select() ? -1 : fs_size(name, &size);
+  ret = rfs_size(name, &size);
   if (ret || size == 0) {
     printf("Recovery: failed to stat %s\n", name);
     return 1;
   }
+  if ((u64)size > recovery_ram_room()) {
+    printf("Recovery: %s (%lld bytes) does not fit the free RAM\n", name, size);
+    return 1;
+  }
 
-  ret = recovery_select() ? -1 : fs_read(name, CONFIG_SYS_LOAD_ADDR, 0, size, &actread);
+  ret = rfs_read(name, CONFIG_SYS_LOAD_ADDR, 0, size, &actread);
   if (ret || actread != size) {
     printf("Recovery: failed to read %s\n", name);
     return 1;
@@ -466,51 +589,37 @@ static int recovery_run_script(const char *name) {
     ret = run_command_list((char *)CONFIG_SYS_LOAD_ADDR, size, 0);
   }
 
-  printf("Recovery: executed %s (%lld bytes)\n", name, size);
+  /* The script took recovery over: its result is reported, not retried
+   * with the images */
+  printf("Recovery: executed %s (%lld bytes)%s\n", name, size,
+         ret ? ", it failed" : "");
 
   return 1;
 }
 
 static int recovery_try(void) {
+#ifdef OPENIPC_SPI_NAND
   char name[64];
-  int ret, found = 0;
+#endif
 
-  /* script.txt takes precedence over the kernel/rootfs search */
+  /* script.txt takes precedence over the image search */
   if (recovery_run_script("script.txt"))
     return 1;
 
-#ifndef CONFIG_ENV_IS_IN_NAND
-  /* Kernel: uImage preferred, FIT fallback */
-  sprintf(name, "uImage.%s.img", CONFIG_PRODUCT_SOC);
-  ret = recovery_write(name, RECOVERY_KERNEL);
-  if (ret > 0) {
-    found = 1;
-  } else if (ret == 0) {
-    sprintf(name, "fitImage.%s.img", CONFIG_PRODUCT_SOC);
-    ret = recovery_write(name, RECOVERY_KERNEL);
-    if (ret > 0)
-      found = 1;
-  }
-#endif
-
+#ifdef OPENIPC_SPI_NAND
   /* Rootfs. On NAND it carries the kernel (/boot), its volume is sized
    * to the image and rootfs_data takes the rest. */
-#ifdef CONFIG_ENV_IS_IN_NAND
   sprintf(name, "rootfs.ubifs.%s.img", CONFIG_PRODUCT_SOC);
+  return recovery_write(name, RECOVERY_ROOTFS) > 0;
 #else
-  sprintf(name, "rootfs.squashfs.%s.img", CONFIG_PRODUCT_SOC);
+  return recovery_images() > 0;
 #endif
-  ret = recovery_write(name, RECOVERY_ROOTFS);
-  if (ret > 0)
-    found = 1;
-
-  return found;
 }
 
 int firmware_recovery(void) {
   int found = 0;
 
-#ifndef CONFIG_ENV_IS_IN_NAND
+#ifndef OPENIPC_SPI_NAND
   recovery_flash = spi_flash_probe(CONFIG_SF_DEFAULT_BUS, CONFIG_SF_DEFAULT_CS,
                                    CONFIG_SF_DEFAULT_SPEED,
                                    CONFIG_SF_DEFAULT_MODE);
@@ -533,7 +642,7 @@ int firmware_recovery(void) {
 #endif
 
   fs_close();
-#ifndef CONFIG_ENV_IS_IN_NAND
+#ifndef OPENIPC_SPI_NAND
   spi_flash_free(recovery_flash);
 #endif
 
@@ -546,7 +655,7 @@ int firmware_recovery(void) {
 #endif
 
 int firmware_scan(void) {
-#ifdef CONFIG_ENV_IS_IN_NAND
+#ifdef OPENIPC_SPI_NAND
   u8 buf[64];
   int ret;
 
@@ -609,14 +718,29 @@ int firmware_scan(void) {
 
   scan_spi_device(flash, &kernel_off, &rootfs_off, &kernel_size, &rootfs_size);
 
-#ifndef CONFIG_TARGET_HI3516CV610_FAMILY
-  if (kernel_size <= 0x200000)
-    kernel_size = 0x200000;
-  if (rootfs_size < 0x500000)
-    rootfs_size = 0x500000;
-  else if (rootfs_size > 0x500000 && flash->size > 0x800000)
-    rootfs_size = 0xa00000;
-#endif
+  /*
+   * Fixed slots -- the rootfs at the 2 or 3 MiB slot boundary after the
+   * kernel, or nothing found to say otherwise -- get the slots' sizes, so the
+   * rootfs partition is its whole slot and rootfs_data starts after it. A
+   * rootfs packed right after the kernel (a FIT and its squashfs written as
+   * one image) keeps the sizes found: a slot there would put the rootfs
+   * partition past the squashfs.
+   *
+   * The 10 MiB rootfs slot is the 3 MiB kernel slot's (the ultimate pair,
+   * rootfs at 0x350000; ur moves a large rootfs there before it writes). A
+   * rootfs over 5 MiB behind the 2 MiB kernel slot is a packed image that
+   * outgrew the lite slot -- hi3516cv6xx ultimate on 16 MiB, 7104k at
+   * 0x250000 -- and keeps the size found: rounding it up to 10 MiB moved
+   * rootfs_data from 0x940000 to 0xc50000, away from the settings there.
+   */
+  if (!kernel_size || kernel_size == 0x200000 || kernel_size == 0x300000) {
+    if (kernel_size <= 0x200000)
+      kernel_size = 0x200000;
+    if (rootfs_size < 0x500000)
+      rootfs_size = 0x500000;
+    else if (kernel_size == 0x300000 && rootfs_size < 0xa00000 && flash->size > 0x800000)
+      rootfs_size = 0xa00000;
+  }
 
   env_set_hex("fwsize", flash->size - (kernel_off ? kernel_off : env_get_hex("kernaddr", OPENIPC_KERNADDR)));
   spi_flash_free(flash);
@@ -750,7 +874,7 @@ static void altbootcmd_migrate(void) {
 
 int openipc_helper(void) {
   char msize[16];
-  sprintf(msize, "%luM", (ulong)(gd->ram_size >> 20));
+  sprintf(msize, "%ldM", gd->ram_size / 1024 / 1024);
   env_set("totalmem", msize);
 
 #ifdef CONFIG_OPENIPC_BOOTLOGO
@@ -764,15 +888,31 @@ int openipc_helper(void) {
     env_set("preboot", "run showlogo");
 #endif
 
-  firmware_recovery();
-  firmware_scan();
+  /* Recovery checks what it runs: a board may already have set verify=n
+   * (so that the split scan below can clear it), and source would then run
+   * a wrapped script.txt without its data CRC. Drop it for recovery only
+   * and put it back for the boot. */
+  {
+    const char *v = env_get("verify");
+    char *saved = v ? strdup(v) : NULL;
+
+    env_set("verify", NULL);
+    firmware_recovery();
+    env_set("verify", saved);
+    free(saved);
+  }
   altbootcmd_migrate();
 
   /* Persist the default environment on first start (or after a bad env);
    * only if the device env area is still blank so we never overwrite
-   * foreign data (e.g. a RAM-booted U-Boot on another device). */
+   * foreign data (e.g. a RAM-booted U-Boot on another device). Both saves
+   * come before the scan: what it sets (the layout's addresses and
+   * mtdparts, a split boot's bootargs without root= and mtdparts=) is for
+   * this boot only, and a later fixed-slot image needs the defaults. */
   if ((gd->flags & GD_FLG_ENV_DEFAULT) && env_crc_is_blank())
     env_save();
+
+  firmware_scan();
 
   return 0;
 }
