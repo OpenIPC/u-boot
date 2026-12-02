@@ -216,6 +216,12 @@ void start_ddr_training(unsigned int base)
 #ifdef CONFIG_SVB_ENABLE
 	/* add SVB function */
 	start_svb();
+	/*
+	 * OpenIPC: let the new core and CPU voltages settle before the DDR
+	 * training, as the Hi3521A's start_svb() does (50000 delay loops);
+	 * this die's vendor code trains straight away.
+	 */
+	delay(50000);
 #endif
 #ifdef CONFIG_DDR_TRAINING_V2
 	int ret = 0;

@@ -247,6 +247,14 @@ int start_vo(unsigned int dev, unsigned int type, unsigned int sync)
     else
     {}
 
+    /*
+     * OpenIPC: HDMI's hot-plug, CEC and DDC pads (IO config 0x110-0x11c),
+     * as the vendor's SYS_HAL_SelVoHdmiPinConifg() sets them; its start_vo
+     * never called it, so they kept whatever the boot ROM left.
+     */
+    if (type & VO_INTF_HDMI)
+        SYS_HAL_SelVoHdmiPinConifg();
+
     VouSetDispMaxSize(dev, sync);
     VOU_DRV_SetDevIntfType(dev, type);
     VOU_DRV_SetDevOutSync(dev, sync);

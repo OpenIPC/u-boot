@@ -89,6 +89,13 @@ unsigned long hi3531a_bus_clk(void)
  * (PHY 0 reference clock and resets), MISC +0x90 (UTMI width, EHCI burst)
  * and the PHY's configuration port at MISC +0x94; run by the legacy OHCI
  * driver on "usb start" and undone on "usb stop" or a failed start.
+ *
+ * Only PHY 0 and UTMI 0: the EHCI/OHCI pair has one UTMI (CRG76 has no
+ * UTMI1 bits), and the SDK starts nothing else for it, in U-Boot or in its
+ * 3.10 kernel (hiusb-ehci-hi3531a.c). The second USB 2.0 PHY (CRG91,
+ * REG_USB2_PHY1) belongs to the xHCI: the kernel's hiusb-xhci-hi3531a.c
+ * turns its clock on with the USB 3.0 controller, which this U-Boot does
+ * not start (neither does the vendor's nor XiongMai's).
  */
 #define USB2_BUS_CKEN		BIT(0)
 #define USB2_OHCI48M_CKEN	BIT(1)
