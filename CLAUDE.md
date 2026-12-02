@@ -465,8 +465,8 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
 - **U-Boot.** ARMv7 (`CPU_V7A`), the NA51089 linker script (HEADINFO at
   0x300), the data cache off as on the other ARMv7 targets, the generic
   timer through CP15 at the trees' 12 MHz (`CONFIG_SYS_HZ_CLOCK`).
-  `board_init()` does what the vendor's AArch32 U-Boot does for Linux
-  in place of BL31: CNTVOFF = 0 from Monitor mode (its lowlevel_init),
+  `arch_cpu_init()` (`soc.c`, before the first timer use) does what
+  the vendor's AArch32 U-Boot does for Linux in place of BL31: CNTVOFF = 0 from Monitor mode (its lowlevel_init),
   CPUECTLR.SMPEN, the system counter on (`0xFFE60000`), the AXI bridge
   timeouts (`0xF0012018` / `0xF0013018`). U-Boot relocates below
   `/nvt_memory_cfg/core2entry2` (`0xFF80000`), where the loader parks

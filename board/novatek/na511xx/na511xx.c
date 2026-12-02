@@ -28,50 +28,9 @@
 
 DECLARE_GLOBAL_DATA_PTR;
 
-#ifdef CONFIG_NVT_NA511XX_A32
-/*
- * In AArch32 there is no BL31 to set the cores up for Linux. As the SDK's
- * nvt-na51103_a32 U-Boot: lowlevel_init's CNTVOFF = 0 (from Monitor
- * mode, with SCR.NS set for the write), board_init()'s CPUECTLR.SMPEN,
- * and nvt_ivot_hw_init()'s AXI bridge timeouts; and the system counter
- * on, as its board_early_init_f() makes sure.
- */
-static void nvt_a32_cpu_init(void)
-{
-	u32 lo, hi;
-
-	asm volatile(
-		"cps	#0x16\n"		/* Monitor */
-		"mrc	p15, 0, r1, c1, c1, 0\n"	/* SCR */
-		"isb\n"
-		"orr	r0, r1, #1\n"
-		"mcr	p15, 0, r0, c1, c1, 0\n"
-		"isb\n"
-		"mov	r0, #0\n"
-		"mcrr	p15, 4, r0, r0, c14\n"	/* CNTVOFF */
-		"isb\n"
-		"mcr	p15, 0, r1, c1, c1, 0\n"
-		"isb\n"
-		"cps	#0x13\n"		/* back to SVC */
-		: : : "r0", "r1", "memory");
-
-	asm volatile("mrrc p15, 1, %0, %1, c15" : "=r" (lo), "=r" (hi));
-	lo |= BIT(6);					/* SMPEN */
-	asm volatile("mcrr p15, 1, %0, %1, c15" : : "r" (lo), "r" (hi));
-
-	if (!(readl(NVT_SYSCNT_CTRL) & BIT(0)))
-		writel(BIT(0), NVT_SYSCNT_CTRL);
-
-	writel(0x7c, NVT_AXI_BRIDGE0_TMO);
-	writel(0x7c, NVT_AXI_BRIDGE1_TMO);
-}
-#endif
 
 int board_init(void)
 {
-#ifdef CONFIG_NVT_NA511XX_A32
-	nvt_a32_cpu_init();
-#endif
 	return 0;
 }
 
