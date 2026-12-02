@@ -200,3 +200,31 @@ config SYS_CONFIG_NAME
 	default "novatek"
 
 endif
+
+config NVT_SECOND_STAGE
+	bool "Started by the board's own U-Boot as its kernel"
+	depends on NVT_NA51089 && ENV_IS_IN_NAND
+	help
+	  For boards that keep their loader and U-Boot. That U-Boot loads this
+	  one as a legacy uImage from its kernel partition and starts it. The
+	  flash layout then comes from NVT_SECOND_STAGE_MTDPARTS and the UBI
+	  device is found by its name. ubwrite writes this U-Boot's own
+	  partition, NVT_SECOND_STAGE_PART, and leaves the board's boot area
+	  alone. Its file is u-boot-<soc>-<NVT_SECOND_STAGE_BOARD>.bin.
+
+config NVT_SECOND_STAGE_MTDPARTS
+	string "MTD partitions, without the device"
+	depends on NVT_SECOND_STAGE
+	help
+	  The table must name the partition that holds this U-Boot
+	  (NVT_SECOND_STAGE_PART), the environment at ENV_OFFSET as "env", and
+	  the UBI device as "ubi".
+
+config NVT_SECOND_STAGE_PART
+	string "Partition holding this U-Boot"
+	depends on NVT_SECOND_STAGE
+	default "uboot2"
+
+config NVT_SECOND_STAGE_BOARD
+	string "Board name in the image file, u-boot-<soc>-<board>.bin"
+	depends on NVT_SECOND_STAGE
