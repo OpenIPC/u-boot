@@ -6,8 +6,10 @@ build:
   # image: the file released; limit_kb: the slot it is written to
   # (the camera dies' whole 256 KiB boot partition, loader and device
   # tree included; on SPI NAND their 2816 KiB boot area before the
-  # environment; on the NVRs U-Boot's slot in the board's own
-  # layout, behind the board's loader and BL31). target: what
+  # environment; on the AArch32 NA51103 boards, nt98331/nt98332, the
+  # 256 KiB before Xiongmai's HWID block (the image stops at 0x2F000);
+  # on the NVRs U-Boot's slot in the board's own layout, behind the
+  # board's loader and BL31). target: what
   # build.sh is asked for, when not the SoC (<soc>-nand).
   # second_stage: true for an image another loader runs from a
   # partition of its own. It goes into the novatek release and is kept
@@ -60,8 +62,11 @@ smoke:
     - { soc: nt98533, machine: nt98533, qemu: arm, artifact: u-boot-nt98533, file: u-boot-nt98533-nor.bin, mib: 8, args: "" }
     - { soc: nt98321, machine: nt98321, qemu: arm, artifact: u-boot-nt98321, file: u-boot-nt98321-nor.bin, mib: 8, args: "" }
     - { soc: nt98323, machine: nt98323, qemu: arm, artifact: u-boot-nt98323, file: u-boot-nt98323-nor.bin, mib: 8, args: "" }
-    # nt98331/nt98332 are NA51103 in AArch32 behind the board's own loader,
-    # which the nt98332 machine cannot run yet: no smoke leg for them
+    # NA51103 in AArch32: the image is the board's loader (with its tree)
+    # and U-Boot from 0, which the machine runs from flash (aarch32=auto,
+    # from the tree's /nvt_info); nt98331 is the machine's alias of nt98332
+    - { soc: nt98331, machine: nt98331, qemu: aarch64, artifact: u-boot-nt98331, file: u-boot-nt98331-nor.bin, mib: 16, args: "-smp 2" }
+    - { soc: nt98332, machine: nt98332, qemu: aarch64, artifact: u-boot-nt98332, file: u-boot-nt98332-nor.bin, mib: 16, args: "-smp 2" }
     - { soc: nt98332-a64, machine: nt98332, qemu: aarch64, artifact: qemu-image-nt98332-a64, file: u-boot-nt98332-a64-qemu.bin, mib: 16, args: "-smp 2" }
     - { soc: nt98633, machine: nt98633, qemu: aarch64, artifact: qemu-image-nt98633, file: u-boot-nt98633-qemu.bin, mib: 128, args: "-smp 4" }
     # SPI NAND: a 128 MiB image is a W25N01 to the machine, and its

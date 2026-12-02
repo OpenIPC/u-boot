@@ -178,7 +178,9 @@ swapped back.
 | `nt98533` | 2x Cortex-A32 | 256 MiB | NOR | NS02501 (533QD package) |
 | `nt98321` | 2x Cortex-A9 | 512 MiB DDR3, external | NOR | NA51068, DVR/NVR |
 | `nt98323` | 2x Cortex-A9 | 512 MiB DDR4, external | NOR | NA51068, DVR/NVR |
-| `nt98332` | 2x Cortex-A53 | 1 GiB | NOR | NA51103, NVR: U-Boot's slot only |
+| `nt98331` | 2x Cortex-A53, run in AArch32 | 256 MiB | NOR | NA51103, Xiongmai DVR/NVR: loader and U-Boot |
+| `nt98332` | 2x Cortex-A53, run in AArch32 | 1 GiB | NOR | NA51103, Xiongmai DVR/NVR: loader and U-Boot |
+| `nt98332-a64` | 2x Cortex-A53 | 1 GiB | NOR | NA51103 in AArch64, NVR: U-Boot's slot only |
 | `nt98633` | 4x Cortex-A53 | 2 GiB | SPI NAND | NA51090, NVR: U-Boot's slot only |
 
 - **Cameras.** The image contains Novatek's loader, built from SDK source.
@@ -196,10 +198,14 @@ swapped back.
   SDK board's DDR: 4 Gbit DDR3 dies at 933 MHz (1066 MHz on NT98528/529
   and NT98321), two of them on NT98525/528/529; one 4 Gbit DDR4 die at
   1200 MHz on NT98323. A board with other DDR needs its own loader build.
-- **NVRs.** The NT98332 and NT98633 keep the board's own loader, device
-  tree and BL31; the image is U-Boot's slot alone (NT98332: NOR
-  `0x20000`, 128 KiB; NT98633: NAND `0xC0000`, 896 KiB), and
-  `${ubwrite}` writes only that.
+- **NA51103 in AArch32** (NT98331, NT98332, the Xiongmai boards). The
+  image is the board's loader, with its device tree, and U-Boot, from
+  offset 0 to `0x2F000`; it stops short of the 1 KiB HWID block Xiongmai
+  keeps at `0x2FC00`, which `${ubwrite}` keeps as it is.
+- **NVRs in AArch64.** `nt98332-a64` and NT98633 keep the board's own
+  loader, device tree and BL31; the image is U-Boot's slot alone
+  (`nt98332-a64`: NOR `0x20000`, 128 KiB; NT98633: NAND `0xC0000`,
+  896 KiB), and `${ubwrite}` writes only that.
 - **Recovery.** `novatek-recovery.tar.gz` on the
   [novatek release](../../releases/tag/novatek) has a folder per SoC and
   flash, `recovery-<soc>-<flash>/`, for a board whose flash has no valid

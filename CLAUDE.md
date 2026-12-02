@@ -205,8 +205,12 @@ their wall clock queued, not building.
 - **Images.** The camera dies (NA51089, NA51055, NA51084, NS02501) and
   NA51068 are NOR only:
   the 256 KiB boot partition holds the loader, the device tree at
-  0x10000 and U-Boot at 0x20000. The NVRs (`nt98332`, `nt98633`) release
-  U-Boot's slot alone (128 KiB of NOR, 896 KiB of NAND), and build.sh
+  0x10000 and U-Boot at 0x20000. The AArch32 NA51103 boards (`nt98331`,
+  `nt98332`) release one image from 0: the board's loader (which carries
+  the tree) and U-Boot, ending at 0x2F000, short of Xiongmai's HWID block
+  at 0x2FC00 (`limit_kb: 256`). The AArch64 targets (`nt98332-a64`,
+  `nt98633`) release U-Boot's slot alone (128 KiB of NOR, 896 KiB of
+  NAND), and build.sh
   also writes `u-boot-<soc>-qemu.bin`, a boot area for the emulator's
   stand-in loader. That one is uploaded as `qemu-image-<soc>`, outside
   the release's `u-boot-*` pattern, and never released.
@@ -218,12 +222,15 @@ their wall clock queued, not building.
 - **No `hold`:** every SoC has a qemu-hisilicon machine, but the NT98520
   and NT98522, which run on the NT98525's and NT98523's (the same dies).
   The camera machines run the image's own loader through their mask ROM
-  model; the NVR legs run the stand-in image (`-smp 2`, `-smp 4`). The
+  model; `nt98331`/`nt98332` run their own image, the board's loader
+  included, on qemu-hisilicon's `nt98332` machine (`aarch32=auto`;
+  `nt98331` is its alias); `nt98332-a64` and `nt98633` run the stand-in
+  image (`-smp 2`, `-smp 4`). The
   machines beyond `nt98562`/`nt98566` need OpenIPC/qemu-hisilicon#222 on
   its master, which the `qemu` job builds (qemu-system-arm and
   qemu-system-aarch64).
 - **Smoke test:** two boots of a flash image holding only the image (8
-  MiB NOR; 16 MiB for `nt98332`, 128 MiB of NAND for `nt98633`). It
+  MiB NOR; 16 MiB for the NA51103 legs, 128 MiB of NAND for `nt98633`). It
   passes on `Hit Ctrl-C`, and fails if the second boot reports a bad
   environment CRC.
 - **Release and publish:**
