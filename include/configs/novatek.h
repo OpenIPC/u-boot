@@ -31,7 +31,7 @@
  * alone, 0xC0000..0x1A0000. The environment is the board's uenv
  * partition (0x1A0000), UBI follows (0x1E0000).
  */
-#define OPENIPC_UBWRITE			"nand erase 0xc0000 0xe0000; nand write ${baseaddr} 0xc0000 ${filesize}"
+#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0xe0000; then echo ${ubfile}: ${filesize} bytes, the slot is 0xe0000; else nand erase 0xc0000 0xe0000; nand write ${baseaddr} 0xc0000 ${filesize}; fi"
 #define OPENIPC_NAND_MTDPARTS		"1664k(boot),256k(env),-(ubi)"
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
 #endif
@@ -39,10 +39,16 @@
 /*
  * The board's loader and device tree stay in the first 128 KiB of the
  * NOR: ${ubfile} is U-Boot's slot alone, 0x20000..0x40000
- * (openipc/nvt-nvr-image.py). In AArch32 (NVT_NA511XX_A32) ${ubfile} is
- * the whole boot area from 0, the loader included, as on the cameras.
+ * (openipc/nvt-nvr-image.py). A larger file is refused: it would run
+ * into the environment, or be another target's image.
  */
-#define OPENIPC_UBWRITE			"sf probe 0; sf erase 0x20000 0x20000; sf write ${baseaddr} 0x20000 ${filesize}"
+#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0x20000; then echo ${ubfile}: ${filesize} bytes, the slot is 0x20000; else sf probe 0; sf erase 0x20000 0x20000; sf write ${baseaddr} 0x20000 ${filesize}; fi"
+#elif defined(CONFIG_NVT_NA511XX_A32)
+/*
+ * The boot area from 0, the board's loader included (256 KiB, up to the
+ * environment), as on the cameras; a larger file is refused
+ */
+#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0x40000; then echo ${ubfile}: ${filesize} bytes, the boot area is 0x40000; else sf probe 0; sf erase 0x0 ${kernaddr}; sf write ${baseaddr} 0x0 ${filesize}; fi"
 #endif
 #endif
 

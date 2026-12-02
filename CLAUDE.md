@@ -544,10 +544,11 @@ the slot. Installing from the vendor U-Boot: tftp the slot, then
 - Not supported: SD (no slot on the NVRs), USB/SATA/HDMI in U-Boot, the
   CPU clock raise the vendor U-Boot does from the tree. NA51103's second
   MAC is taken when the tree has only `eth1` (the AArch32 boards).
-- `nt98332-a64` has `PRODUCT_SOC` nt98332 and the files the firmware
-  expects for it, but `${ubfile}` (the shared layer's
-  `u-boot-<soc>-nor.bin`) names the AArch32 image: fetch the slot under
-  its own name (`u-boot-nt98332-a64-nor.bin`).
+- `nt98332-a64` has `PRODUCT_SOC` `nt98332-a64`: its `${ubfile}`
+  (`u-boot-nt98332-a64-nor.bin`, the 128 KiB slot), `${soc}` and
+  firmware files are its own, as its kernel would be AArch64. The NVR
+  targets' `${ubwrite}` refuses a file larger than its own image (slot
+  0x20000, NAND slot 0xE0000, AArch32 boot area 0x40000).
 
 **Verified under qemu-hisilicon** (`nt98332`, `nt98633`, the boards'
 dumps with the slot and env replaced, the real loader and BL31): prompt

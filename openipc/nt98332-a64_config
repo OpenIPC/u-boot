@@ -1,5 +1,8 @@
 CONFIG_TARGET_NT98332_A64=y
-CONFIG_PRODUCT_SOC="nt98332"
+# Its own name: ${ubfile} (u-boot-nt98332-a64-nor.bin, the 128 KiB slot)
+# and the firmware files differ from the AArch32 nt98332's (an AArch64
+# kernel), so neither board takes the other's
+CONFIG_PRODUCT_SOC="nt98332-a64"
 # Where the loader's device tree (/nvt_memory_cfg/uboot) has U-Boot
 # unpacked and BL31 starts it: the HEADINFO's CodeEntry says the same
 CONFIG_SYS_TEXT_BASE=0x1E000000
