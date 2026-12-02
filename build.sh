@@ -158,6 +158,26 @@ open(sys.argv[3], 'wb').write(img)
 EOF
 }
 
+# Novatek NA51103 with its cores in AArch32 (Xiongmai's FW98331A /
+# FW98332A): an ARMv7 U-Boot behind the board's loader, carried in
+# board/novatek/na511xx/loader, as one image from flash 0
+# (openipc/nvt-nvr-image.py).
+build_nvr_a32() {
+    soc=$1
+    builddir=${BOOT_SRCDIR}/output/build-${soc}-nor
+    make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
+    loader=board/novatek/na511xx/loader/FW98${soc#nt98}A.bin
+
+    rm -rf "${builddir}"
+    mkconfig "${builddir}" openipc/openipc_config openipc/${soc}_config && \
+    make ${make_opts} olddefconfig </dev/null >/dev/null && \
+    make ${make_opts} </dev/null || return 1
+
+    text=$(sed -n 's/^CONFIG_SYS_TEXT_BASE=//p' "${builddir}/.config")
+    python3 openipc/nvt-nvr-image.py --loader "${loader}" "${soc}" \
+        "${builddir}/u-boot.bin" "${text}" "output/u-boot-${soc}-nor.bin"
+}
+
 build_soc() {
     soc=$1
     case "${soc}" in
@@ -225,7 +245,11 @@ build_soc() {
             build_nvt "${soc}" ns02501 533QD DRAM1_CLK=1066 ;;
         # The NVRs: NA51103 on SPI NOR (Xiongmai's layout, OpenIPC's from
         # 0x40000), NA51090 on SPI NAND (the SDK's, env and UBI after it)
-        nt98332)
+        # NA51103 in AArch32: the board's loader (no source in any SDK)
+        # and U-Boot, one image from 0
+        nt98331|nt98332)
+            build_nvr_a32 "${soc}" ;;
+        nt98332-a64)
             build_nvr "${soc}" nor "0x10000 0x20000 0x40000" ;;
         nt98633)
             build_nvr "${soc}" nand "0x40000 0xc0000 0x1a0000" ;;
@@ -272,7 +296,7 @@ build_second_stage() {
 # u-boot-<soc>-nand.bin (the NT98633 is SPI NAND only, as nt98633)
 NAND_SOCS="nt98560 nt98562 nt98566 nt98525"
 SECOND_STAGE_BOARDS="nt98566-reolink-566sd664m5mp"
-ALL_SOCS="nt98560 nt98561 nt98562 nt98566 nt98520 nt98522 nt98523 nt98525 nt98528 nt98529 nt98532 nt98533 nt98321 nt98323 nt98332 nt98633"
+ALL_SOCS="nt98560 nt98561 nt98562 nt98566 nt98520 nt98522 nt98523 nt98525 nt98528 nt98529 nt98532 nt98533 nt98321 nt98323 nt98331 nt98332 nt98332-a64 nt98633"
 for soc in ${NAND_SOCS}; do
     ALL_SOCS="${ALL_SOCS} ${soc}-nand"
 done

@@ -1,0 +1,18 @@
+CONFIG_TARGET_NT98332=y
+CONFIG_PRODUCT_SOC="nt98332"
+# NA51103 with its cores in AArch32, as Xiongmai's NBD80N32RA-KL-V3 (FW98332A)
+# loader runs them: an ARMv7 U-Boot, the blocks at 0xF0000000
+# The loader's /nvt_memory_cfg/uboot: it unpacks U-Boot there and jumps
+# to it (the HEADINFO's CodeEntry says the same)
+CONFIG_SYS_TEXT_BASE=0x0E000000
+# The ARMv7 linker script with the HEADINFO at 0x300 (board/novatek/na511xx
+# has the AArch64 one)
+CONFIG_SYS_CUSTOM_LDSCRIPT=y
+CONFIG_SYS_LDSCRIPT="board/novatek/na51089/u-boot.lds"
+# Staging past the loader's areas (SHMINFO 0xA00000), as on the AArch64 slot
+CONFIG_SYS_LOAD_ADDR=0x02000000
+# No SD slot on the NVRs (and no SDIO driver for these dies)
+# CONFIG_MMC is not set
+# CONFIG_CMD_MMC is not set
+# CONFIG_CMD_FAT is not set
+# CONFIG_FS_FAT is not set

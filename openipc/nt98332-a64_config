@@ -1,4 +1,4 @@
-CONFIG_TARGET_NT98332=y
+CONFIG_TARGET_NT98332_A64=y
 CONFIG_PRODUCT_SOC="nt98332"
 # Where the loader's device tree (/nvt_memory_cfg/uboot) has U-Boot
 # unpacked and BL31 starts it: the HEADINFO's CodeEntry says the same
