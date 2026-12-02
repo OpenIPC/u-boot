@@ -1,0 +1,18 @@
+The first 64 KiB of Xiongmai NA51103 NVR flashes: the board's loader
+(mask ROM header, DDR training, the LZ-packed main part) with its LZMA
+device tree at 0xD908, which the loader hands to U-Boot and the kernel.
+No SDK has these loaders' sources (the NS02501 SDK's U-Boot has the
+NA51103 AArch32 board code, its loader tree has no NA51103), so they are
+carried as the boards ship them, as on openipc-anyka's EV330.
+
+FW98331A.bin  NT98331, General AHB80N04R-MH-V3,
+              V4.03.R11.7601.Nat.OnvifC.20260805 (LD 331, 07/09/2024)
+              sha256 a0c43b3a60cb139bc0420a9fa787eefe3ee88a24c7bb93eb81bdac0785bf2749
+FW98332A.bin  NT98332, YK HZXM NBD80N32RA-KL-V3,
+              V4.03.R11.7601.Nat.OnvifC.20230526 (LD 332, DDR3 1200)
+              sha256 89499223b9b4af400e3845bbde6cb6aa7ecb0f1c90b5e191a750d78173d89984
+
+Both keep the cores in AArch32 (no BL31), load partition_boot (0x10000,
+256 KiB) as a bare LZMA stream to /nvt_memory_cfg/uboot (0xE000000) and
+jump to it, the device tree at 0x100000 and SHMINFO ("LD_NVT") at
+0xA00000. openipc/nvt-nvr-image.py puts OpenIPC's U-Boot behind them.

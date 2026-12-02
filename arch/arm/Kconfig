@@ -829,10 +829,11 @@ config ARCH_NOVATEK
 	select CREATE_ARCH_SYMLINK
 	help
 	  Novatek's NA51089 cameras (one Cortex-A9) and NA51103 / NA51090
-	  NVRs (Cortex-A53s, AArch64; the SoC selects ARM64). The mask ROM
+	  NVRs (Cortex-A53s, AArch64 or AArch32 as the board's loader runs
+	  them; an AArch64 SoC selects ARM64). The mask ROM
 	  starts the vendor loader, which trains the DDR, loads U-Boot as
-	  its device tree describes and starts it, on the NVRs through the
-	  board's BL31.
+	  its device tree describes and starts it, on the AArch64 NVRs
+	  through the board's BL31.
 	  Also the NA51068 DVR/NVR die (NT98321, NT98323), two Cortex-A9s.
 
 config ARCH_OMAP2PLUS

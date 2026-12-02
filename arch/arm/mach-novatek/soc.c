@@ -136,10 +136,72 @@ static struct mm_region nvt_mem_map[] = {
 struct mm_region *mem_map = nvt_mem_map;
 #endif
 
-/* The DDR is in the package, or on the board: its size is the part's */
+#ifdef CONFIG_NVT_NA511XX_A32
+/*
+ * In AArch32 there is no BL31 to set the cores up for Linux. As the SDK's
+ * nvt-na51103_a32 U-Boot: lowlevel_init's CNTVOFF = 0 (from Monitor
+ * mode, with SCR.NS set for the write), board_init()'s CPUECTLR.SMPEN,
+ * and nvt_ivot_hw_init()'s AXI bridge timeouts; and the system counter
+ * on, as its board_early_init_f() makes sure. arch_cpu_init() is the
+ * first thing board_init_f() runs: before timer_init() and the first
+ * delay, which a stopped counter would hang.
+ */
+int arch_cpu_init(void)
+{
+	u32 lo, hi;
+
+	asm volatile(
+		"cps	#0x16\n"		/* Monitor */
+		"mrc	p15, 0, r1, c1, c1, 0\n"	/* SCR */
+		"isb\n"
+		"orr	r0, r1, #1\n"
+		"mcr	p15, 0, r0, c1, c1, 0\n"
+		"isb\n"
+		"mov	r0, #0\n"
+		"mcrr	p15, 4, r0, r0, c14\n"	/* CNTVOFF */
+		"isb\n"
+		"mcr	p15, 0, r1, c1, c1, 0\n"
+		"isb\n"
+		"cps	#0x13\n"		/* back to SVC */
+		: : : "r0", "r1", "memory");
+
+	asm volatile("mrrc p15, 1, %0, %1, c15" : "=r" (lo), "=r" (hi));
+	lo |= BIT(6);					/* SMPEN */
+	asm volatile("mcrr p15, 1, %0, %1, c15" : : "r" (lo), "r" (hi));
+
+	if (!(readl(NVT_SYSCNT_CTRL) & BIT(0)))
+		writel(BIT(0), NVT_SYSCNT_CTRL);
+
+	writel(0x7c, NVT_AXI_BRIDGE0_TMO);
+	writel(0x7c, NVT_AXI_BRIDGE1_TMO);
+	return 0;
+}
+#endif
+
+/*
+ * The DDR is in the package, or on the board: its size is the part's. In
+ * AArch32 NA51103's is on the board, its size what the loader's tree says
+ * (/nvt_memory_cfg/dram), which the loader's DDR set-up is built for: the
+ * AHB80N04R-MH-V3 (NT98331) has 256 MiB, the NBD80N32RA-KL-V3 1 GiB.
+ */
 int dram_init(void)
 {
+#ifdef CONFIG_NVT_NA511XX_A32
+	const void *fdt = nvt_loader_fdt();
+	const fdt32_t *reg = NULL;
+	int node, len;
+#endif
+
 	gd->ram_size = PHYS_SDRAM_1_SIZE;
+#ifdef CONFIG_NVT_NA511XX_A32
+	if (fdt) {
+		node = fdt_path_offset(fdt, "/nvt_memory_cfg/dram");
+		if (node >= 0)
+			reg = fdt_getprop(fdt, node, "reg", &len);
+		if (reg && len == 8 && fdt32_to_cpu(reg[1]))
+			gd->ram_size = fdt32_to_cpu(reg[1]);
+	}
+#endif
 	return 0;
 }
 

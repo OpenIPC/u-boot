@@ -6,7 +6,9 @@
  *
  * The boot chain is the board's own up to here: the mask ROM, the board's
  * loader (DDR training), its BL31 (TF-A v2.2), which enters U-Boot in
- * AArch64 at EL2 and stays resident at 0x1F00000 for PSCI.
+ * AArch64 at EL2 and stays resident at 0x1F00000 for PSCI. Or, with
+ * NVT_NA511XX_A32, the loader (OpenIPC's image carries the board's)
+ * starts U-Boot in AArch32, in the secure SVC mode, with no BL31.
  */
 
 #include <common.h>
@@ -25,6 +27,7 @@
 #include <linux/libfdt.h>
 
 DECLARE_GLOBAL_DATA_PTR;
+
 
 int board_init(void)
 {
@@ -176,7 +179,8 @@ static u32 nvt_fdt_u32(const void *fdt, const char *path, const char *prop,
 	return val ? fdt32_to_cpu(*val) : def;
 }
 
-int nvt_eqos_initialize(phy_interface_t intf);
+int nvt_eqos_register(const char *name, ulong base, phy_interface_t intf,
+		      u32 cr);
 
 /*
  * /top/eth pinmux in the loader's tree (the vendor's PIN_ETH_CFG): how
@@ -220,105 +224,237 @@ static void nvt_phy_reset(unsigned int gpio)
 }
 
 #ifdef CONFIG_NVT_NA51103
+#define S_GPIO(n)		(0xA0 + (n))
+
+/* The second MAC's bits in /top/eth pinmux (PIN_ETH2_CFG_*) */
+#define ETH2_PIN_RGMII		BIT(12)
+#define ETH2_PIN_RMII		BIT(16)
+#define ETH2_PIN_REFCLK		BIT(20)
+/* The PHY's LEDs (PIN_ETH_CFG_{ACT,LINK}_LED_*) */
+#define ETH_PIN_ACT_LED		BIT(24)	/* J_GPIO 1 */
+#define ETH_PIN_ACT_LED_2	BIT(25)	/* D_GPIO 8 */
+#define ETH_PIN_LINK_LED	BIT(26)	/* J_GPIO 2 */
+#define ETH_PIN_LINK_LED_2	BIT(27)	/* D_GPIO 9 */
 
 /*
- * The embedded PHY's power-on, as eth_na51103.c's eth_phy_poweron() and
- * its PHY reset, break-link timer and LED settings
+ * The two MACs as eth_na51103.c's v_nvt_plat_info[] has them. The boards'
+ * trees name the one they use: Xiongmai's NBD80N3xRA eth0 (an RGMII PHY),
+ * the AHB80N04R-MH-V3 eth1 (the embedded PHY).
  */
-static void nvt_eth_phy_on(void)
-{
-	setbits_le32(EPHY(0xF8), BIT(7));
-	udelay(20);
-	clrbits_le32(EPHY(0xC8), BIT(0));
-	udelay(200);
-	clrbits_le32(EPHY(0xC8), BIT(1));
-	udelay(250);
-	clrbits_le32(EPHY(0x2E8), BIT(0));
-	clrbits_le32(EPHY(0xCC), BIT(0));
-	setbits_le32(EPHY(0xDC), BIT(0));
-	clrbits_le32(EPHY(0x9C), BIT(0));
+struct nvt_mac {
+	ulong base;
+	u32 rgmii, rmii, refclk;
+	u32 clken, rstn, phyclk;	/* CG+0x70, CG+0x94, CG+0x74 bits */
+	u32 top_phyclk;			/* TOP+0x0C: the PHY's clock out */
+	u32 top_gpio;			/* TOP: the pads' GPIO select */
+	unsigned int mode_shift, mdio_shift;	/* TOP+0x0C fields */
+	unsigned int rst_gpio;
+};
 
-	setbits_le32(EPHY(0x000), BIT(1));
-	writel(0x53, EPHY(0x288));
-	writel(0x07, EPHY(0x28C));
-	writel(0xC9, EPHY(0x284));
-	writel(0x40, EPHY(0x100));
+static const struct nvt_mac nvt_macs[] = {
+	{
+		NVT_ETH_BASE, ETH_PIN_RGMII, ETH_PIN_RMII,
+		ETH_PIN_REFCLK, BIT(27), BIT(16), BIT(7), BIT(8),
+		0xB0, 0, 12, E_GPIO(1),
+	}, {
+		NVT_ETH1_BASE, ETH2_PIN_RGMII, ETH2_PIN_RMII,
+		ETH2_PIN_REFCLK, BIT(28), BIT(18), BIT(8), BIT(16),
+		0xC0, 4, 20, S_GPIO(1),
+	},
+};
+
+/*
+ * The embedded PHY's power-on and set-up, as eth_na51103.c's
+ * eth_phy_poweron(), phy_set_mdio_addr() (the first MAC's only),
+ * phy_sw_reset_enable(), set_break_link_timer(), set_led_blinking() and
+ * phy_sw_reset_disable(), at the MAC's own PHY window
+ */
+static void nvt_eth_phy_on(const struct nvt_mac *m)
+{
+	ulong ephy = m->base + 0x3800;
+
+	setbits_le32(ephy + 0xF8, BIT(7));
+	udelay(20);
+	clrbits_le32(ephy + 0xC8, BIT(0));
+	udelay(200);
+	clrbits_le32(ephy + 0xC8, BIT(1));
+	udelay(250);
+	clrbits_le32(ephy + 0x2E8, BIT(0));
+	clrbits_le32(ephy + 0xCC, BIT(0));
+	setbits_le32(ephy + 0xDC, BIT(0));
+	clrbits_le32(ephy + 0x9C, BIT(0));
+
+	if (m == &nvt_macs[0]) {
+		/* MDIO address 1 */
+		setbits_le32(ephy, BIT(1));
+		setbits_le32(ephy + 0x1C, 1);
+		clrbits_le32(ephy, BIT(1));
+	}
+	setbits_le32(ephy, BIT(1));
+	writel(0x53, ephy + 0x288);
+	writel(0x07, ephy + 0x28C);
+	writel(0xC9, ephy + 0x284);
+	writel(0x40, ephy + 0x100);
+	writel(0x312, m->base + 0x300C);
 	mdelay(10);
-	clrbits_le32(EPHY(0x000), BIT(1));
+	clrsetbits_le32(ephy, BIT(1), BIT(3));
+}
+
+/* The LED pins the tree asks for, as eth_parse_phy_intf() */
+static void nvt_eth_leds(u32 pins)
+{
+	if (pins & ETH_PIN_ACT_LED) {
+		clrsetbits_le32(TOP(0x14), 0x3, 0x1);
+		clrbits_le32(TOP(0xA4), BIT(1));
+	} else if (pins & ETH_PIN_ACT_LED_2) {
+		clrsetbits_le32(TOP(0x14), 0x3, 0x2);
+		clrbits_le32(TOP(0xB4), BIT(8));
+	}
+	if (pins & ETH_PIN_LINK_LED) {
+		clrsetbits_le32(TOP(0x14), 0x30, 0x10);
+		clrbits_le32(TOP(0xA4), BIT(2));
+	} else if (pins & ETH_PIN_LINK_LED_2) {
+		clrsetbits_le32(TOP(0x14), 0x30, 0x20);
+		clrbits_le32(TOP(0xB4), BIT(9));
+	}
+}
+
+/* A u32 property of a node, or @def */
+static u32 nvt_node_u32(const void *fdt, int node, const char *prop, u32 def)
+{
+	const fdt32_t *val = node >= 0 ?
+			     fdt_getprop(fdt, node, prop, NULL) : NULL;
+
+	return val ? fdt32_to_cpu(*val) : def;
 }
 
 /*
- * The first MAC (0x2_F044_0000) as the vendor U-Boot's eth_na51103.c sets
- * it up: mac0_pinmux_en(), mac0_clk_en(), extphy0_clk_en(), for its first
- * pad set (the vendor's second one is compiled out). Xiongmai's
- * NBD80N36RA says 0x701: an RGMII PHY with its clock and reset from the
- * SoC.
+ * The MAC the loader's tree describes, as eth_na51103.c finds it by its
+ * node: the first enabled "nvt,synopsys_eth" node, by the low 32 bits of
+ * its reg (a 2-cell AArch64 address leads with 0x2), whatever the node is
+ * named (Xiongmai's eth0@f0440000 / eth1@f0450000, eth0@2,f0440000).
+ * Without one, the first MAC. *node is the MAC's node or -1.
  */
-static phy_interface_t nvt_eth_setup(const void *fdt)
+static const struct nvt_mac *nvt_eth_mac(const void *fdt, int *node)
 {
-	u32 pins = nvt_fdt_u32(fdt, "/top/eth", "pinmux", 0);
-	bool ext_clk = pins & ETH_PIN_REFCLK ||
-		       nvt_fdt_u32(fdt, "/eth0", "sp-clk", 0);
-	phy_interface_t intf;
+	int n, i, len;
 
-	if (pins & ETH_PIN_RMII) {
+	*node = -1;
+	if (!fdt)
+		return &nvt_macs[0];
+	for (n = fdt_node_offset_by_compatible(fdt, -1, "nvt,synopsys_eth");
+	     n >= 0;
+	     n = fdt_node_offset_by_compatible(fdt, n, "nvt,synopsys_eth")) {
+		const fdt32_t *reg = fdt_getprop(fdt, n, "reg", &len);
+		int ac = fdt_address_cells(fdt, fdt_parent_offset(fdt, n));
+		const char *st = fdt_getprop(fdt, n, "status", NULL);
+
+		if ((st && strcmp(st, "okay") && strcmp(st, "ok")) ||
+		    !reg || ac < 1 ||
+		    len < ac * (int)sizeof(*reg))
+			continue;
+		for (i = 0; i < ARRAY_SIZE(nvt_macs); i++) {
+			if (fdt32_to_cpu(reg[ac - 1]) == (u32)nvt_macs[i].base) {
+				*node = n;
+				return &nvt_macs[i];
+			}
+		}
+	}
+	return &nvt_macs[0];
+}
+
+/*
+ * The MAC as the vendor U-Boot's eth_na51103.c sets it up:
+ * mac{0,1}_pinmux_en(), mac{0,1}_clk_en(), extphy{0,1}_clk_en(), for the
+ * first pad set (the vendor's second one is compiled out). Xiongmai's
+ * NBD80N3xRA say 0x701 (an RGMII PHY on the first MAC, its clock and
+ * reset from the SoC), the AHB80N04R-MH-V3 0xA000000 (no PHY pins: the
+ * embedded PHY, on the second MAC, its LEDs on D_GPIO 8/9).
+ */
+static ulong nvt_eth_setup(const void *fdt)
+{
+	int node;
+	const struct nvt_mac *m = nvt_eth_mac(fdt, &node);
+	u32 pins = nvt_fdt_u32(fdt, "/top/eth", "pinmux", 0);
+	bool ext_clk = pins & m->refclk ||
+		       nvt_node_u32(fdt, node, "sp-clk", 0);
+	phy_interface_t intf;
+	ulong glue = m->base + 0x3000;
+
+	nvt_eth_leds(pins);
+
+	if (pins & m->rmii) {
 		intf = PHY_INTERFACE_MODE_RMII;
-		clrsetbits_le32(TOP(0x0C), 7 << 0, 2 << 0);
-		clrsetbits_le32(TOP(0x0C), 3 << 12, 1 << 12);	/* MDIO */
-		clrbits_le32(TOP(0xB0), 0xCE3C);		/* not GPIO */
-	} else if (pins & ETH_PIN_RGMII) {
+		clrsetbits_le32(TOP(0x0C), 7 << m->mode_shift,
+				2 << m->mode_shift);
+		clrsetbits_le32(TOP(0x0C), 3 << m->mdio_shift,
+				1 << m->mdio_shift);
+		clrbits_le32(TOP(m->top_gpio), 0xCE3C);		/* not GPIO */
+	} else if (pins & m->rgmii) {
 		intf = PHY_INTERFACE_MODE_RGMII;
 		/* PHY clock, Tx clock, control and data at 8 mA */
-		clrsetbits_le32(PAD(0x90), 0xf, 0x1);
-		clrsetbits_le32(PAD(0x94), 0xffffff, 0x111111);
-		clrsetbits_le32(TOP(0x0C), 7 << 0, 1 << 0);
-		clrsetbits_le32(TOP(0x0C), 3 << 12, 1 << 12);	/* MDIO */
-		clrbits_le32(TOP(0xB0), 0xFFFC);		/* not GPIO */
+		if (m == &nvt_macs[0]) {
+			clrsetbits_le32(PAD(0x90), 0xf, 0x1);
+			clrsetbits_le32(PAD(0x94), 0xffffff, 0x111111);
+		} else {
+			clrsetbits_le32(PAD(0x98), 0xf, 0x1);
+			clrsetbits_le32(PAD(0x9C), 0xffffff, 0x111111);
+		}
+		clrsetbits_le32(TOP(0x0C), 7 << m->mode_shift,
+				1 << m->mode_shift);
+		clrsetbits_le32(TOP(0x0C), 3 << m->mdio_shift,
+				1 << m->mdio_shift);
+		clrbits_le32(TOP(m->top_gpio), 0xFFFC);		/* not GPIO */
 	} else {
 		intf = PHY_INTERFACE_MODE_MII;
-		setbits_le32(TOP(0x0C), BIT(31));	/* the embedded PHY */
+		/* The embedded PHY on this MAC: TOP+0x0C [31] */
+		if (m == &nvt_macs[0])
+			setbits_le32(TOP(0x0C), BIT(31));
+		else
+			clrbits_le32(TOP(0x0C), BIT(31));
 	}
 
 	/* PLL7, the MAC's clock, out of reset */
 	setbits_le32(CG(0x00), BIT(7));
 	udelay(10);
-	setbits_le32(CG(0x70), BIT(27));
+	setbits_le32(CG(0x70), m->clken);
 	udelay(10);
-	setbits_le32(CG(0x94), BIT(16));
+	setbits_le32(CG(0x94), m->rstn);
 	udelay(10);
 
 	if (intf == PHY_INTERFACE_MODE_RMII) {
-		u32 v = readl(GLUE(0x14));
+		u32 v = readl(glue + 0x14);
 
 		/* The reference clock: from the PHY, or out to it */
 		v &= ~(BIT(2) | BIT(4) | 3 << 30);
 		v |= BIT(0) | BIT(5);
-		if (nvt_fdt_u32(fdt, "/eth0", "ref-clk-out", 0))
+		if (nvt_node_u32(fdt, node, "ref-clk-out", 0))
 			v = (v & ~BIT(0)) | BIT(4);
-		writel(v, GLUE(0x14));
+		writel(v, glue + 0x14);
 	} else if (intf == PHY_INTERFACE_MODE_RGMII) {
 		/* As the vendor: [31:30] kept, Tx data from RGMII */
-		writel((readl(GLUE(0x14)) & (3 << 30)) | 1 << 30 | 3 << 4,
-		       GLUE(0x14));
+		writel((readl(glue + 0x14) & (3 << 30)) | 1 << 30 | 3 << 4,
+		       glue + 0x14);
 	}
 	if (intf == PHY_INTERFACE_MODE_MII) {
-		clrbits_le32(GLUE(0x04), 3 << 4);	/* the embedded PHY */
-		nvt_eth_phy_on();
+		clrbits_le32(glue + 0x04, 3 << 4);	/* the embedded PHY */
+		nvt_eth_phy_on(m);
 	} else {
-		setbits_le32(GLUE(0x04), BIT(4));	/* an external one */
-		writel(0x1FF, GLUE(0x0C));
+		setbits_le32(glue + 0x04, BIT(4));	/* an external one */
+		writel(0x1FF, glue + 0x0C);
 	}
 
-	if (intf != PHY_INTERFACE_MODE_MII && ext_clk) {
-		/* The PHY's 25 MHz out of the SoC */
-		setbits_le32(CG(0x74), BIT(7));
-		setbits_le32(TOP(0x0C), BIT(8));
-		clrbits_le32(TOP(0xB0), BIT(0));
+	/* The PHY's 25 MHz out of the SoC (whatever the PHY, as the vendor) */
+	if (ext_clk) {
+		setbits_le32(CG(0x74), m->phyclk);
+		setbits_le32(TOP(0x0C), m->top_phyclk);
+		if (intf != PHY_INTERFACE_MODE_MII)
+			clrbits_le32(TOP(m->top_gpio), BIT(0));
 	}
-	/* The PHY's reset, on E_GPIO 1 */
+	/* An external PHY's reset */
 	if (intf != PHY_INTERFACE_MODE_MII)
-		nvt_phy_reset(E_GPIO(1));
-	return intf;
+		nvt_phy_reset(m->rst_gpio);
+	return m->base;
 }
 #endif /* CONFIG_NVT_NA51103 */
 
@@ -344,7 +480,7 @@ static int nvt_eth_node(const void *fdt)
  * PHY. The NT98633 NVR says 0x502501: RGMII on the second pads, the PHY's
  * clock from the SoC, its reset on S_GPIO 19.
  */
-static phy_interface_t nvt_eth_setup(const void *fdt)
+static ulong nvt_eth_setup(const void *fdt)
 {
 	u32 pins = nvt_fdt_u32(fdt, "/top/eth", "pinmux", ETH2_PIN_RGMII);
 	int node = fdt ? nvt_eth_node(fdt) : -1;
@@ -412,7 +548,7 @@ static phy_interface_t nvt_eth_setup(const void *fdt)
 			clrbits_le32(TOP(0xC0), BIT(18));
 	}
 	nvt_phy_reset(pad == 1 ? E_GPIO(17) : S_GPIO(19));
-	return intf;
+	return NVT_ETH_BASE;
 }
 #endif /* CONFIG_NVT_NA51090 */
 
@@ -425,7 +561,9 @@ int board_eth_init(struct bd_info *bis)
 	 * its strapped RGMII delays, and the MAC follows the speed it
 	 * negotiates (1000, 100 or 10 Mb/s).
 	 */
-	nvt_eth_setup(fdt);
-	return nvt_eqos_initialize(PHY_INTERFACE_MODE_MII);
+	ulong base = nvt_eth_setup(fdt);
+
+	return nvt_eqos_register("eqos", base, PHY_INTERFACE_MODE_MII,
+				 NVT_ETH_MDIO_CR);
 }
 #endif /* CONFIG_NVT_EQOS */

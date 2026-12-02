@@ -1,25 +1,39 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0+
 #
-# Build the U-Boot slot image of a Novatek NVR die, NA51103 (NT98332) or
-# NA51090 (NT98633). The board's own loader (DDR training, BL31) and its
-# device tree stay in the flash: only the U-Boot slot is OpenIPC's.
+# Build the U-Boot image of a Novatek NVR die, NA51103 (NT98331, NT98332)
+# or NA51090 (NT98633).
 #
-#   nt98332  SPI NOR, Xiongmai's FW98332A loader: the device tree's
-#            partition_boot (0x20000) holds U-Boot as a bare LZMA stream
-#            ("compress header 0x5D"); OpenIPC's environment follows at
-#            0x40000, so the slot is 128 KiB.
+#   nt98331, nt98332
+#            SPI NOR, Xiongmai's AArch32 loaders (FW98331A, FW98332A,
+#            board/novatek/na511xx/loader): the boot area from 0, ready
+#            for a programmer. The loader (64 KiB, its device tree
+#            inside) at 0, U-Boot from 0x10000 (partition_boot) as a
+#            bare LZMA stream ("compress header 0x5D"), the image ending
+#            at 0x2F000: Xiongmai keeps the board's 1 KiB HWID block at
+#            0x2FC00, inside partition_boot, and the image must not cover
+#            it, nor its 4 KiB sector. OpenIPC's environment is at
+#            0x40000. The loader unpacks U-Boot to
+#            /nvt_memory_cfg/uboot and jumps to the HEADINFO's CodeEntry
+#            in AArch32.
+#   nt98332-a64
+#            SPI NOR, the AArch64 FW98332A loader (NBD80N36RA-KL): the
+#            device tree's partition_boot (0x20000) holds U-Boot as a bare
+#            LZMA stream; the environment follows at 0x40000, so the slot
+#            is 128 KiB. The loader, its tree and BL31 stay as the board
+#            has them: the image is the slot alone.
 #   nt98633  SPI NAND, the SDK's loader: partition_uboot (0xC0000,
-#            0xE0000 long) holds a BCL1 LZMA container.
+#            0xE0000 long) holds a BCL1 LZMA container; the slot alone.
 #
-# The loader unpacks it to /nvt_memory_cfg/uboot and BL31 enters it at
-# the HEADINFO's CodeEntry, in AArch64 at EL2.
+# Behind a BL31 (nt98332-a64, nt98633) the loader unpacks U-Boot to
+# /nvt_memory_cfg/uboot and BL31 enters it at the HEADINFO's CodeEntry,
+# in AArch64 at EL2.
 #
-# usage: nvt-nvr-image.py SOC U-BOOT.BIN TEXT_BASE OUTPUT [FLASH]
+# usage: nvt-nvr-image.py [--loader LOADER] SOC U-BOOT.BIN TEXT_BASE OUTPUT [FLASH]
 #
-# With FLASH (a dump of the board's flash, NOR as read, or NAND data
-# without OOB) the slot is also written into a copy of it, OUTPUT.flash,
-# for an external programmer.
+# LOADER is required for the AArch32 parts. With FLASH (a dump of the
+# board's flash, NOR as read, or NAND data without OOB) the image is also
+# written into a copy of it, OUTPUT.flash.
 
 import lzma
 import struct
@@ -33,10 +47,14 @@ HI_CHECKSUM = HEADINFO + 0x6C
 BCL1_LZMA = 11
 
 SOCS = {
-    # slot offset, slot size, container
-    'nt98332': (0x20000, 0x20000, 'lzma'),
-    'nt98633': (0xC0000, 0xE0000, 'bcl1'),
+    # slot offset, slot size, container, image offset (0: from the loader)
+    # to 0x2F000: the 4 KiB sector of the HWID block (0x2FC00) stays off
+    'nt98331': (0x10000, 0x1F000, 'lzma', 0),
+    'nt98332': (0x10000, 0x1F000, 'lzma', 0),
+    'nt98332-a64': (0x20000, 0x20000, 'lzma', None),
+    'nt98633': (0xC0000, 0xE0000, 'bcl1', None),
 }
+LOADER_SIZE = 0x10000
 
 
 def nvt_sum(data):
@@ -94,31 +112,49 @@ def bcl1_lzma(data):
 
 
 def main():
-    if len(sys.argv) not in (5, 6) or sys.argv[1] not in SOCS:
-        sys.exit('usage: nvt-nvr-image.py {%s} U-BOOT.BIN TEXT_BASE OUTPUT '
-                 '[FLASH]' % ','.join(SOCS))
-    soc = sys.argv[1]
-    offset, size, kind = SOCS[soc]
-    uboot = open(sys.argv[2], 'rb').read()
-    text_base = int(sys.argv[3], 0)
+    args = sys.argv[1:]
+    loader = None
+    if args[:1] == ['--loader'] and len(args) > 1:
+        loader = open(args[1], 'rb').read()
+        args = args[2:]
+    if len(args) not in (4, 5) or args[0] not in SOCS:
+        sys.exit('usage: nvt-nvr-image.py [--loader LOADER] {%s} U-BOOT.BIN '
+                 'TEXT_BASE OUTPUT [FLASH]' % ','.join(SOCS))
+    soc = args[0]
+    offset, size, kind, start = SOCS[soc]
+    uboot = open(args[1], 'rb').read()
+    text_base = int(args[2], 0)
 
     img = headinfo(uboot, text_base)
     blob = bare_lzma(img) if kind == 'lzma' else bcl1_lzma(img)
     if len(blob) > size:
-        sys.exit('U-Boot is %d bytes packed, %d too many for its %d KiB slot'
-                 % (len(blob), len(blob) - size, size >> 10))
+        sys.exit('U-Boot is %d bytes packed, %d too many for its %d KiB slot '
+                 '(to %#x)' % (len(blob), len(blob) - size, size >> 10,
+                               offset + size))
     slot = blob + b'\xff' * (size - len(blob))
-    open(sys.argv[4], 'wb').write(slot)
+    if start is None:
+        out = slot
+        start = offset
+    else:
+        if loader is None:
+            sys.exit('%s: the image starts with the loader: --loader' % soc)
+        if len(loader) != LOADER_SIZE or loader[:4] != bytes.fromhex(
+                '280000fe'):
+            sys.exit('%s: not a %d KiB NA51103 loader' %
+                     (sys.argv[2], LOADER_SIZE >> 10))
+        out = loader + slot
+        assert len(out) == offset + size
+    open(args[3], 'wb').write(out)
     print('%s: U-Boot %d packed (%d), for flash %#x..%#x' %
-          (sys.argv[4], len(blob), len(uboot), offset, offset + size))
+          (args[3], len(blob), len(uboot), start, start + len(out)))
 
-    if len(sys.argv) == 6:
-        flash = bytearray(open(sys.argv[5], 'rb').read())
-        if len(flash) < offset + size:
-            sys.exit('%s is too small' % sys.argv[5])
-        flash[offset:offset + size] = slot
-        open(sys.argv[4] + '.flash', 'wb').write(flash)
-        print('%s.flash: %s with this U-Boot' % (sys.argv[4], sys.argv[5]))
+    if len(args) == 5:
+        flash = bytearray(open(args[4], 'rb').read())
+        if len(flash) < start + len(out):
+            sys.exit('%s is too small' % args[4])
+        flash[start:start + len(out)] = out
+        open(args[3] + '.flash', 'wb').write(flash)
+        print('%s.flash: %s with this U-Boot' % (args[3], args[4]))
 
 
 if __name__ == '__main__':

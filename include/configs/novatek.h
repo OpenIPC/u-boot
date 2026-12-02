@@ -20,7 +20,8 @@
 #ifdef CONFIG_NVT_NA511XX
 /*
  * Staging buffer for kernels and images: past the loader's areas and
- * BL31 (0x1F00000, secure), where the vendor U-Boot stages them
+ * BL31 (0x1F00000, secure, on the AArch64 boards), where the vendor
+ * U-Boot stages them
  */
 #define OPENIPC_BASEADDR		0x02000000
 #ifdef CONFIG_NVT_NA51090
@@ -30,17 +31,40 @@
  * alone, 0xC0000..0x1A0000. The environment is the board's uenv
  * partition (0x1A0000), UBI follows (0x1E0000).
  */
-#define OPENIPC_UBWRITE			"nand erase 0xc0000 0xe0000; nand write ${baseaddr} 0xc0000 ${filesize}"
+#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0xe0000; then echo ${ubfile}: ${filesize} bytes, the slot is 0xe0000; else nand erase 0xc0000 0xe0000; nand write ${baseaddr} 0xc0000 ${filesize}; fi"
 #define OPENIPC_NAND_MTDPARTS		"1664k(boot),256k(env),-(ubi)"
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
 #endif
-#ifdef CONFIG_NVT_NA51103
+#if defined(CONFIG_NVT_NA51103) && !defined(CONFIG_NVT_NA511XX_A32)
 /*
  * The board's loader and device tree stay in the first 128 KiB of the
  * NOR: ${ubfile} is U-Boot's slot alone, 0x20000..0x40000
- * (openipc/nvt-nvr-image.py)
+ * (openipc/nvt-nvr-image.py). A larger file is refused: it would run
+ * into the environment, or be another target's image.
  */
-#define OPENIPC_UBWRITE			"sf probe 0; sf erase 0x20000 0x20000; sf write ${baseaddr} 0x20000 ${filesize}"
+#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0x20000; then echo ${ubfile}: ${filesize} bytes, the slot is 0x20000; else sf probe 0; sf erase 0x20000 0x20000; sf write ${baseaddr} 0x20000 ${filesize}; fi"
+#elif defined(CONFIG_NVT_NA511XX_A32)
+/*
+ * The boot area from 0, the board's loader included, as on the cameras;
+ * a file past 0x2F000 is refused. Xiongmai's 1 KiB HWID block at
+ * 0x2FC00 shares the 64 KiB erase block at 0x20000: it is read into the
+ * buffer behind the image (the gap filled with 0xFF), and 0x0..0x30000
+ * is written back whole. 0x30000..${kernaddr} (the environment) is
+ * erased, as the "from 0" ubwrite of the other targets does.
+ */
+#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0x2f000; then echo ${ubfile}: ${filesize} bytes, the image ends at 0x2f000; else " \
+	"sf probe 0 && setexpr ubhw ${baseaddr} + 0x2fc00 && sf read ${ubhw} 0x2fc00 0x400 && " \
+	"setexpr ubpad ${baseaddr} + ${filesize} && setexpr ublen 0x2fc00 - ${filesize} && mw.b ${ubpad} ff ${ublen} && " \
+	"sf erase 0x0 ${kernaddr} && sf write ${baseaddr} 0x0 0x30000; setenv ubhw; setenv ubpad; setenv ublen; fi"
+/*
+ * The SD / USB *.img recovery of common/openipc.c writes at whatever
+ * offset an image names, and would erase the HWID block's sector with
+ * it. These NVRs build neither (no SD slot, USB storage off), so
+ * recovery (fwupd, ur, uk) never writes below ${kernaddr}. Keep it so.
+ */
+#if (defined(CONFIG_MMC) || defined(CONFIG_USB_STORAGE)) && defined(CONFIG_FS_FAT)
+#error "NA51103 AArch32: *.img recovery would not keep the HWID block at 0x2FC00"
+#endif
 #endif
 #endif
 
@@ -98,7 +122,14 @@
 #endif
 #define CONFIG_SYS_NS16550_COM1		NVT_UART0_BASE
 
-#if !defined(CONFIG_ARM64) && !defined(CONFIG_NVT_NA51068)
+#if defined(CONFIG_NVT_NA511XX_A32)
+/*
+ * The generic timer, read through CP15 (arch/arm/cpu/armv7/arch_timer.c),
+ * at the 12 MHz of the boards' trees (/timer clock-frequency): the
+ * loader leaves CNTFRQ as it may
+ */
+#define CONFIG_SYS_HZ_CLOCK		12000000
+#elif !defined(CONFIG_ARM64) && !defined(CONFIG_NVT_NA51068)
 /* Timer 0 of the timer block, free running at 1 MHz */
 #define CONFIG_SYS_TIMER_RATE		NVT_TIMER_HZ
 #define CONFIG_SYS_TIMER_COUNTER	NVT_TIMER0_COUNT
