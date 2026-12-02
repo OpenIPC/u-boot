@@ -36,7 +36,9 @@ CI and user docs live on the `openipc` branch:
 Adding or dropping a SoC needs both branches:
 
 - here: `build.sh` (`build_soc`, `ALL_SOCS`), `openipc/<soc>_config`,
-  `openipc/<soc>.dts`, and `TARGET_*` in `arch/arm/mach-novatek/Kconfig`;
+  `openipc/<soc>.dts` (not for nt98331 / nt98332: their loaders carry the
+  tree, see "NA51103 in AArch32"), and `TARGET_*` in
+  `arch/arm/mach-novatek/Kconfig`;
 - there: `build-novatek.yml`'s matrices and the README.
 
 The NVR dies are NA51103 (NT98331, NT98332) and NA51090 (NT98633), see
@@ -462,6 +464,14 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
   `nvt-nvr-image.py --loader` writes loader + U-Boot (the slot to
   `0x40000`, where the environment starts): one 256 KiB file for a
   programmer at 0, and `${ubwrite}` the cameras' "from 0".
+- **No `openipc/<soc>.dts`.** The tree U-Boot and the kernel get is the
+  one LZMA-packed inside the board's loader (`0xD908`), which the loader
+  unpacks to `0x100000` and names in SHMINFO. It has the board's pinmux,
+  MAC, DDR split and the nodes the vendor modules need. There is no
+  separate tree slot in the flash for one of ours to fill (the other
+  dies' 0x10000 is U-Boot here), and changing it would mean rewriting a
+  binary loader. The AArch64 targets' `.dts` only feed the emulator's
+  stand-in loader (CI's qemu image), which these targets do not have.
 - **U-Boot.** ARMv7 (`CPU_V7A`), the NA51089 linker script (HEADINFO at
   0x300), the data cache off as on the other ARMv7 targets, the generic
   timer through CP15 at the trees' 12 MHz (`CONFIG_SYS_HZ_CLOCK`).
