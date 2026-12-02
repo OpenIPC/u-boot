@@ -47,9 +47,7 @@ build:
     - { soc: hi3521v100, kinds: "nor", files: "output/u-boot-hi3521v100-nor.bin" }
     - { soc: hi3520dv100, kinds: "nor", files: "output/u-boot-hi3520dv100-nor.bin" }
     - { soc: hi3520dv200, kinds: "nor", files: "output/u-boot-hi3520dv200-nor.bin" }
-    # Hi3535 (Cortex-A9 NVR). No smoke leg until qemu-hisilicon's hi3535
-    # machine is the real Hi3535 map (OpenIPC/qemu-bench hisilicon/hi3535):
-    # the one there models a Hi3531A and cannot boot this image.
+    # Hi3535 (Cortex-A9 NVR).
     - { soc: hi3535, kinds: "nor", files: "output/u-boot-hi3535-nor.bin" }
     - { soc: hi3536cv100, kinds: "nor", files: "output/u-boot-hi3536cv100-nor.bin" }
     - { soc: hi3536dv100, kinds: "nor", files: "output/u-boot-hi3536dv100-nor.bin" }
@@ -74,6 +72,7 @@ smoke:
     - hi3516av200
     - hi3519v101
     - hi3520dv200
+    - hi3535
     - hi3536cv100
     - hi3536dv100
     - hi3521dv100
