@@ -178,10 +178,30 @@ int arch_cpu_init(void)
 }
 #endif
 
-/* The DDR is in the package, or on the board: its size is the part's */
+/*
+ * The DDR is in the package, or on the board: its size is the part's. In
+ * AArch32 NA51103's is on the board, its size what the loader's tree says
+ * (/nvt_memory_cfg/dram), which the loader's DDR set-up is built for: the
+ * AHB80N04R-MH-V3 (NT98331) has 256 MiB, the NBD80N32RA-KL-V3 1 GiB.
+ */
 int dram_init(void)
 {
+#ifdef CONFIG_NVT_NA511XX_A32
+	const void *fdt = nvt_loader_fdt();
+	const fdt32_t *reg = NULL;
+	int node, len;
+#endif
+
 	gd->ram_size = PHYS_SDRAM_1_SIZE;
+#ifdef CONFIG_NVT_NA511XX_A32
+	if (fdt) {
+		node = fdt_path_offset(fdt, "/nvt_memory_cfg/dram");
+		if (node >= 0)
+			reg = fdt_getprop(fdt, node, "reg", &len);
+		if (reg && len == 8 && fdt32_to_cpu(reg[1]))
+			gd->ram_size = fdt32_to_cpu(reg[1]);
+	}
+#endif
 	return 0;
 }
 
