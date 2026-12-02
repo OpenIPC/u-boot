@@ -16,8 +16,9 @@ config HI_VO
 	  served, the die the Hi3520D came from, Hi3521V100/Hi3520AV100
 	  ("godarm"), Hi3535, and the Hi3521A die (Hi3521A, Hi3520DV300);
 	  those on VGA, and on HDMI with HI3520D_HDMI (their vendor HDMI
-	  driver is not GPL). The Hi3536 V100 on VGA only: its vendor HDMI
-	  driver is not GPL either, and nothing replaces it yet.
+	  driver is not GPL). The Hi3536 V100 on VGA and HDMI: its HDMI TX
+	  (a Silicon Image core) through the vendor's own U-Boot boot path,
+	  which ships under U-Boot's GPL by the maintainers' decision.
 
 config HI3520D_HDMI
 	bool "Hi3520D/Hi3521A HDMI transmitter for the boot logo"
