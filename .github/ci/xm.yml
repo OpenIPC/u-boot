@@ -10,6 +10,10 @@ build:
     # The V200 series (#90). qemu-hisilicon has no machine for these
     # yet, so they have no qemu_smoke leg.
     - { soc: xm530v200, kinds: "nor", files: "output/u-boot-xm530v200-nor.bin" }
+    # The RAM build the stock XM530V200 U-Boot starts with loady + bootm
+    # (openipc/xm_ram_config): a legacy uImage, for defib dump-flash
+    # --chainload. Never flashed, so released here only.
+    - { soc: xm530v200-ram, kinds: "ram", files: "output/u-boot-xm530v200-ram.img" }
     - { soc: xm533, kinds: "nor", files: "output/u-boot-xm533-nor.bin" }
     - { soc: xm535d1, kinds: "nor", files: "output/u-boot-xm535d1-nor.bin" }
     - { soc: xm535d2, kinds: "nor", files: "output/u-boot-xm535d2-nor.bin" }

@@ -162,7 +162,37 @@ jobs:
             done
             [ "$found" = 1 ] || { echo "missing ${kind} image for ${soc} (${pattern})" >&2; rc=1; }
           }
-          check_kind nor 256 "output/*${soc}*-nor.bin"
+          case " ${kinds} " in
+            *" nor "*) check_kind nor 256 "output/*${soc}*-nor.bin" ;;
+          esac
+          # The RAM build is a legacy uImage that bootm takes: a whole one,
+          # as bootm checks it -- magic, header CRC, the size the header
+          # declares present to the byte, data CRC.
+          case " ${kinds} " in
+            *" ram "*)
+              f="output/u-boot-${soc}.img"
+              python3 - "$f" <<'PY' || rc=1
+          import struct, sys, zlib
+          path = sys.argv[1]
+          try:
+              d = open(path, "rb").read()
+          except OSError as e:
+              sys.exit(f"{path}: {e}")
+          if len(d) < 64:
+              sys.exit(f"{path}: {len(d)} bytes, shorter than a uImage header")
+          magic, hcrc, _, size, load, ep, dcrc = struct.unpack(">7I", d[:28])
+          if magic != 0x27051956:
+              sys.exit(f"{path}: not a legacy uImage (magic {magic:08x})")
+          if zlib.crc32(d[:4] + b"\0" * 4 + d[8:64]) != hcrc:
+              sys.exit(f"{path}: header CRC does not match")
+          if len(d) - 64 != size:
+              sys.exit(f"{path}: header says {size} data bytes, file has {len(d) - 64}")
+          if zlib.crc32(d[64:]) != dcrc:
+              sys.exit(f"{path}: data CRC does not match")
+          print(f"- {path}: uImage, {size} bytes at {load:#x}, entry {ep:#x}")
+          PY
+              ;;
+          esac
           # XM232: the image starts with the 32-byte flash header, its two
           # signature words then zeros, and u-boot.bin follows at 0x20
           if [ "$soc" = xm232 ]; then
@@ -345,7 +375,9 @@ jobs:
           name: Xiongmai
           target_commitish: ${{ needs.resolve.outputs.sha }}
           prerelease: true
-          files: artifacts/**/*.bin
+          files: |
+            artifacts/**/*.bin
+            artifacts/**/*.img
           fail_on_unmatched_files: true
 
   # Publish every image to the OpenIPC/firmware `latest` release and tell
