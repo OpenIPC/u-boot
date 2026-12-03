@@ -208,7 +208,7 @@ their wall clock queued, not building.
   0x10000 and U-Boot at 0x20000. The AArch32 NA51103 boards (`nt98331`,
   `nt98332`) release one image from 0: the board's loader (which carries
   the tree) and U-Boot, ending at 0x2F000, short of Xiongmai's HWID block
-  at 0x2FC00 (`limit_kb: 256`). The AArch64 targets (`nt98332-a64`,
+  at 0x2FC00 (`limit_kb: 188`). The AArch64 targets (`nt98332-a64`,
   `nt98633`) release U-Boot's slot alone (128 KiB of NOR, 896 KiB of
   NAND), and build.sh
   also writes `u-boot-<soc>-qemu.bin`, a boot area for the emulator's

@@ -7,7 +7,8 @@ build:
   # (the camera dies' whole 256 KiB boot partition, loader and device
   # tree included; on SPI NAND their 2816 KiB boot area before the
   # environment; on the AArch32 NA51103 boards, nt98331/nt98332, the
-  # 256 KiB before Xiongmai's HWID block (the image stops at 0x2F000);
+  # 188 KiB up to 0x2F000, short of the 4 KiB sector holding Xiongmai's
+  # HWID block at 0x2FC00;
   # on the NVRs U-Boot's slot in the board's own layout, behind the
   # board's loader and BL31). target: what
   # build.sh is asked for, when not the SoC (<soc>-nand).
@@ -31,8 +32,8 @@ build:
     - { soc: nt98533, image: nor, limit_kb: 256 }
     - { soc: nt98321, image: nor, limit_kb: 256 }
     - { soc: nt98323, image: nor, limit_kb: 256 }
-    - { soc: nt98331, image: nor, limit_kb: 256 }
-    - { soc: nt98332, image: nor, limit_kb: 256 }
+    - { soc: nt98331, image: nor, limit_kb: 188 }
+    - { soc: nt98332, image: nor, limit_kb: 188 }
     - { soc: nt98332-a64, image: nor, limit_kb: 128 }
     - { soc: nt98633, image: nand, limit_kb: 896 }
     - { soc: nt98560, target: nt98560-nand, image: nand, limit_kb: 2816 }
