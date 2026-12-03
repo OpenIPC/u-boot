@@ -279,6 +279,8 @@ static const struct {
 
 static struct spi_flash xmsfc_flash;
 static int xmsfc_announced;
+static u32 xmsfc_jedec;
+static bool xmsfc_unprotected;
 
 /*
  * Xiongmai bootloaders set SR3.WPS: protection then comes from per-block
@@ -322,6 +324,15 @@ static void xmsfc_unprotect(u32 jedec)
 	}
 }
 
+/* Before the first erase or program, when the probe left protection alone */
+static void xmsfc_unprotect_once(void)
+{
+	if (xmsfc_unprotected)
+		return;
+	xmsfc_unprotected = true;
+	xmsfc_unprotect(xmsfc_jedec);
+}
+
 static int xmsfc_mtd_read(struct mtd_info *mtd, loff_t from, size_t len,
 			  size_t *retlen, u_char *buf)
 {
@@ -341,6 +352,7 @@ static int xmsfc_mtd_write(struct mtd_info *mtd, loff_t to, size_t len,
 	if (to + len > mtd->size)
 		return -EINVAL;
 	*retlen = 0;
+	xmsfc_unprotect_once();
 	while (len) {
 		unsigned int n = min_t(size_t, len,
 				       SZ_PAGE - (addr & (SZ_PAGE - 1)));
@@ -361,6 +373,7 @@ static int xmsfc_mtd_erase(struct mtd_info *mtd, struct erase_info *instr)
 
 	if (addr % SZ_SECTOR || instr->len % SZ_SECTOR || end > mtd->size)
 		return -EINVAL;
+	xmsfc_unprotect_once();
 	for (; addr < end; addr += SZ_SECTOR) {
 		xmsfc_erase_sector(addr);
 		WATCHDOG_RESET();
@@ -396,7 +409,12 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 		name = "unknown";
 	}
 
-	xmsfc_unprotect(jedec);
+	xmsfc_jedec = jedec;
+	xmsfc_unprotected = false;
+	if (IS_ENABLED(CONFIG_XMSFC_UNPROTECT_ON_PROBE)) {
+		xmsfc_unprotect(jedec);
+		xmsfc_unprotected = true;
+	}
 
 	memset(flash, 0, sizeof(*flash));
 	flash->name = name;
