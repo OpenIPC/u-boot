@@ -215,10 +215,10 @@ PHY/MDIO timing are acked instantly. A change to those needs a real board.
   its reference board otherwise. Too large a share shows as "mmz: out of
   memory" and "venc N: create failed". Change a value only with the same
   measurement; a saved environment keeps its own `osmem`. The DVRs' are
-  their vendors' (XM8520D 68M, XM8521DV200 100M): with them, in qemu-bench,
-  the vendor DVR application on the open drivers streams every channel over
-  RTSP and shows the display, the XM8520D on 128 MiB (its smaller boards)
-  and the XM8521DV200 on 256 MiB, with JPEG snapshots.
+  their vendors' (XM8520D 68M, XM8521DV200 100M). With them, in qemu-bench,
+  the vendor DVR application on the open drivers streams channel 1 over RTSP
+  and shows its channels on the display: the XM8520D on 128 MiB (its smaller
+  boards), the XM8521DV200 on 256 MiB, where a JPEG snapshot works too.
 - The MTD name is `xm_sfc`, the vendor kernel driver's (`SFC` in
   `openipc-common.h`).
 - The boot counter is a DRAM word:
