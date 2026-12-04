@@ -94,6 +94,8 @@
 | `xm535d1` `xm535w1` | Cortex-A5 | 64 MiB DDR2 | NOR | |
 | `xm535d2` | Cortex-A5 | 128 MiB DDR3 | NOR | |
 | `xm232` | ARMv7 | 64 MiB DDR2 | NOR | 32-byte flash header |
+| `xm8520d` | Cortex-A5 ×2 | 128/256 MiB DDR3 | NOR | AHD DVR (e.g. AHB88X04R) |
+| `xm8521dv200` | Cortex-A5 ×2 | 256 MiB DDR3 | NOR | AHD DVR (e.g. AHB88X08R) |
 
 - The boot ROM runs U-Boot in place from SPI NOR, and U-Boot brings up
   DDR itself, so the image is `u-boot.bin` as linked. The XM232's starts

@@ -20,6 +20,11 @@ build:
     - { soc: xm535w1, kinds: "nor", files: "output/u-boot-xm535w1-nor.bin" }
     # XM232: its 32-byte flash header in front of u-boot.bin
     - { soc: xm232, kinds: "nor", files: "output/u-boot-xm232-nor.bin" }
+    # The AHD DVR chips: XM8520D (the XM530's uPCTL) and XM8521DV200 (the
+    # V200 code, its uMCTL2 at 0x20040000). Build-only: qemu-hisilicon has
+    # no machine for them.
+    - { soc: xm8520d, kinds: "nor", files: "output/u-boot-xm8520d-nor.bin" }
+    - { soc: xm8521dv200, kinds: "nor", files: "output/u-boot-xm8521dv200-nor.bin" }
 
 smoke:
   include:
