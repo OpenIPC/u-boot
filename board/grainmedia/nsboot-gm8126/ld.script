@@ -11,9 +11,14 @@ SECTIONS
 	.bss : { *(.bss*) *(COMMON) }
 	. = ALIGN(4);
 	__bss_end = .;
-	/* below the mailbox at +0x8000 */
-	_irq_stack_top = 0x94307000;
-	_stack_top = 0x94308000;
-	ASSERT(__bss_end < 0x94306000, "nsboot too large for the SRAM")
+	/*
+	 * The vendor's nsboot keeps its stack at 0x9430a000. On a camera,
+	 * the MCP100 memory below 0x94308000 lost what was stored there:
+	 * a stack at 0x94308000 returned to garbage after the banner. Code
+	 * and data stay where the vendor's are, in the first 16 KiB.
+	 */
+	_irq_stack_top = 0x94309000;
+	_stack_top = 0x9430a000;
+	ASSERT(__bss_end < 0x94304000, "nsboot too large for the SRAM")
 	/DISCARD/ : { *(.ARM.*) *(.comment) *(.note*) *(.eh_frame*) }
 }
