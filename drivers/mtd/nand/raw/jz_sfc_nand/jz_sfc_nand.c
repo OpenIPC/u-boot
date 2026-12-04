@@ -497,10 +497,36 @@ static void sfc_nand_reset(void)
 	sfc_sync(flash->sfc, &message);
 }
 
+/*
+ * The chip driver and the table entry for a two-byte ID. Manufacturer IDs
+ * are not unique across the chip drivers (0xC8 is ESMT's F50L1G41LB and
+ * GigaDevice's, 0x2C ESMT's F50L2G41XA and Micron's), so both bytes are
+ * matched across all of them; the first registered entry wins.
+ */
+static struct jz_nand_device *jz_sfc_nand_match(const uint8_t *id,
+						struct device_id_struct **entry)
+{
+	struct jz_nand_device *nand_device;
+	int32_t i;
+
+	list_for_each_entry(nand_device, &nand_list, nand) {
+		if (nand_device->id_manufactory != id[0])
+			continue;
+		for (i = 0; i < nand_device->id_device_count; i++) {
+			if (nand_device->id_device_list[i].id_device == id[1]) {
+				*entry = &nand_device->id_device_list[i];
+				return nand_device;
+			}
+		}
+	}
+	return NULL;
+}
+
 static int32_t jz_sfc_nand_try_id(struct sfc_flash *flash,
 				  struct jz_nand_descriptor *nand_desc)
 {
-	struct jz_nand_device *nand_device;
+	struct jz_nand_device *nand_device = NULL;
+	struct device_id_struct *device_id = NULL;
 	struct sfc_transfer transfer;
 	struct sfc_message message;
 	struct cmd_info cmd;
@@ -533,41 +559,23 @@ static int32_t jz_sfc_nand_try_id(struct sfc_flash *flash,
 			return -EIO;
 		}
 
-		list_for_each_entry(nand_device, &nand_list, nand) {
-			if (nand_device->id_manufactory == id_buf[0]) {
-				nand_desc->id_manufactory = id_buf[0];
-				nand_desc->id_device = id_buf[1];
-				break;
-			}
-		}
-		if (nand_desc->id_manufactory && nand_desc->id_device)
+		nand_device = jz_sfc_nand_match(id_buf, &device_id);
+		if (nand_device)
 			break;
 		udelay(500);
 	}
 
-	if (!nand_desc->id_manufactory && !nand_desc->id_device) {
-		printf("ERROR!: don`t support this nand manufactory, please add nand driver, id_buf[0]= %x\n",
-		       id_buf[0]);
+	if (!nand_device) {
+		printf("ERROR: unsupported SPI NAND, id_manufactory = 0x%02x, id_device = 0x%02x\n",
+		       id_buf[0], id_buf[1]);
 		return -ENODEV;
-	} else {
-		struct device_id_struct *device_id = nand_device->id_device_list;
-		int32_t id_count = nand_device->id_device_count;
-
-		while (id_count--) {
-			if (device_id->id_device == nand_desc->id_device) {
-				nand_desc->param = *device_id->param;
-				break;
-			}
-			device_id++;
-		}
-		if (id_count < 0) {
-			printf("ERROR: do support this device, id_manufactory = 0x%02x, id_device = 0x%02x\n",
-			       nand_desc->id_manufactory, nand_desc->id_device);
-			return -ENODEV;
-		}
-		printf("SFC NAND: %s (%02x %02x)\n", device_id->name,
-		       nand_desc->id_manufactory, nand_desc->id_device);
 	}
+
+	nand_desc->id_manufactory = id_buf[0];
+	nand_desc->id_device = id_buf[1];
+	nand_desc->param = *device_id->param;
+	printf("SFC NAND: %s (%02x %02x)\n", device_id->name,
+	       nand_desc->id_manufactory, nand_desc->id_device);
 	nand_desc->ops = &nand_device->ops;
 	return 0;
 }
