@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
- * V200 series (XM530V200, XM533, XM535, XM232) PLL and DDR
- * bring-up, from their vendor U-Boot 2014.04 builds (2023-2025, linked at
- * 0x60000000) and the XM232's U-Boot 2016.11 (linked at 0x60000020): the
- * PLLs, then a DesignWare uMCTL2 at 0x20050000 with its PHY at +0x8000 and
- * +0xC000, where the XM530 has a uPCTL at 0x100B0000.
+ * V200 series (XM530V200, XM533, XM535, XM232) and XM8521DV200 DVR PLL and
+ * DDR bring-up, from their vendor U-Boot 2014.04 builds (2023-2025, linked
+ * at 0x60000000; the XM8521DV200's first stage, December 2023) and the
+ * XM232's U-Boot 2016.11 (linked at 0x60000020): the PLLs, then a
+ * DesignWare uMCTL2 at 0x20050000 (0x20040000 on the XM8521DV200) with its
+ * PHY at +0x8000 and +0xC000, where the XM530 has a uPCTL at 0x100B0000.
  *
  * Each vendor build calls one DDR routine with fixed arguments:
  *
@@ -14,6 +15,8 @@
  *   XM533W1   (X3-WQ-B)          DDR2-1066   ddr_init(1066, 0, 64)
  *   XM232W1   (X6S-WEQ-H)        DDR2-1333   ddr_init(1333, 0, 64), the
  *                                            2016 routine's own order
+ *   XM8521DV200 (AHB88X08R DVR)  DDR3-1600   its first stage's ddr_init, rate 1600,
+ *                                            4 ports
  *
  * The routines branch on nothing but those arguments and on status
  * polls; the training results they read back are only read. So each one
@@ -98,7 +101,7 @@ static void pll_start(ulong ctrl, ulong frac, u32 fracval, u32 ctrlval)
 	wait_set(ctrl, PLL_LOCKED);
 }
 
-#ifndef CONFIG_TARGET_XM232
+#if !defined(CONFIG_TARGET_XM232) && !defined(CONFIG_TARGET_XM8521DV200)
 static void clk_set(u32 c30, u32 c38, u32 c3c, u32 c34)
 {
 	writel(c30, SYS(0x30));
@@ -131,6 +134,35 @@ void xm_pll_init(void)
 	writel(readl(SYS(0x60)) | 0x100, SYS(0x60));
 	writel(4, SYS(0x04));
 	writel(0, SYS(0x00));
+}
+#elif defined(CONFIG_TARGET_XM8521DV200)
+/*
+ * XM8521DV200: five PLLs, A to E at +0x08 to +0x28, each started as
+ * pll_start() does; PLL C runs the DDR3-1600. Last, the vendor clears
+ * a register of the audio codec (0x10068828).
+ */
+void xm_pll_init(void)
+{
+	writel(1, SYS(0x00));
+	writel(0x771d771d, SYS(0x38));
+	writel(0x033b033b, SYS(0x3C));
+	writel(7, SYS(0x70));
+	pll_start(SYS(0x08), SYS(0x0C), 0x286d0000, 0x000a8000);	/* A */
+	writel(0x227, SYS(0x60));
+	pll_start(SYS(0x10), SYS(0x14), 0x20b60000, 0x000a8000);	/* B */
+	writel(0x103, SYS(0x58));
+	pll_start(SYS(0x18), SYS(0x1C), 0x28750000, 0x000a8000);	/* C: DDR3-1600 */
+	writel(0x8f979783, SYS(0x64));
+	writel(0x87, SYS(0x5C));
+	pll_start(SYS(0x20), SYS(0x24), 0x2873126f, 0x000a8000);	/* D */
+	writel(0, SYS(0x6C));
+	writel(0x001f0101, SYS(0x30));
+	pll_start(SYS(0x28), SYS(0x2C), 0x2c640000, 0x000a8000);	/* E */
+	writel(readl(SYS(0x70)) | 0x100, SYS(0x70));
+	writel(readl(SYS(0x60)) | 0x100, SYS(0x60));
+	writel(4, SYS(0x04));
+	writel(0, SYS(0x00));
+	writel(0, 0x10068828);
 }
 #else
 void xm_pll_init(void)
@@ -180,10 +212,135 @@ struct ddr_step {
 /*
  * SYS +0x80 unlocks the soft resets and +0xDC holds the DDR resets (0, 1,
  * then 5); the uMCTL2 is at 0x20050000, its PHY at 0x20058000 and the PHY
- * glue at 0x2005C000. Register names are not known for most of these.
+ * glue at 0x2005C000 (0x20040000, 0x20048000 and 0x2004C000 on the
+ * XM8521DV200). Register names are not known for most of these.
  */
 static const struct ddr_step ddr_program[] = {
-#if defined(CONFIG_TARGET_XM530V200)
+#if defined(CONFIG_TARGET_XM8521DV200)
+	/*
+	 * XM8521DV200: its first stage's ddr_init at rate 1600, the uMCTL2 at
+	 * 0x20040000 (PHY 0x20048000, glue 0x2004C000), four AXI ports.
+	 * Besides the reads below it reads and discards PHY 0x20/0xc8/0x204/
+	 * 0x304, 0x1b0 and the training results, as the others do.
+	 */
+	DDR_W(0x20000080, 0x00000001),
+	DDR_W(0x200000dc, 0x00000000),
+	DDR_DELAY(1),
+	DDR_W(0x200000dc, 0x00000001),
+	DDR_POLL_EQ(0x200000dc, 0x00000001),
+	DDR_W(0x2004c004, 0x00000004),
+	DDR_POLL_EQ(0x2004c004, 0x00000004),
+	DDR_W(0x2004808c, 0x0003597f),
+	DDR_W(0x20048000, 0x000003a7),
+	DDR_W(0x20048010, 0x08000000),
+	DDR_W(0x2004800c, 0x0b0b0b0b),
+	DDR_W(0x20048008, 0x00000000),
+	DDR_W(0x200480b8, 0x25814980),
+	DDR_W(0x200480b8, 0x25814980),
+	DDR_W(0x20048000, 0x000003a7),
+	DDR_W(0x20048210, 0x001be200),
+	DDR_W(0x20048310, 0x001be200),
+	DDR_W(0x200480c0, 0x00000000),
+	DDR_W(0x2004801c, 0x0303031b),
+	DDR_W(0x20048058, 0x20000411),
+	DDR_OR(0x20048020, 0x04000000),
+	DDR_W(0x200480c8, 0x05050a0a),
+	DDR_W(0x20048204, 0x0a0a0505),
+	DDR_W(0x20048304, 0x0a0a0505),
+	DDR_W(0x2004c004, 0x0000000c),
+	DDR_POLL_EQ(0x2004c004, 0x0000000c),
+	DDR_W(0x2004c004, 0x0000000d),
+	DDR_POLL_EQ(0x2004c004, 0x0000000d),
+	DDR_OR(0x20040240, 0x06000000),
+	DDR_W(0x20040244, 0x00000001),
+	DDR_OR(0x20040000, 0x00000400),
+	DDR_W(0x20048014, 0x17000000),
+	DDR_W(0x200400dc, 0x1d700004),
+	DDR_W(0x200400e0, 0x80180000),
+	DDR_W(0x20040100, 0x0c101b0f),
+	DDR_W(0x20040104, 0x00050414),
+	DDR_W(0x20040108, 0x0406050c),
+	DDR_W(0x20040110, 0x06020406),
+	DDR_W(0x20040190, 0x06040002),
+	DDR_W(0x20040064, 0x00300040),
+	DDR_W(0x20040194, 0x00080308),
+	DDR_W(0x200400d0, 0x00100100),
+	DDR_W(0x200400d4, 0x00800001),
+	DDR_W(0x200401b0, 0x00000000),
+	DDR_W(0x200401b0, 0x00000020),
+	DDR_W(0x20040204, 0x00080808),
+	DDR_W(0x20040210, 0x00001f1f),
+	DDR_W(0x20040214, 0x07070707),
+	DDR_W(0x20040218, 0x0f070707),
+	DDR_W(0x2004021c, 0x00000f0f),
+	DDR_W(0x20040220, 0x00003f3f),
+	DDR_W(0x2004022c, 0x001f1f00),
+	DDR_W(0x20040404, 0x00004100),
+	DDR_W(0x200404b4, 0x00004200),
+	DDR_W(0x20040564, 0x00004300),
+	DDR_W(0x20040614, 0x00000400),
+	DDR_W(0x20040408, 0x00004100),
+	DDR_W(0x200404b8, 0x00004200),
+	DDR_W(0x20040568, 0x00004300),
+	DDR_W(0x20040618, 0x00000400),
+	DDR_W(0x2004c004, 0x0000000f),
+	DDR_POLL_EQ(0x2004c004, 0x0000000f),
+	DDR_POLL_EQ(0x200401bc, 0x00000001),
+	DDR_W(0x20040320, 0x00000000),
+	DDR_W(0x200401b0, 0x00000041),
+	DDR_W(0x20040320, 0x00000001),
+	DDR_POLL_EQ(0x20040324, 0x00000001),
+	DDR_POLL_EQ(0x20040004, 0x00000001),
+	DDR_W(0x20040320, 0x00000000),
+	DDR_BIC(0x20040250, 0x00000004),
+	DDR_W(0x20040320, 0x00000001),
+	DDR_POLL_EQ(0x20040324, 0x00000001),
+	DDR_W(0x20040060, 0x00000001),
+	DDR_DELAY(10),
+	DDR_W(0x200480b8, 0x25814980),
+	DDR_W(0x200480b0, 0x01000100),
+	DDR_W(0x20048004, 0x00004688),
+	DDR_W(0x20048004, 0x40044688),
+	DDR_W(0x20048004, 0x40044698),
+	DDR_POLL_EQ(0x20048174, 0x00030000),
+	DDR_W(0x20048004, 0x40044688),
+	DDR_W(0x20048004, 0x40044608),
+	DDR_W(0x20048004, 0x40044608),
+	DDR_W(0x20048004, 0x40044609),
+	DDR_POLL_EQ(0x20048174, 0x00000403),
+	DDR_W(0x20040060, 0x00000000),
+	DDR_DELAY(10),
+	DDR_W(0x20048004, 0x40044608),
+	DDR_W(0x20048004, 0x40044600),
+	DDR_W(0x200480a4, 0x3f3f0200),
+	DDR_W(0x200480b8, 0x25814981),
+	DDR_W(0x20048258, 0x1f073f00),
+	DDR_W(0x20048358, 0x1f073f00),
+	DDR_W(0x200480a4, 0x3f3f0201),
+	DDR_POLL_EQ(0x20048158, 0x00000001),
+	DDR_W(0x200480a4, 0x3f3f0200),
+	DDR_W(0x200480a4, 0x3f3f0000),
+	DDR_W(0x200480b8, 0x25814980),
+	DDR_W(0x200480b0, 0x03000100),
+	DDR_W(0x200480b0, 0x03000180),
+	DDR_W(0x200480b8, 0x25814981),
+	DDR_W(0x200480b0, 0x03000180),
+	DDR_W(0x200480b0, 0x03000181),
+	DDR_W(0x200480b0, 0x03000183),
+	DDR_POLL_EQ(0x20048158, 0x000000c0),
+	DDR_W(0x200480b0, 0x03000181),
+	DDR_W(0x200480b0, 0x03000181),
+	DDR_W(0x200480b0, 0x03000100),
+	DDR_W(0x200480b8, 0x25814980),
+	DDR_POLL_EQ(0x20040004, 0x00000001),
+	DDR_W(0x20040490, 0x00000001),
+	DDR_W(0x20040540, 0x00000001),
+	DDR_W(0x200405f0, 0x00000001),
+	DDR_W(0x200406a0, 0x00000001),
+	DDR_W(0x200000dc, 0x00000005),
+	DDR_POLL_EQ(0x200000dc, 0x00000005),
+	DDR_W(0x20000080, 0x00000000),
+#elif defined(CONFIG_TARGET_XM530V200)
 	/* XM530V200: vendor ddr_init(1866, 0, 1) */
 	DDR_W(0x20000080, 0x00000001),
 	DDR_W(0x200000dc, 0x00000000),
