@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this branch is
 
 `openipc-xm` is OpenIPC's U-Boot for Xiongmai's own camera SoCs: XM510, XM530
-and XM550, and the V200 series (XM530V200, XM533, XM535, XM232). It is **mainline U-Boot v2022.10**, the same release as
+and XM550, the V200 series (XM530V200, XM533, XM535, XM232), and the AHD DVR
+chips XM8520D and XM8521DV200. It is **mainline U-Boot v2022.10**, the same release as
 `openipc-hisilicon`, with:
 
 - the OpenIPC boot layer, carried over from `openipc-hisilicon`;
@@ -39,7 +40,7 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 
 | Area | Location |
 | --- | --- |
-| SoC: PLL and DDR bring-up, timer, reset, DRAM size, SDHCI glue | `arch/arm/mach-xm/` (`ARCH_XM`; `TARGET_XM510`/`XM530`/`XM550`; register map in `include/mach/xm.h`) |
+| SoC: PLL and DDR bring-up, timer, reset, DRAM size, SDHCI glue | `arch/arm/mach-xm/` (`ARCH_XM`; `TARGET_XM510`/`XM530`/`XM550`, the V200 series, `TARGET_XM8520D` (`xm8520d.c`, the XM530's uPCTL) and `TARGET_XM8521DV200` (`v200.c`, a uMCTL2 at 0x20040000); register map in `include/mach/xm.h`) |
 | Boards: `board_init`, `misc_init_r` → `openipc_helper()`, `board_eth_init` with the PHY reset / MAC glue | `board/xiongmai/{xm510,xm530}/`. XM550 uses the xm530 board with `XM_DDR3` |
 | Memory map, console, timer | `include/configs/{xm510,xm530}.h`, each ending in `#include "openipc-common.h"` |
 | SPI NOR controller, v1 (XM510) and v2 (XM530/550), non-DM | `drivers/mtd/spi/xmsfc.c`. It provides `spi_flash_probe()` and fills `mtd->_read/_write/_erase`, so mainline's non-DM `spi_flash_*()` wrappers, `sf` and env-in-SPI-flash work without the SPI and spi-nor layers |
@@ -75,6 +76,9 @@ controller's read window until it relocates:
   0x60000000.
 - **V200 series:** `SYS_TEXT_BASE=0x60000000`, the window itself, as their
   vendor U-Boots are linked; qemu starts them there.
+- **XM8520D and XM8521DV200:** `SYS_TEXT_BASE=0x60000000`, as the V200
+  series. The XM8520D is not `XM_V200` (it has the XM530's uPCTL and MAC)
+  but has the 24 MHz reference too (`XM_XCLK`).
 - **XM232:** `SYS_TEXT_BASE=0x60000020`. Its flash starts with a fixed
   32-byte header (two signature words, then zeros) that every vendor image
   carries; `build.sh` puts it in front of `u-boot.bin`, and qemu's `xm232`
@@ -131,6 +135,21 @@ board file, and differ in:
 - **Ethernet:** an external RMII PHY, pads 0x200-0x220 and 0xC48, reset on
   pad 0x224; no MAC glue at 0x10014000.
 - **SD:** the XM533's card slot is the second controller, 0x50200000.
+
+## The DVR chips
+
+- **XM8520D** (`TARGET_XM8520D`, kernel machine `xm580`): the XM530's clock
+  block, uPCTL and MAC with its internal PHY, with a 24 MHz reference.
+  `arch/arm/mach-xm/xm8520d.c` has its PLLs (one picked by a board strap on
+  GPIO +0x408, as the vendor's) and DDR3 on four byte lanes. One program
+  serves the 128 MiB and 256 MiB boards; `dram_init()` finds the size.
+- **XM8521DV200** (`TARGET_XM8521DV200`, `XM_V200`, kernel machine
+  `xm8520v200`): the V200 code with the uMCTL2 at 0x20040000, DDR3-1600 on
+  four AXI ports (its vendor first stage's routine, a register program in
+  `v200.c` like the V200 series'), five PLLs, and an external RMII PHY
+  (pads 0x204-0x23c and 0xC4C, its reset on pad 0x200).
+- qemu-bench's `xm8520d` and `xm8521dv200` run the vendor U-Boots and these
+  to the same PLL and DDR writes (78 and 129).
 
 ## No SPI NAND
 
@@ -195,7 +214,11 @@ PHY/MDIO timing are acked instantly. A change to those needs a real board.
   libxmv200 supports on it where that works (XM533 and XM535W1: SC500AI) and
   its reference board otherwise. Too large a share shows as "mmz: out of
   memory" and "venc N: create failed". Change a value only with the same
-  measurement; a saved environment keeps its own `osmem`.
+  measurement; a saved environment keeps its own `osmem`. The DVRs' are
+  their vendors' (XM8520D 68M, XM8521DV200 100M): with them, in qemu-bench,
+  the vendor DVR application on the open drivers streams every channel over
+  RTSP and shows the display, the XM8520D on 128 MiB (its smaller boards)
+  and the XM8521DV200 on 256 MiB, with JPEG snapshots.
 - The MTD name is `xm_sfc`, the vendor kernel driver's (`SFC` in
   `openipc-common.h`).
 - The boot counter is a DRAM word:
