@@ -2,7 +2,8 @@
 /*
  * Xiongmai XM510 / XM530 / XM550 register map, from the vendor U-Boot
  * 2014.04 trees (arch/arm/include/asm/arch-xm/xm5x0.h); the V200
- * series' (XM530V200, XM533, XM535, XM232) differences from their U-Boots.
+ * series' (XM530V200, XM533, XM535, XM232) and the XM8520D/XM8521DV200
+ * DVRs' differences from their U-Boots.
  */
 
 #ifndef __MACH_XM_H
@@ -63,7 +64,7 @@
 
 #else /* XM530, XM550 and the V200 series */
 
-#ifdef CONFIG_XM_V200
+#if defined(CONFIG_XM_V200) || defined(CONFIG_TARGET_XM8520D)
 /* The UART (IBRD 13, FBRD 1 at 115200) and the SP804 run from 24 MHz */
 #define XM_XCLK			24000000
 #else
@@ -74,7 +75,9 @@
 #define XM_FLASH_BASE		0x60000000	/* v2 read window */
 #define XM_GMAC_BASE		0x10010000
 #define XM_GMAC_GLUE		0x10014000
-#if defined(CONFIG_TARGET_XM530V200)
+#if defined(CONFIG_TARGET_XM8520D)
+#define XM_DDR_MAX		0x10000000	/* 128 MiB (LM boards) or 256 MiB (MH) */
+#elif defined(CONFIG_TARGET_XM530V200)
 #define XM_DDR_MAX		0x8000000	/* the vendor's get_ram_size() bound */
 #elif defined(CONFIG_XM_V200)
 #define XM_DDR_MAX		0x10000000

@@ -63,7 +63,7 @@ build_xm() {
 build_soc() {
     soc=$1
     case "${soc}" in
-        xm510|xm530|xm550|xm530v200|xm533|xm535d1|xm535d2|xm535w1|xm232)
+        xm510|xm530|xm550|xm530v200|xm533|xm535d1|xm535d2|xm535w1|xm232|xm8520d|xm8521dv200)
             build_xm "${soc}" nor ;;
         # Started from DDR by the board's own U-Boot (openipc/xm_ram_config)
         xm530v200-ram)
@@ -74,7 +74,7 @@ build_soc() {
     esac
 }
 
-ALL_SOCS="xm510 xm530 xm550 xm530v200 xm533 xm535d1 xm535d2 xm535w1 xm232"
+ALL_SOCS="xm510 xm530 xm550 xm530v200 xm533 xm535d1 xm535d2 xm535w1 xm232 xm8520d xm8521dv200"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
