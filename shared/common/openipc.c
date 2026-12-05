@@ -67,13 +67,6 @@
 #define SQSH_MAGIC_BE 0x73717368
 #define SQSH_MAGIC_LE 0x68737173
 
-static int __maybe_unused check_squashfs(void *buf) {
-  uint32_t magic = get_unaligned_be32(buf);
-  if (magic == SQSH_MAGIC_BE || magic == SQSH_MAGIC_LE)
-    return 1;
-  return 0;
-}
-
 #ifdef OPENIPC_SPI_NAND
 #define UBIFS_SB_MAGIC 0x06101831
 
@@ -111,22 +104,27 @@ static int ubi_marker_present(void) {
 }
 #endif
 
-static int __maybe_unused check_kernel(void *buf) {
-  struct legacy_img_hdr *hdr = (struct legacy_img_hdr *)buf;
-  if (image_check_magic(hdr)) {
-    return 1;
-  }
-
-  if (fdt_magic(buf) == FDT_MAGIC) {
-    if (fdt_check_header(buf) == 0) {
-      return 1;
-    }
-  }
-
+/* The kernel image's size from its header (a uImage or a FIT), or 0 when
+ * it has none */
+static ulong __maybe_unused kernel_image_size(void *buf) {
+  if (image_check_magic((struct legacy_img_hdr *)buf))
+    return image_get_image_size((struct legacy_img_hdr *)buf);
+  if (fdt_magic(buf) == FDT_MAGIC && fdt_check_header(buf) == 0)
+    return fdt_totalsize(buf);
   return 0;
 }
 
+static int __maybe_unused check_kernel(void *buf) {
+  return kernel_image_size(buf) != 0;
+}
+
 #ifdef OPENIPC_SPI_NOR
+
+static int check_squashfs(void *buf) {
+  uint32_t magic = get_unaligned_be32(buf);
+
+  return magic == SQSH_MAGIC_BE || magic == SQSH_MAGIC_LE;
+}
 
 static uint64_t get_squashfs_size(void *buf) {
   uint32_t magic = get_unaligned_be32(buf);
@@ -153,31 +151,21 @@ static int check_rootfs(void *buf, uint64_t *rootfs_size) {
   return 0;
 }
 
-/* The kernel image's size from its header, or 0 when it has none */
-static ulong kernel_image_size(void *buf) {
-  if (image_check_magic((struct legacy_img_hdr *)buf))
-    return image_get_image_size((struct legacy_img_hdr *)buf);
-  if (fdt_magic(buf) == FDT_MAGIC && fdt_check_header(buf) == 0)
-    return fdt_totalsize(buf);
-  return 0;
+static struct spi_flash *openipc_flash_probe(void) {
+  return spi_flash_probe(CONFIG_SF_DEFAULT_BUS, CONFIG_SF_DEFAULT_CS,
+                         CONFIG_SF_DEFAULT_SPEED, CONFIG_SF_DEFAULT_MODE);
 }
 
 static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *rootfs_off, uint64_t *kernel_size,
                            uint64_t *rootfs_size) {
   u8 *buf;
   ulong offset, limit;
-  ulong erase_size;
+  ulong erase_size = flash->sector_size;
   int ret;
 
   buf = malloc_cache_aligned(SCAN_STEP);
   if (!buf)
     return -1;
-
-#ifdef CONFIG_SPI_FLASH
-  erase_size = flash->sector_size;
-#else
-  erase_size = 0x10000;
-#endif
 
   limit = min_t(ulong, SCAN_FROM + SCAN_LIMIT, flash->size);
   printf("Scanning 0x%x-0x%lx ...\n", SCAN_FROM, limit);
@@ -243,9 +231,6 @@ static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *ro
 #endif /* OPENIPC_SPI_NOR */
 
 #if (defined(CONFIG_MMC) || defined(CONFIG_USB_STORAGE)) && defined(CONFIG_FS_FAT)
-#define RECOVERY_KERNEL 0
-#define RECOVERY_ROOTFS 1
-
 static const char *recovery_if, *recovery_part;
 
 /* The first partition, else the whole medium (a card formatted without a
@@ -349,46 +334,27 @@ static int recovery_recreate_volume(const char *name, const char *size,
   return ret;
 }
 
-static int recovery_write(const char *name, int type) {
-  struct legacy_img_hdr hdr;
-  loff_t actread;
+/* A raw ubifs image, written into the rootfs volume. Returns 1 when it
+ * wrote, 0 with no such file, -1 on a failure. */
+static int recovery_write_rootfs(const char *name) {
+  struct ubi_volume_desc *data;
+  char size_str[24];
+  loff_t fsize, actread;
   ulong size;
   int ret;
 
   if (!rfs_exists(name))
     return 0;
 
-  if (type == RECOVERY_ROOTFS) {
-    /* Raw ubifs image, written into the rootfs volume */
-    loff_t fsize;
-
-    ret = rfs_size(name, &fsize);
-    if (ret || fsize == 0) {
-      printf("Recovery: failed to stat %s\n", name);
-      return -1;
-    }
-    size = fsize;
-    if (size > recovery_ram_room()) {
-      printf("Recovery: %s (%lu bytes) does not fit the free RAM\n", name,
-             size);
-      return -1;
-    }
-  } else {
-    /* Kernel: uImage or FIT, written to the kernel volume */
-    ret = rfs_read(name, (ulong)&hdr, 0, sizeof(hdr), &actread);
-    if (ret || actread != sizeof(hdr)) {
-      printf("Recovery: failed to read %s\n", name);
-      return -1;
-    }
-
-    if (image_check_magic(&hdr)) {
-      size = sizeof(hdr) + image_get_data_size(&hdr);
-    } else if (fdt_magic(&hdr) == FDT_MAGIC && fdt_check_header(&hdr) == 0) {
-      size = fdt_totalsize(&hdr);
-    } else {
-      printf("Recovery: no valid uImage/FIT header in %s\n", name);
-      return -1;
-    }
+  ret = rfs_size(name, &fsize);
+  if (ret || fsize == 0) {
+    printf("Recovery: failed to stat %s\n", name);
+    return -1;
+  }
+  size = fsize;
+  if (size > recovery_ram_room()) {
+    printf("Recovery: %s (%lu bytes) does not fit the free RAM\n", name, size);
+    return -1;
   }
 
   ret = rfs_read(name, CONFIG_SYS_LOAD_ADDR, 0, size, &actread);
@@ -403,58 +369,39 @@ static int recovery_write(const char *name, int type) {
     return -1;
   }
 
-  if (type == RECOVERY_ROOTFS) {
-    char size_str[24];
-    struct ubi_volume_desc *data;
-
-    /* Beside an existing rootfs_data, the volume is the image plus
-     * ROOTFS_HEADROOM, as the firmware's rootfs.ubi and sysupgrade make
-     * it, so the next image may grow that much without touching
-     * rootfs_data. With no rootfs_data yet, the blocks are left to the one
-     * created below. Without room for the headroom, the image alone; if
-     * even that does not fit, the data volume is dropped (UBI volumes
-     * cannot be resized) */
-    ret = -1;
-    data = ubi_open_volume_nm(0, "rootfs_data", UBI_READONLY);
-    if (!IS_ERR(data)) {
-      ubi_close_volume(data);
-      snprintf(size_str, sizeof(size_str), "0x%lx", size + ROOTFS_HEADROOM);
-      ret = recovery_recreate_volume("rootfs", size_str, false);
-    }
-    if (ret) {
-      snprintf(size_str, sizeof(size_str), "0x%lx", size);
-      ret = recovery_recreate_volume("rootfs", size_str, true);
-    }
-    if (ret) {
-      printf("Recovery: cannot recreate rootfs volume (%d)\n", ret);
-      return -1;
-    }
-
-    ret = ubi_volume_write("rootfs", (void *)CONFIG_SYS_LOAD_ADDR, size);
-    if (ret) {
-      printf("Recovery: failed to write rootfs volume (%d)\n", ret);
-      return -1;
-    }
-
-    /* The data volume takes the remaining space; keep it if present */
-    recovery_ensure_volume("rootfs_data", "0");
-
-    printf("Recovery: wrote %s (%lu bytes) to rootfs volume\n", name, size);
-  } else {
-    ret = recovery_recreate_volume("kernel", "0x300000", false);
-    if (ret) {
-      printf("Recovery: cannot recreate kernel volume (%d)\n", ret);
-      return -1;
-    }
-
-    ret = ubi_volume_write("kernel", (void *)CONFIG_SYS_LOAD_ADDR, size);
-    if (ret) {
-      printf("Recovery: failed to write kernel volume (%d)\n", ret);
-      return -1;
-    }
-
-    printf("Recovery: wrote %s (%lu bytes) to kernel volume\n", name, size);
+  /* Beside an existing rootfs_data, the volume is the image plus
+   * ROOTFS_HEADROOM, as the firmware's rootfs.ubi and sysupgrade make
+   * it, so the next image may grow that much without touching
+   * rootfs_data. With no rootfs_data yet, the blocks are left to the one
+   * created below. Without room for the headroom, the image alone; if
+   * even that does not fit, the data volume is dropped (UBI volumes
+   * cannot be resized) */
+  ret = -1;
+  data = ubi_open_volume_nm(0, "rootfs_data", UBI_READONLY);
+  if (!IS_ERR(data)) {
+    ubi_close_volume(data);
+    snprintf(size_str, sizeof(size_str), "0x%lx", size + ROOTFS_HEADROOM);
+    ret = recovery_recreate_volume("rootfs", size_str, false);
   }
+  if (ret) {
+    snprintf(size_str, sizeof(size_str), "0x%lx", size);
+    ret = recovery_recreate_volume("rootfs", size_str, true);
+  }
+  if (ret) {
+    printf("Recovery: cannot recreate rootfs volume (%d)\n", ret);
+    return -1;
+  }
+
+  ret = ubi_volume_write("rootfs", (void *)CONFIG_SYS_LOAD_ADDR, size);
+  if (ret) {
+    printf("Recovery: failed to write rootfs volume (%d)\n", ret);
+    return -1;
+  }
+
+  /* The data volume takes the remaining space; keep it if present */
+  recovery_ensure_volume("rootfs_data", "0");
+
+  printf("Recovery: wrote %s (%lu bytes) to rootfs volume\n", name, size);
 
   return 1;
 }
@@ -667,7 +614,7 @@ static int recovery_try(void) {
   /* Rootfs. On NAND it carries the kernel (/boot), its volume is sized
    * to the image and rootfs_data takes the rest. */
   sprintf(name, "rootfs.ubifs.%s.img", CONFIG_PRODUCT_SOC);
-  return recovery_write(name, RECOVERY_ROOTFS) > 0;
+  return recovery_write_rootfs(name) > 0;
 #elif defined(OPENIPC_SPI_NOR)
   return recovery_images() > 0;
 #else
@@ -680,9 +627,7 @@ int firmware_recovery(void) {
   int found = 0;
 
 #ifdef OPENIPC_SPI_NOR
-  recovery_flash = spi_flash_probe(CONFIG_SF_DEFAULT_BUS, CONFIG_SF_DEFAULT_CS,
-                                   CONFIG_SF_DEFAULT_SPEED,
-                                   CONFIG_SF_DEFAULT_MODE);
+  recovery_flash = openipc_flash_probe();
   if (!recovery_flash)
     return -1;
 #endif
@@ -713,6 +658,14 @@ int firmware_recovery(void) {
   return -1;
 }
 #endif
+
+/* What every scan says of firmware it cannot boot: bootfail hands it to
+ * fwrecovery. RAM only, like all the scan sets. */
+static int firmware_absent(const char *why) {
+  printf("Firmware is absent/corrupt (%s)\n", why);
+  env_set("bootfail", "1");
+  return 0;
+}
 
 #ifdef OPENIPC_MMC
 /* An MMC device that answers, or NULL */
@@ -802,8 +755,8 @@ static int mmc_fit_has_images(const u8 *buf, ulong len) {
 
 /*
  * What emmcboot can bootm: a uImage whose header holds (its CRC, a kernel
- * of this architecture), or a FIT with images. A bare device tree, which check_kernel()
- * would take, is neither.
+ * of this architecture), or a FIT with images. A bare device tree, which
+ * check_kernel() would take, is neither.
  */
 static int mmc_kernel_bootable(const u8 *buf) {
   const struct legacy_img_hdr *hdr = (const void *)buf;
@@ -867,9 +820,7 @@ static int firmware_scan_mmc(void) {
     env_set("medium", "emmc");
     env_set("rootargs", emmc);
   } else {
-    printf("Firmware is absent/corrupt (no Image and device tree on the SD card, no kernel on the eMMC)\n");
-    env_set("bootfail", "1");
-    return 0;
+    return firmware_absent("no Image and device tree on the SD card, no kernel on the eMMC");
   }
   env_set("bootfail", NULL);
   return 0;
@@ -935,39 +886,29 @@ int firmware_scan(void) {
 
   /* Only attach when the UBI actually exists, so we never create one */
   if (!ubi_marker_present()) {
-    printf("Firmware is absent/corrupt (no UBI)\n");
-    env_set("bootfail", "1");
-    return 0;
+    return firmware_absent("no UBI");
   }
 
   if (ubi_part("ubi", NULL)) {
-    printf("Firmware is absent/corrupt (cannot attach UBI)\n");
-    env_set("bootfail", "1");
-    return 0;
+    return firmware_absent("cannot attach UBI");
   }
 
   /* The kernel is a file in the UBIFS rootfs (/boot/fitImage or
    * /boot/uImage): there is no kernel volume to check. */
   ret = ubi_volume_read("rootfs", (char *)buf, sizeof(buf));
   if (ret || !check_ubifs(buf)) {
-    printf("Firmware is absent/corrupt (rootfs volume)\n");
-    env_set("bootfail", "1");
-    return 0;
+    return firmware_absent("rootfs volume");
   }
 
   /* A rootfs without a kernel in it boots nothing: hand it to recovery
    * like a missing one. loadkernel mounts the volume again itself. */
   if (cmd_ubifs_mount("ubi0:rootfs")) {
-    printf("Firmware is absent/corrupt (cannot mount rootfs)\n");
-    env_set("bootfail", "1");
-    return 0;
+    return firmware_absent("cannot mount rootfs");
   }
   ret = ubifs_exists("/boot/fitImage") || ubifs_exists("/boot/uImage");
   cmd_ubifs_umount();
   if (!ret) {
-    printf("Firmware is absent/corrupt (no /boot/fitImage or /boot/uImage)\n");
-    env_set("bootfail", "1");
-    return 0;
+    return firmware_absent("no /boot/fitImage or /boot/uImage");
   }
 
   env_set("bootfail", NULL);
@@ -982,7 +923,7 @@ int firmware_scan(void) {
 
   printf("Automatic flash layout detection...\n");
 
-  flash = spi_flash_probe(CONFIG_SF_DEFAULT_BUS, CONFIG_SF_DEFAULT_CS, CONFIG_SF_DEFAULT_SPEED, CONFIG_SF_DEFAULT_MODE);
+  flash = openipc_flash_probe();
   if (!flash) {
     printf("Failed to probe SPI flash at %u:%u\n", CONFIG_SF_DEFAULT_BUS, CONFIG_SF_DEFAULT_CS);
     return -1;
@@ -1061,12 +1002,13 @@ int firmware_scan(void) {
     env_set("mtdparts", mtdparts);
   }
 
-  if (kernel_off && rootfs_off) {
-    env_set("bootfail", NULL);
-  } else {
-    printf("Firmware is absent/corrupt (kernel=0x%lx, rootfs=0x%lx)\n", kernel_off, rootfs_off);
-    env_set("bootfail", "1");
+  if (!kernel_off || !rootfs_off) {
+    char why[48];
+
+    snprintf(why, sizeof(why), "kernel=0x%lx, rootfs=0x%lx", kernel_off, rootfs_off);
+    return firmware_absent(why);
   }
+  env_set("bootfail", NULL);
 
   return 0;
 #endif
@@ -1094,8 +1036,7 @@ static int env_crc_is_blank(void) {
   struct spi_flash *flash;
   u8 *buf;
 
-  flash = spi_flash_probe(CONFIG_SF_DEFAULT_BUS, CONFIG_SF_DEFAULT_CS,
-                          CONFIG_SF_DEFAULT_SPEED, CONFIG_SF_DEFAULT_MODE);
+  flash = openipc_flash_probe();
   if (!flash)
     return 0;
 
@@ -1142,21 +1083,6 @@ static int env_crc_is_blank(void) {
   return crc == 0xffffffff;
 }
 
-/* An environment saved by an earlier build of this tree carries the retired
- * boot-limit command, which reflashes instead of entering failsafe (see
- * OPENIPC_ALTBOOTCMD). Replace exactly that one, once; a command anyone
- * edited is left alone. */
-static void altbootcmd_migrate(void) {
-  const char *s = env_get("altbootcmd");
-
-  if (!s || strcmp(s, OPENIPC_ALTBOOTCMD_RETIRED))
-    return;
-  printf("altbootcmd: retired reflash command replaced with failsafe\n");
-  env_set("altbootcmd", OPENIPC_ALTBOOTCMD);
-  env_save();
-}
-
-#ifdef OPENIPC_RETIRED_ENV
 /* name's value in the linear "name=value\0...\0" list env, or NULL */
 static const char *linear_env_get(const char *env, const char *name) {
   size_t len = strlen(name);
@@ -1168,8 +1094,9 @@ static const char *linear_env_get(const char *env, const char *name) {
 }
 
 /* Saved commands that an earlier build shipped and this one replaced
- * (OPENIPC_RETIRED_ENV): exactly those take today's default, once. The
- * list may hold a name more than once, a value per earlier build. */
+ * (OPENIPC_RETIRED_ENV): exactly those take today's default, once; a command
+ * anyone edited is left alone. The list may hold a name more than once, a
+ * value per earlier build. */
 static void retired_env_migrate(void) {
   static const char retired[] = OPENIPC_RETIRED_ENV "\0";
   const char *r;
@@ -1195,7 +1122,6 @@ static void retired_env_migrate(void) {
   if (changed)
     env_save();
 }
-#endif
 
 int openipc_helper(void) {
   char msize[16];
@@ -1215,10 +1141,7 @@ int openipc_helper(void) {
 
   /* A saved environment's retired commands are replaced first: a
    * script.txt that runs them would otherwise get the old ones */
-  altbootcmd_migrate();
-#ifdef OPENIPC_RETIRED_ENV
   retired_env_migrate();
-#endif
 
   /* Recovery checks what it runs: a board may already have set verify=n
    * (so that the split scan below can clear it), and source would then run

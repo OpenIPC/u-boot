@@ -50,7 +50,11 @@ them yet; each still builds from its own copies. Checked by laying them over
 (hi3516cv300, hi3516ev300, gk7205v200; NOR and NAND; hi3516cv610 NOR), with
 the family parameters moved to the family's header: all build, the default
 environment differs only where a fix arrives, and hi3516cv300 passes the CI
-smoke test (two boots in qemu-bench).
+smoke test (two boots in qemu-bench). In qemu-bench too, on hi3516cv300 NOR:
+a saved environment holding the retired `altbootcmd` and `ubwrite` gets
+today's on the next boot while an edited `ukwrite` stays; and the scan finds
+a kernel and a squashfs in the flash and takes the rootfs size from
+`bytes_used`.
 
 What the unified files bring to a family that lacked it:
 

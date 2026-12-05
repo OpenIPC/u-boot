@@ -35,6 +35,8 @@
  *                         it is written, where the medium's does not fit
  *   OPENIPC_RETIRED_EXTRA the family's own commands that an earlier build
  *                         saved and this one replaced, "name=value\0"...
+ *   OPENIPC_RAM_MAX_SIZE  how far openipc_ram_size() probes for DRAM
+ *                                                       PHYS_SDRAM_1_SIZE
  *   OPENIPC_STALE_MTDIDS  a saved mtdids value of an earlier U-Boot that
  *                         the kernel no longer knows; replaced at boot
  *
@@ -171,15 +173,10 @@
 #ifndef OPENIPC_ROOTADDR_ULTIMATE
 #define OPENIPC_ROOTADDR_ULTIMATE 0x350000
 #endif
-#ifndef OPENIPC_KERNSIZE
-#define OPENIPC_KERNSIZE	0x200000
-#endif
-#ifndef OPENIPC_ROOTADDR
-#define OPENIPC_ROOTADDR	OPENIPC_ROOTADDR_LITE
-#endif
-#ifndef OPENIPC_ROOTSIZE
-#define OPENIPC_ROOTSIZE	0x500000
-#endif
+/* The two fixed layouts' variables; the default environment has lite's */
+#define OPENIPC_MTDS_LITE "kernaddr=" __stringify(OPENIPC_KERNADDR) "\0kernsize=0x200000\0rootaddr=" __stringify(OPENIPC_ROOTADDR_LITE) "\0rootsize=0x500000\0"
+#define OPENIPC_MTDS_SET(rootaddr, kernsize, rootsize) \
+	"setenv kernaddr " __stringify(OPENIPC_KERNADDR) "; setenv kernsize " kernsize "; setenv rootaddr " __stringify(rootaddr) "; setenv rootsize " rootsize
 
 /* NOR partition list; the reserved 'mtdparts' variable holds the full
  * "<mtd-id>:<list>" string, the bootargs compose it from mtdids/mtds. */
@@ -209,6 +206,15 @@
 #endif
 #endif
 
+/* The images an update fetches: the bootloader's and the rootfs's, named
+ * after the medium (OPENIPC_MEDIUM_NAME, OPENIPC_ROOTFS_TYPE) */
+#ifndef OPENIPC_UBFILE
+#define OPENIPC_UBFILE "u-boot-" CONFIG_PRODUCT_SOC "-" OPENIPC_MEDIUM_NAME ".bin"
+#endif
+#define OPENIPC_ENV_FILES \
+	"ubfile=" OPENIPC_UBFILE "\0" \
+	"urfile=rootfs." OPENIPC_ROOTFS_TYPE "." CONFIG_PRODUCT_SOC "\0"
+
 /* What boots the loaded kernel (the MMC medium has its own) */
 #ifndef OPENIPC_BOOTKERNEL
 #define OPENIPC_BOOTKERNEL "bootm ${baseaddr}"
@@ -216,7 +222,11 @@
 
 /* ---------- Every medium ---------- */
 
-#define OPENIPC_BOOTARGSNFS OPENIPC_MEMARGS_HEAD OPENIPC_EARLYCON "console=" OPENIPC_CONSOLE " panic=20 root=/dev/nfs rootfstype=nfs ip=${ipaddr}:::255.255.255.0::eth0 nfsroot=${serverip}:${nfsroot},v3,nolock rw" OPENIPC_MEMARGS_TAIL " \\${extras}"
+/* The kernel command line: the same around what names the root */
+#define OPENIPC_ARGS(root) \
+	OPENIPC_MEMARGS_HEAD OPENIPC_EARLYCON "console=" OPENIPC_CONSOLE " panic=20 " root OPENIPC_MEMARGS_TAIL " \\${extras}"
+
+#define OPENIPC_BOOTARGSNFS OPENIPC_ARGS("root=/dev/nfs rootfstype=nfs ip=${ipaddr}:::255.255.255.0::eth0 nfsroot=${serverip}:${nfsroot},v3,nolock rw")
 
 /*
  * Past bootlimit -- a boot loop: the image is intact, but userspace never
@@ -231,7 +241,7 @@
  * variable, and the scan sets kernaddr/kernsize on every NOR boot anyway.
  * A reflash here instead (OPENIPC_ALTBOOTCMD_RETIRED) needed a TFTP server
  * or SD card the field does not have, and a failed one parked the camera at
- * the prompt with no kernel; openipc_helper() replaces that saved command.
+ * the prompt with no kernel; it is on the retired list below.
  */
 #define OPENIPC_ALTBOOTCMD "run fwrecovery; echo \"*** Boot limit exceeded -- entering FAILSAFE (network + SSH only) ***\"; setenv setargs setenv bootargs ${bootargs} failsafe; run setargs; if " OPENIPC_LOADKERNEL "; then " OPENIPC_BOOTKERNEL "; fi"
 #define OPENIPC_ALTBOOTCMD_RETIRED "echo \"*** Boot limit exceeded -- forcing firmware recovery ***\"; run fwupd"
@@ -261,7 +271,9 @@
  * recover from takes the other one; the one that is today's default is left
  * as it is.
  */
-#define OPENIPC_RETIRED_COMMON OPENIPC_RECOVERY_FETCH OPENIPC_RECOVERY_PROMPT
+#define OPENIPC_RETIRED_COMMON \
+	"altbootcmd=" OPENIPC_ALTBOOTCMD_RETIRED "\0" \
+	OPENIPC_RECOVERY_FETCH OPENIPC_RECOVERY_PROMPT
 
 #if defined(OPENIPC_MMC)
 #define OPENIPC_RECOVERY OPENIPC_RECOVERY_MMC
@@ -310,15 +322,14 @@
  * card's Image and device tree, or bootm of the eMMC's kernel partition
  * (a uImage or FIT).
  */
-#define OPENIPC_BOOTARGS OPENIPC_MEMARGS_HEAD OPENIPC_EARLYCON "console=" OPENIPC_CONSOLE " panic=20 \\${rootargs} rootfstype=ext4 rw rootwait" OPENIPC_MEMARGS_TAIL " \\${extras}"
+#define OPENIPC_BOOTARGS OPENIPC_ARGS("\\${rootargs} rootfstype=ext4 rw rootwait")
 
 #define OPENIPC_LOADKERNEL "run ${medium}load"
 #undef OPENIPC_BOOTKERNEL
 #define OPENIPC_BOOTKERNEL "run ${medium}boot"
 
-#ifndef OPENIPC_UBFILE
-#define OPENIPC_UBFILE "u-boot-" CONFIG_PRODUCT_SOC "-emmc.bin"
-#endif
+#define OPENIPC_MEDIUM_NAME "emmc"
+#define OPENIPC_ROOTFS_TYPE "ext4"
 #ifndef OPENIPC_UBWRITE
 #define OPENIPC_UBWRITE "echo ubwrite: the eMMC boot partition needs the OpenIPC first stage, not built yet; nothing written"
 #endif
@@ -348,8 +359,7 @@
 
 #define OPENIPC_ENV_MEDIUM \
 	"fwupd=run ur; run uk\0" \
-	"ubfile=" OPENIPC_UBFILE "\0" \
-	"urfile=rootfs.ext4." CONFIG_PRODUCT_SOC "\0" \
+	OPENIPC_ENV_FILES \
 	"ubwrite=" OPENIPC_UBWRITE "\0" \
 	"ukwrite=" OPENIPC_MMC_WRITE("ukwrite", OPENIPC_MMC_KERNEL_BLK, OPENIPC_MMC_KERNEL_SIZE) "\0" \
 	"urwrite=" OPENIPC_MMC_WRITE("urwrite", OPENIPC_MMC_ROOT_BLK, 0x7fffffff) "\0" \
@@ -368,11 +378,10 @@
 
 /* ---------- SPI NOR ---------- */
 
-#define OPENIPC_BOOTARGS OPENIPC_MEMARGS_HEAD OPENIPC_EARLYCON "console=" OPENIPC_CONSOLE " panic=20 root=/dev/mtdblock3 rootfstype=squashfs init=/init mtdparts=\\${mtdparts}" OPENIPC_MEMARGS_TAIL " \\${extras}"
+#define OPENIPC_BOOTARGS OPENIPC_ARGS("root=/dev/mtdblock3 rootfstype=squashfs init=/init mtdparts=\\${mtdparts}")
 
-#ifndef OPENIPC_UBFILE
-#define OPENIPC_UBFILE "u-boot-" CONFIG_PRODUCT_SOC "-nor.bin"
-#endif
+#define OPENIPC_MEDIUM_NAME "nor"
+#define OPENIPC_ROOTFS_TYPE "squashfs"
 /* ubwrite keeps to the boot partition: the environment after it stays */
 #ifndef OPENIPC_UBWRITE
 #define OPENIPC_UBWRITE "if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(CONFIG_ENV_OFFSET) "; then sf probe 0 && sf erase 0x0 " __stringify(CONFIG_ENV_OFFSET) " && sf write ${baseaddr} 0x0 ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
@@ -390,14 +399,10 @@
  */
 #define OPENIPC_LOADKERNEL "sf probe 0; sf read ${baseaddr} ${kernaddr} ${kernsize}"
 #define OPENIPC_ENV_MEDIUM \
-	"ubfile=" OPENIPC_UBFILE "\0" \
-	"urfile=rootfs.squashfs." CONFIG_PRODUCT_SOC "\0" \
-	"kernaddr=" __stringify(OPENIPC_KERNADDR) "\0" \
-	"kernsize=" __stringify(OPENIPC_KERNSIZE) "\0" \
-	"rootaddr=" __stringify(OPENIPC_ROOTADDR) "\0" \
-	"rootsize=" __stringify(OPENIPC_ROOTSIZE) "\0" \
-	"mtdslite=setenv kernaddr " __stringify(OPENIPC_KERNADDR) "; setenv kernsize 0x200000; setenv rootaddr " __stringify(OPENIPC_ROOTADDR_LITE) "; setenv rootsize 0x500000\0" \
-	"mtdsultimate=setenv kernaddr " __stringify(OPENIPC_KERNADDR) "; setenv kernsize 0x300000; setenv rootaddr " __stringify(OPENIPC_ROOTADDR_ULTIMATE) "; setenv rootsize 0xa00000\0" \
+	OPENIPC_ENV_FILES \
+	OPENIPC_MTDS_LITE \
+	"mtdslite=" OPENIPC_MTDS_SET(OPENIPC_ROOTADDR_LITE, "0x200000", "0x500000") "\0" \
+	"mtdsultimate=" OPENIPC_MTDS_SET(OPENIPC_ROOTADDR_ULTIMATE, "0x300000", "0xa00000") "\0" \
 	"ubwrite=" OPENIPC_UBWRITE "\0" \
 	"ukwrite=sf probe 0; sf erase ${kernaddr} ${kernsize}; sf write ${baseaddr} ${kernaddr} ${filesize}\0" \
 	"urwrite=sf probe 0; run mtdslite; if itest ${filesize} -gt 500000; then run mtdsultimate; fi; sf erase ${rootaddr} ${rootsize}; sf write ${baseaddr} ${rootaddr} ${filesize}\0" \
@@ -415,7 +420,7 @@
 
 /* ---------- SPI NAND ---------- */
 
-#define OPENIPC_BOOTARGS OPENIPC_MEMARGS_HEAD OPENIPC_EARLYCON "console=" OPENIPC_CONSOLE " panic=20 init=/init root=ubi0:rootfs rootfstype=ubifs ubi.mtd=" __stringify(OPENIPC_NAND_UBI_MTD) ",2048 mtdparts=\\${mtdparts}" OPENIPC_MEMARGS_TAIL " \\${extras}"
+#define OPENIPC_BOOTARGS OPENIPC_ARGS("init=/init root=ubi0:rootfs rootfstype=ubifs ubi.mtd=" __stringify(OPENIPC_NAND_UBI_MTD) ",2048 mtdparts=\\${mtdparts}")
 
 /*
  * The NAND layout is one UBI device after boot and env, holding the UBIFS
@@ -439,36 +444,54 @@
  * removes nothing.
  */
 
-#ifndef OPENIPC_UBFILE
-#define OPENIPC_UBFILE "u-boot-" CONFIG_PRODUCT_SOC "-nand.bin"
-#endif
+#define OPENIPC_MEDIUM_NAME "nand"
+#define OPENIPC_ROOTFS_TYPE "ubifs"
 
-/* ubwrite: the image is the boot partition's, from flash 0. A family whose
- * first stage has places of its own there gives its OPENIPC_UBWRITE. */
-#define OPENIPC_NAND_UBWRITE_BOOT \
-	"if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(OPENIPC_NAND_BOOT_SIZE) " && fwfit boot ${filesize}; then nand erase.part boot && nand write ${baseaddr} boot ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
+/*
+ * ubwrite: the image is the boot partition's, from flash 0, when it fits
+ * (<fits>: the size, and with fwfit the good blocks). A family whose first
+ * stage has places of its own there gives its OPENIPC_UBWRITE.
+ */
+#define OPENIPC_NAND_UBWRITE(fits, then, what) \
+	"if itest ${filesize} -gt 0 && itest ${filesize} -le " fits "; then nand erase.part boot" then " nand write ${baseaddr} boot ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the " what "boot partition, nothing written; fi"
 
 #ifndef OPENIPC_UBWRITE
-#define OPENIPC_UBWRITE OPENIPC_NAND_UBWRITE_BOOT
+#define OPENIPC_UBWRITE OPENIPC_NAND_UBWRITE(__stringify(OPENIPC_NAND_BOOT_SIZE) " && fwfit boot ${filesize}", " &&", "")
 #endif
 
-/* ubwrite before fwfit, with and without the size check and the partition's
- * name; urwrite before fwfit, with and without the headroom */
+/*
+ * urwrite's pieces: the old volume goes; the new one is the image alone,
+ * or with the headroom beside a rootfs_data; rootfs_data is created if
+ * there is none.
+ */
+#define OPENIPC_UR_REMOVE "ubi check rootfs && ubi remove rootfs; "
+#define OPENIPC_UR_CREATE "if ubi create rootfs ${filesize} d; then ubi check rootfs; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; "
+#define OPENIPC_UR_CREATE_HEADROOM "setexpr ursize ${filesize} + 0x400000; ubi check rootfs_data || setenv ursize ${filesize}; if ubi create rootfs ${ursize} d; then true; elif ubi create rootfs ${filesize} d; then true; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; setenv ursize; "
+#define OPENIPC_UR_DATA "ubi check rootfs_data || ubi create rootfs_data 0 d; "
+#define OPENIPC_UR_WRITE "ubi write ${baseaddr} rootfs ${filesize}"
+/* before fwfit: nothing checked first */
+#define OPENIPC_URWRITE_UNCHECKED(create) \
+	"ubi part ubi; " OPENIPC_UR_REMOVE create OPENIPC_UR_DATA OPENIPC_UR_WRITE
+/* with it: an image too big removes nothing */
+#define OPENIPC_URWRITE(create) \
+	"if ubi part ubi && fwfit rootfs ${filesize}; then " OPENIPC_UR_REMOVE create OPENIPC_UR_DATA "if ubi check rootfs; then " OPENIPC_UR_WRITE "; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: ${filesize} bytes do not fit the UBI device, nothing removed or written; fi"
+
+/* ubwrite before fwfit (with the size check, and without it or the
+ * partition's name); urwrite before fwfit, and before the headroom */
 #define OPENIPC_RETIRED_MEDIUM \
-	"ubwrite=if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(OPENIPC_NAND_BOOT_SIZE) "; then nand erase.part boot; nand write ${baseaddr} boot ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi\0" \
-	"ubwrite=if itest ${filesize} -gt 0 && itest ${filesize} -le 0xc0000; then nand erase.part boot; nand write ${baseaddr} boot ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the 768 KiB boot partition, nothing written; fi\0" \
+	"ubwrite=" OPENIPC_NAND_UBWRITE(__stringify(OPENIPC_NAND_BOOT_SIZE), ";", "") "\0" \
+	"ubwrite=" OPENIPC_NAND_UBWRITE("0xc0000", ";", "768 KiB ") "\0" \
 	"ubwrite=nand erase 0x0 0xc0000; nand write ${baseaddr} 0x0 ${filesize}\0" \
-	"urwrite=ubi part ubi; ubi check rootfs && ubi remove rootfs; if ubi create rootfs ${filesize} d; then ubi check rootfs; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; ubi check rootfs_data || ubi create rootfs_data 0 d; ubi write ${baseaddr} rootfs ${filesize}\0" \
-	"urwrite=ubi part ubi; ubi check rootfs && ubi remove rootfs; setexpr ursize ${filesize} + 0x400000; ubi check rootfs_data || setenv ursize ${filesize}; if ubi create rootfs ${ursize} d; then true; elif ubi create rootfs ${filesize} d; then true; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; setenv ursize; ubi check rootfs_data || ubi create rootfs_data 0 d; ubi write ${baseaddr} rootfs ${filesize}\0" \
-	"urwrite=if ubi part ubi && fwfit rootfs ${filesize}; then ubi check rootfs && ubi remove rootfs; if ubi create rootfs ${filesize} d; then ubi check rootfs; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; ubi check rootfs_data || ubi create rootfs_data 0 d; if ubi check rootfs; then ubi write ${baseaddr} rootfs ${filesize}; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: ${filesize} bytes do not fit the UBI device, nothing removed or written; fi\0"
+	"urwrite=" OPENIPC_URWRITE_UNCHECKED(OPENIPC_UR_CREATE) "\0" \
+	"urwrite=" OPENIPC_URWRITE_UNCHECKED(OPENIPC_UR_CREATE_HEADROOM) "\0" \
+	"urwrite=" OPENIPC_URWRITE(OPENIPC_UR_CREATE) "\0"
 
 #define OPENIPC_LOADKERNEL "ubi part ubi; ubifsmount ubi0:rootfs; ubifsload ${baseaddr} /boot/fitImage || ubifsload ${baseaddr} /boot/uImage"
 #define OPENIPC_ENV_MEDIUM \
 	"fwupd=run ur\0" \
-	"ubfile=" OPENIPC_UBFILE "\0" \
-	"urfile=rootfs.ubifs." CONFIG_PRODUCT_SOC "\0" \
+	OPENIPC_ENV_FILES \
 	"ubwrite=" OPENIPC_UBWRITE "\0" \
-	"urwrite=if ubi part ubi && fwfit rootfs ${filesize}; then ubi check rootfs && ubi remove rootfs; setexpr ursize ${filesize} + 0x400000; ubi check rootfs_data || setenv ursize ${filesize}; if ubi create rootfs ${ursize} d; then true; elif ubi create rootfs ${filesize} d; then true; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; setenv ursize; ubi check rootfs_data || ubi create rootfs_data 0 d; if ubi check rootfs; then ubi write ${baseaddr} rootfs ${filesize}; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: ${filesize} bytes do not fit the UBI device, nothing removed or written; fi\0" \
+	"urwrite=" OPENIPC_URWRITE(OPENIPC_UR_CREATE_HEADROOM) "\0" \
 	"loadkernel=" OPENIPC_LOADKERNEL "\0" \
 	"mtdids=nand0=" OPENIPC_SFC "\0" \
 	"mtds=" OPENIPC_NAND_MTDPARTS "\0" \
