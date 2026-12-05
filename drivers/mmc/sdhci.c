@@ -434,6 +434,12 @@ int sdhci_set_clock(struct mmc *mmc, unsigned int clock)
 		div >>= 1;
 	}
 
+	if (host->set_clock) {
+		ret = host->set_clock(host, clock);
+		if (ret)
+			return ret;
+	}
+
 	if (host->ops && host->ops->set_clock)
 		host->ops->set_clock(host, div);
 
