@@ -32,6 +32,7 @@
 #include <vsprintf.h>
 #include <spi_flash.h>
 #include <u-boot/crc.h>
+#include <linux/ctype.h>
 #include <linux/sizes.h>
 #ifdef CONFIG_USB
 #include <usb.h>
@@ -232,9 +233,10 @@ static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *ro
 
 #ifdef OPENIPC_SPI_NAND
 /*
- * The rootfs volume, for urwrite (the fwrootfs command) and for the card's
- * recovery alike: what is taken for an image, how the volume is sized, and
- * what it costs rootfs_data.
+ * The rootfs volume: what is taken for an image, how the volume is sized,
+ * and what it costs rootfs_data. The card's recovery does it here
+ * (rootfs_install()); urwrite is a script in the environment, which anyone
+ * can read and repeat by hand, and asks fwfit the same questions.
  */
 
 /* Room left in the rootfs volume above its image */
@@ -1240,10 +1242,30 @@ static void retired_env_migrate(void) {
     env_save();
 }
 
+/*
+ * machex: ethaddr without its colons, in lower case, for a file name on a
+ * server (altbootcmd's recovery-${machex}.scr). Set at every boot, in RAM,
+ * from the address the environment or the board has by now; with none --
+ * one the Ethernet driver makes up later is another at every boot -- there
+ * is no machex, and no file of this camera's own to ask for.
+ */
+static void machex_set(void) {
+  const char *mac = env_get("ethaddr");
+  char hex[13];
+  int n = 0;
+
+  for (; mac && *mac && n < 12; mac++)
+    if (isxdigit(*mac))
+      hex[n++] = tolower(*mac);
+  hex[n] = '\0';
+  env_set("machex", n == 12 ? hex : NULL);
+}
+
 int openipc_helper(void) {
   char msize[16];
   sprintf(msize, "%luM", (ulong)(gd->ram_size / 1024 / 1024));
   env_set("totalmem", msize);
+  machex_set();
 
 #ifdef CONFIG_OPENIPC_BOOTLOGO
   /* An environment saved by an earlier U-Boot has neither, and a saved
@@ -1301,9 +1323,17 @@ int openipc_helper(void) {
  *   fwfit rootfs <size>  the attached UBI device ('ubi part' first): its
  *                        free PEBs and those of the rootfs and rootfs_data
  *                        volumes, which may be removed to make room, less
- *                        what UBI takes back for its bad-block reserve.
- *                        fwrootfs asks the same itself; this is for a
- *                        script that wants to know beforehand
+ *                        what UBI takes back for its bad-block reserve
+ *   fwfit free <size>    a new volume of <size> bytes fits the attached UBI
+ *                        device as it is, nothing removed. Says nothing:
+ *                        it is the question urwrite asks before each
+ *                        `ubi create`, which must not fail -- `ubi create`
+ *                        returns "no space" as a negative errno, the shell
+ *                        takes that for `exit`, and the script would stop
+ *                        there with the old rootfs already removed
+ *   fwfit ubifs <addr> <size>
+ *                        the image is a whole UBIFS made for the attached
+ *                        UBI device: what recovery takes from a card
  */
 static int fwfit_boot(ulong size) {
   struct mtd_info *mtd;
@@ -1358,52 +1388,51 @@ static int fwfit_rootfs(ulong size) {
   return CMD_RET_SUCCESS;
 }
 
+static int fwfit_free(ulong size) {
+  struct ubi_device *ubi = ubi_devices[0];
+
+  return ubi && DIV_ROUND_UP(size, ubi->leb_size) <= rootfs_room(ubi, false)
+             ? CMD_RET_SUCCESS : CMD_RET_FAILURE;
+}
+
+static int fwfit_ubifs(ulong addr, ulong size) {
+  const u8 *img = map_sysmem(addr, size);
+  int ok = ubi_devices[0] && rootfs_image_check(img, size) > 0;
+
+  unmap_sysmem(img);
+  if (!ok)
+    printf("fwfit: not a whole UBIFS image for this flash\n");
+  return ok ? CMD_RET_SUCCESS : CMD_RET_FAILURE;
+}
+
 static int do_fwfit(struct cmd_tbl *cmdtp, int flag, int argc,
                     char *const argv[]) {
   ulong size;
 
-  if (argc != 3)
+  if (argc < 3 || argc > 4)
     return CMD_RET_USAGE;
-  size = hextoul(argv[2], NULL);
+  size = hextoul(argv[argc - 1], NULL);
   if (!size) {
     printf("fwfit: empty image\n");
     return CMD_RET_FAILURE;
   }
+  if (argc == 4)
+    return strcmp(argv[1], "ubifs") ? CMD_RET_USAGE
+                                    : fwfit_ubifs(hextoul(argv[2], NULL), size);
   if (!strcmp(argv[1], "boot"))
     return fwfit_boot(size);
   if (!strcmp(argv[1], "rootfs"))
     return fwfit_rootfs(size);
+  if (!strcmp(argv[1], "free"))
+    return fwfit_free(size);
   return CMD_RET_USAGE;
 }
 
-U_BOOT_CMD(fwfit, 3, 0, do_fwfit,
-           "check that an image fits before ubwrite/urwrite erase anything",
+U_BOOT_CMD(fwfit, 4, 0, do_fwfit,
+           "check an image before ubwrite/urwrite erase or remove anything",
            "boot <size>   - <size> (hex) fits the boot partition's good blocks\n"
-           "fwfit rootfs <size> - <size> (hex) fits the attached UBI device as rootfs");
-
-/* fwrootfs <addr> <size>: urwrite. The image at <addr> goes to the rootfs
- * volume as rootfs_install() puts it there. */
-static int do_fwrootfs(struct cmd_tbl *cmdtp, int flag, int argc,
-                       char *const argv[]) {
-  ulong addr, size;
-  const u8 *img;
-  int ret;
-
-  if (argc != 3)
-    return CMD_RET_USAGE;
-  addr = hextoul(argv[1], NULL);
-  size = hextoul(argv[2], NULL);
-  if (!size) {
-    printf("urwrite: empty image\n");
-    return CMD_RET_FAILURE;
-  }
-  img = map_sysmem(addr, size);
-  ret = rootfs_install("urwrite", img, size);
-  unmap_sysmem(img);
-  return ret < 0 ? CMD_RET_FAILURE : CMD_RET_SUCCESS;
-}
-
-U_BOOT_CMD(fwrootfs, 3, 0, do_fwrootfs,
-           "write a UBIFS image to the rootfs volume, keeping rootfs_data if it fits",
-           "<addr> <size> - checks the image and the room before anything is removed");
+           "fwfit rootfs <size> - <size> (hex) fits the attached UBI device as rootfs,\n"
+           "                      with the rootfs and rootfs_data volumes removed\n"
+           "fwfit free <size>   - a volume of <size> (hex) fits its free blocks now\n"
+           "fwfit ubifs <addr> <size> - a whole UBIFS image made for that device");
 #endif /* OPENIPC_SPI_NAND && CONFIG_CMD_UBI */

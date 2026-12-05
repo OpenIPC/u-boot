@@ -229,21 +229,51 @@
 #define OPENIPC_BOOTARGSNFS OPENIPC_ARGS("root=/dev/nfs rootfstype=nfs ip=${ipaddr}:::255.255.255.0::eth0 nfsroot=${serverip}:${nfsroot},v3,nolock rw")
 
 /*
- * Past bootlimit -- a boot loop: the image is intact, but userspace never
- * comes up healthy, so nothing clears the DRAM counter -- boot the same
- * kernel with "failsafe". openipc-failsafe then brings up network and SSH
- * only, so the camera stays reachable. Firmware without that package ignores
- * the word and boots as usual. Firmware the scan found broken (bootfail)
- * goes to recovery first, as bootflash does. A kernel that does not load
- * leaves the camera at this prompt rather than in a reset loop. The kernel
- * is loaded inline (OPENIPC_LOADKERNEL), not through the loadkernel
- * variable: an environment saved by an older OpenIPC U-Boot has no such
- * variable, and the scan sets kernaddr/kernsize on every NOR boot anyway.
- * A reflash here instead (OPENIPC_ALTBOOTCMD_RETIRED) needed a TFTP server
- * or SD card the field does not have, and a failed one parked the camera at
- * the prompt with no kernel; it is on the retired list below.
+ * Past bootlimit -- a boot loop: the image may be intact, but userspace
+ * never comes up healthy, so nothing clears the DRAM counter. altbootcmd
+ * then runs in place of bootcmd, in two steps.
+ *
+ * First, recovery over the network (OPENIPC_NETRECOVERY): a script the
+ * camera's owner left on the server is fetched and run,
+ *   recovery-${machex}.scr  this camera's: machex is ethaddr without its
+ *                           colons, in lower case (recovery-0a1b2c3d4e5f.scr),
+ *                           which openipc_helper() sets at every boot; a
+ *                           camera with no address of its own has none
+ *   recovery-${soc}.scr     else every camera's of this SoC
+ * a U-Boot script image (mkimage -T script -d recovery.txt
+ * recovery-<soc>.scr) holding whatever puts the camera right, most likely
+ * "run fwupd" or the update commands by hand. It comes through ${source}:
+ * TFTP, or a card or stick after run srcmmc or srcusb was saved. When the
+ * script ran the boot counter is cleared and the camera starts over, as
+ * after a good boot. "Ran" is what `source` returns: a file that is not a
+ * script image, or whose CRC fails, did not; of the script's own commands
+ * only the last line counts, and the empty one after a final newline
+ * counts as well. netretry=no keeps a camera with no server from
+ * asking for ever: it gives up and goes on.
+ *
+ * With no script, or one that failed, the failsafe as before
+ * (OPENIPC_FAILSAFE): boot the same kernel with "failsafe".
+ * openipc-failsafe then brings up network and SSH only, so the camera
+ * stays reachable. Firmware without that package ignores the word and
+ * boots as usual. Firmware the scan found broken (bootfail) goes to
+ * fwrecovery first, as bootflash does. A kernel that does not load leaves
+ * the camera at this prompt rather than in a reset loop.
+ *
+ * The two fetches are two ifs, not "a && b || c": the shell has no
+ * precedence between && and ||, and skips c when a fails.
+ *
+ * Both are spelled out in altbootcmd, and the kernel is loaded inline
+ * (OPENIPC_LOADKERNEL), not through variables: a saved environment is not
+ * merged with new defaults, so one saved by an older U-Boot would get the
+ * new altbootcmd (the retired list) and none of the variables it ran.
+ *
+ * Retired: the failsafe alone, and before it a reflash
+ * (OPENIPC_ALTBOOTCMD_RETIRED), which needed a server or card the field
+ * does not have and parked the camera at the prompt with no kernel.
  */
-#define OPENIPC_ALTBOOTCMD "run fwrecovery; echo \"*** Boot limit exceeded -- entering FAILSAFE (network + SSH only) ***\"; setenv setargs setenv bootargs ${bootargs} failsafe; run setargs; if " OPENIPC_LOADKERNEL "; then " OPENIPC_BOOTKERNEL "; fi"
+#define OPENIPC_NETRECOVERY "setenv netretry no; setenv recfound; if env exists machex; then ${source} ${baseaddr} recovery-${machex}.scr && setenv recfound 1; fi; if env exists recfound; then true; else ${source} ${baseaddr} recovery-${soc}.scr && setenv recfound 1; fi; if env exists recfound; then setenv recfound; if source ${baseaddr}; then echo \"*** Recovery script done: clearing the boot counter and starting over ***\"; bootcount reset; reset; fi; echo \"*** Recovery script failed ***\"; fi"
+#define OPENIPC_FAILSAFE "run fwrecovery; echo \"*** Boot limit exceeded -- entering FAILSAFE (network + SSH only) ***\"; setenv setargs setenv bootargs ${bootargs} failsafe; run setargs; if " OPENIPC_LOADKERNEL "; then " OPENIPC_BOOTKERNEL "; fi"
+#define OPENIPC_ALTBOOTCMD "echo \"*** Boot limit exceeded -- looking for a recovery script ***\"; " OPENIPC_NETRECOVERY "; " OPENIPC_FAILSAFE
 #define OPENIPC_ALTBOOTCMD_RETIRED "echo \"*** Boot limit exceeded -- forcing firmware recovery ***\"; run fwupd"
 
 /*
@@ -288,6 +318,7 @@
  */
 #define OPENIPC_RETIRED_COMMON \
 	"altbootcmd=" OPENIPC_ALTBOOTCMD_RETIRED "\0" \
+	"altbootcmd=" OPENIPC_FAILSAFE "\0" \
 	OPENIPC_RECOVERY_FETCH OPENIPC_RECOVERY_PROMPT \
 	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT_UNCHECKED) \
 	OPENIPC_BOOTFLASH_PROMPT(OPENIPC_BOOT_UNCHECKED)
@@ -461,12 +492,22 @@
  * rootfs.ubifs) and openipc.org's installs write; only the partitions
  * before ubi differ where the vendor's first stage needs them.
  *
- * urwrite and the card's recovery put an image in the rootfs volume the
- * same way, rootfs_install() in common/openipc.c (urwrite through the
- * fwrootfs command): only a whole UBIFS image made for this UBI device,
- * only if it fits, with 4 MiB of headroom beside an existing rootfs_data,
- * which is dropped only when the image cannot fit otherwise. ubwrite asks
- * fwfit first that the image fits the boot partition's good blocks.
+ * urwrite puts an image in the rootfs volume, with rootfs_data taking the
+ * rest: only a whole UBIFS image made for this UBI device (fwfit ubifs),
+ * only if it fits (fwfit rootfs), both asked before anything is removed.
+ * The volume is made anew, as UBI volumes cannot be resized. Beside an
+ * existing rootfs_data it is the image plus 4 MiB of headroom, as the
+ * firmware's rootfs.ubi and sysupgrade make it, so the next image can grow
+ * that much; without room for the headroom, the image alone; if even that
+ * does not fit, rootfs_data is dropped. With no rootfs_data yet it is the
+ * image alone, and the rest is left to the rootfs_data created next.
+ *
+ * Each `ubi create` comes after fwfit free said it fits: a create that
+ * fails for space returns a negative errno, which the shell takes for
+ * `exit`, and the script would stop there, the old rootfs gone and nothing
+ * written. The card's recovery does the same in C (rootfs_install() in
+ * common/openipc.c). ubwrite asks fwfit first that the image fits the boot
+ * partition's good blocks.
  */
 
 #define OPENIPC_MEDIUM_NAME "nand"
@@ -485,16 +526,20 @@
 #endif
 
 /*
- * urwrite as earlier builds had it, a script: before fwfit, with and
- * without the headroom, and with fwfit. All three stopped where a volume
- * could not be created (`ubi create` fails with a negative errno, which the
- * shell takes for `exit`), with the old rootfs already removed.
+ * urwrite's pieces, and urwrite as earlier builds had it: before fwfit,
+ * with and without the headroom, and with fwfit rootfs alone. All three
+ * stopped where a volume could not be created, the old rootfs removed.
  */
 #define OPENIPC_UR_REMOVE "ubi check rootfs && ubi remove rootfs; "
 #define OPENIPC_UR_CREATE "if ubi create rootfs ${filesize} d; then ubi check rootfs; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; "
 #define OPENIPC_UR_CREATE_HEADROOM "setexpr ursize ${filesize} + 0x400000; ubi check rootfs_data || setenv ursize ${filesize}; if ubi create rootfs ${ursize} d; then true; elif ubi create rootfs ${filesize} d; then true; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; setenv ursize; "
 #define OPENIPC_UR_DATA "ubi check rootfs_data || ubi create rootfs_data 0 d; "
 #define OPENIPC_UR_WRITE "ubi write ${baseaddr} rootfs ${filesize}"
+/* the headroom beside a rootfs_data, else the image alone, else without
+ * rootfs_data: each create asked for first */
+#define OPENIPC_UR_CREATE_ASKED "setexpr ursize ${filesize} + 0x400000; if ubi check rootfs_data && fwfit free ${ursize}; then ubi create rootfs ${ursize} d; elif fwfit free ${filesize}; then ubi create rootfs ${filesize} d; else echo urwrite: no room beside rootfs_data, dropping it; ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; setenv ursize; "
+#define OPENIPC_URWRITE \
+	"if ubi part ubi && fwfit ubifs ${baseaddr} ${filesize} && fwfit rootfs ${filesize}; then " OPENIPC_UR_REMOVE OPENIPC_UR_CREATE_ASKED OPENIPC_UR_DATA "if ubi check rootfs; then " OPENIPC_UR_WRITE "; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: nothing removed or written; fi"
 #define OPENIPC_URWRITE_UNCHECKED(create) \
 	"ubi part ubi; " OPENIPC_UR_REMOVE create OPENIPC_UR_DATA OPENIPC_UR_WRITE
 #define OPENIPC_URWRITE_FWFIT(create) \
@@ -515,7 +560,7 @@
 	"fwupd=run ur\0" \
 	OPENIPC_ENV_FILES \
 	"ubwrite=" OPENIPC_UBWRITE "\0" \
-	"urwrite=fwrootfs ${baseaddr} ${filesize}\0" \
+	"urwrite=" OPENIPC_URWRITE "\0" \
 	"loadkernel=" OPENIPC_LOADKERNEL "\0" \
 	"mtdids=nand0=" OPENIPC_SFC "\0" \
 	"mtds=" OPENIPC_NAND_MTDPARTS "\0" \

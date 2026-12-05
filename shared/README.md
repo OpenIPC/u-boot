@@ -62,11 +62,16 @@ What the unified files bring to a family that lacked it:
   table (0x58);
 - `ubwrite`, `ukwrite` and `urwrite` on NOR write only an image that fits
   its partition; `ubwrite` no longer erases the environment;
-- on NAND, `urwrite` and SD recovery are one routine (`rootfs_install()`,
-  the `fwrootfs` command): only a whole UBIFS image made for this flash,
-  only if it fits, skipped if the volume already holds it, with 4 MiB of
-  headroom beside an existing `rootfs_data`; `ubwrite` checks the size and
-  the good blocks first (`fwfit`);
+- on NAND, `urwrite` (a script) and SD recovery take only a whole UBIFS
+  image made for this flash, only if it fits, with 4 MiB of headroom beside
+  an existing `rootfs_data`; recovery skips an image the volume already
+  holds; `ubwrite` checks the size and the good blocks first. The checks
+  are `fwfit`, which only answers: every write is a command in the
+  environment that anyone can read and repeat;
+- past the boot limit, `altbootcmd` first fetches and runs a recovery
+  script from the server, `recovery-${machex}.scr` (this camera's, by its
+  MAC) or else `recovery-${soc}.scr`, then clears the boot counter and
+  starts over; with no script, the failsafe boot as before;
 - a kernel that does not load leaves U-Boot at the prompt instead of
   resetting;
 - SD recovery takes only this SoC's `*.img`;
@@ -74,13 +79,16 @@ What the unified files bring to a family that lacked it:
 - a U-Boot with nothing to fetch from stays at the prompt rather than
   resetting in a loop.
 
-One thing the scripts could not do: `ubi create` reports "no space" as a
-negative errno, which U-Boot's shell takes for `exit`. A script stops there
-whatever its `if` says, and `run_command()` returns success. Every earlier
-`urwrite`, and the C recovery behind it, removed the old rootfs and then
-stopped at the first volume that did not fit, without dropping
-`rootfs_data` and without writing. `rootfs_install()` works the sizes out
-from the UBI device before it removes anything and creates only what fits.
+Two things about U-Boot's shell that the scripts are written around:
+
+- `ubi create` reports "no space" as a negative errno, which the shell
+  takes for `exit`. A script stops there whatever its `if` says, and
+  `run_command()` returns success. Every earlier `urwrite`, and the C
+  recovery, removed the old rootfs and then stopped at the first volume
+  that did not fit. `urwrite` now asks `fwfit free` before each create;
+  recovery works the sizes out from the UBI device.
+- `a && b || c` skips `c` when `a` fails: there is no precedence between
+  the two. Write two `if`s.
 
 Not here on purpose: Axera's `fwglued` (its image format), which stays on
 `openipc-axera` behind `OPENIPC_UBWRITE`.
