@@ -10,7 +10,7 @@
 #include <asm/cache.h>
 
 static void sdhci_adma_desc(struct sdhci_adma_desc *desc,
-			    dma_addr_t addr, u16 len, bool end)
+			    dma_addr_t addr, uint len, bool end)
 {
 	u8 attr;
 
@@ -19,7 +19,8 @@ static void sdhci_adma_desc(struct sdhci_adma_desc *desc,
 		attr |= ADMA_DESC_ATTR_END;
 
 	desc->attr = attr;
-	desc->len = len;
+	/* A zero length encodes a 64 KiB transfer in ADMA2. */
+	desc->len = len == ADMA_MAX_LEN ? 0 : len;
 	desc->reserved = 0;
 	desc->addr_lo = lower_32_bits(addr);
 #ifdef CONFIG_DMA_ADDR_T_64BIT
@@ -69,5 +70,6 @@ void sdhci_prepare_adma_table(struct sdhci_adma_desc *table,
  */
 struct sdhci_adma_desc *sdhci_adma_init(void)
 {
-	return memalign(ARCH_DMA_MINALIGN, ADMA_TABLE_SZ);
+	return memalign(ARCH_DMA_MINALIGN,
+			ROUND(ADMA_TABLE_SZ, ARCH_DMA_MINALIGN));
 }
