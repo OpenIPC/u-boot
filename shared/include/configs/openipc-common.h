@@ -303,7 +303,7 @@
 	"bootflash=if env exists bootfail; then run fwrecovery; else " boot "; fi\0"
 
 #define OPENIPC_RECOVERY_FETCH \
-	"fwrecovery=if env exists bootfail; then " OPENIPC_NETCON("") "; run fwupd; sleep 5; reset; fi\0" \
+	"fwrecovery=if env exists bootfail; then " OPENIPC_NETCON_OUT "; run fwupd; sleep 5; reset; fi\0" \
 	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT)
 #define OPENIPC_RECOVERY_PROMPT \
 	"fwrecovery=if env exists bootfail; then echo \"*** Firmware broken, and this U-Boot has no network, MMC or USB to recover it from: staying at the prompt (loady ${baseaddr}, then run urwrite) ***\"; fi\0" \
@@ -345,28 +345,29 @@
  * apart.
  *
  * The network console (doc/usage/netconsole.rst): U-Boot's console over
- * UDP port 6666, to and from ${serverip}, beside the serial one. On the
- * server, "nc -u -l -p 6666" shows it and types into it. Nothing
- * authenticates it, so it is never on by itself for input:
- *   run netcon     output and input, for whoever asks: at the prompt, or
- *                  from a recovery script
+ * UDP port 6666, beside the serial one.
  *   fwrecovery     output only, when the firmware is broken (bootfail), so
  *                  that a camera with no UART attached says what happens
- *                  to it
- * Both ping the server first and leave the console alone if it does not
- * answer: every line printed to a server that is not there waits for it,
- * and the console all but stops.
+ *                  to it. Broadcast (no ncip): it needs no ARP and no
+ *                  server, so it costs nothing where nobody listens; any
+ *                  host on the network sees it with a listener on UDP 6666
+ *                  that takes broadcasts (U-Boot's tools/ncb). Input stays
+ *                  off: nothing authenticates the network console.
+ *   run netcon     output and input, to and from ${serverip} alone, for
+ *                  whoever asks: at the prompt, or from a recovery script.
+ *                  "nc -u -l -p 6666" on the server. This one is unicast
+ *                  and waits for the server's ARP reply at every line: with
+ *                  no server there the console all but stops.
  * While a transfer runs the network console is silent; its result follows.
  * In RAM only, unless someone saves the environment after it.
  */
-#define OPENIPC_NETCON(more) \
-	"if ping ${serverip}; then setenv ncip ${serverip}; setenv stdout serial,nc; setenv stderr serial,nc" more "; fi"
+#define OPENIPC_NETCON_OUT "setenv stdout serial,nc; setenv stderr serial,nc"
 #ifdef CONFIG_CMD_NET
 #define OPENIPC_ENV_NET \
 	"netretry=no\0" \
 	"tftptimeout=1000\0" \
 	"tftptimeoutcountmax=10\0" \
-	"netcon=" OPENIPC_NETCON("; setenv stdin serial,nc") "\0"
+	"netcon=setenv ncip ${serverip}; " OPENIPC_NETCON_OUT "; setenv stdin serial,nc\0"
 #else
 #define OPENIPC_ENV_NET ""
 #endif
