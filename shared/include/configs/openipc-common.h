@@ -249,7 +249,9 @@
  * script image, or whose CRC fails, did not; of the script's own commands
  * only the last line counts, and the empty one after a final newline
  * counts as well. netretry=no keeps a camera with no server from
- * asking for ever: it gives up and goes on.
+ * asking for ever: it gives up and goes on. The default environment has
+ * it too (OPENIPC_ENV_NET); it is set here as well, for the environment
+ * an older U-Boot saved, which has not.
  *
  * With no script, or one that failed, the failsafe as before
  * (OPENIPC_FAILSAFE): boot the same kernel with "failsafe".
@@ -331,6 +333,24 @@
 #define OPENIPC_RECOVERY OPENIPC_RECOVERY_PROMPT
 #endif
 
+/*
+ * A server that is not there must cost seconds, not minutes, and never hang
+ * the boot: netretry=no gives up where U-Boot would start again for ever;
+ * a TFTP transfer that stalls is resent after tftptimeout (ms) and dropped
+ * after tftptimeoutcountmax of those in a row. A host that does not answer
+ * at all is ARP's, which has no variables: shared/openipc/common.config
+ * sets CONFIG_ARP_TIMEOUT and CONFIG_NET_RETRY_COUNT, 5 tries a second
+ * apart.
+ */
+#ifdef CONFIG_CMD_NET
+#define OPENIPC_ENV_NET \
+	"netretry=no\0" \
+	"tftptimeout=1000\0" \
+	"tftptimeoutcountmax=10\0"
+#else
+#define OPENIPC_ENV_NET ""
+#endif
+
 /* Environment shared by all boot media: identity, network boot, update
  * source selection and the medium-agnostic update commands. The selected
  * medium provides ubfile/ubwrite/ukwrite/urwrite/loadkernel/mtdids/
@@ -348,6 +368,7 @@
 	"bootnfs=setenv setargs setenv bootargs ${bootargsnfs}; run setargs; ${source} ${baseaddr} uImage.${soc}; bootm ${baseaddr}\0" \
 	"source=tftpboot\0" \
 	"srcnet=setenv source tftpboot\0" \
+	OPENIPC_ENV_NET \
 	"srcmmc=setenv source fatload mmc " __stringify(OPENIPC_SD_DEV) "\0" \
 	"srcusb=usb start; setenv source fatload usb 0\0" \
 	"ub=${source} ${baseaddr} ${ubfile} && run ubwrite\0" \

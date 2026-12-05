@@ -42,6 +42,10 @@ belongs on that family's branch, behind one of the hooks: `OPENIPC_UBWRITE`,
   call of `openipc_helper()` from its board code;
 - its config fragments, for the hardware.
 
+What it gives up when it moves over: its copies of the shared files, and
+the `tftp` alias in `cmd/net.c` (it is in `common/openipc.c` now; two
+definitions do not link).
+
 ## State
 
 This is the first step: the unified files. No family's branch or build uses
@@ -72,6 +76,9 @@ What the unified files bring to a family that lacked it:
   script from the server, `recovery-${machex}.scr` (this camera's, by its
   MAC) or else `recovery-${soc}.scr`, then clears the boot counter and
   starts over; with no script, the failsafe boot as before;
+- a server that is not there costs seconds: `netretry=no`, `tftptimeout`
+  and `tftptimeoutcountmax` in the environment, 5 ARP tries a second apart
+  in the config; `tftpput` and the `tftp` alias on every family;
 - a kernel that does not load leaves U-Boot at the prompt instead of
   resetting;
 - SD recovery takes only this SoC's `*.img`;

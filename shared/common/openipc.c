@@ -1310,6 +1310,19 @@ int openipc_helper(void) {
   return 0;
 }
 
+#ifdef CONFIG_CMD_TFTPBOOT
+#include <net.h>
+/*
+ * tftp: tftpboot's short name. With tftpput built, "tftp" is no longer an
+ * abbreviation of one command, and what everyone types would stop working.
+ * It is here and not beside tftpboot in cmd/net.c, so that it is the same
+ * on every family: a family's tree must not define it too.
+ */
+U_BOOT_CMD(tftp, 3, 1, do_tftpb,
+           "alias for tftpboot",
+           "[loadAddress] [[hostIPaddr:]bootfilename]");
+#endif
+
 #if defined(OPENIPC_SPI_NAND) && defined(CONFIG_CMD_UBI)
 /*
  * fwfit: will an image of <size> bytes fit where ubwrite or urwrite puts
