@@ -303,7 +303,7 @@
 	"bootflash=if env exists bootfail; then run fwrecovery; else " boot "; fi\0"
 
 #define OPENIPC_RECOVERY_FETCH \
-	"fwrecovery=if env exists bootfail; then run fwupd; sleep 5; reset; fi\0" \
+	"fwrecovery=if env exists bootfail; then " OPENIPC_NETCON("") "; run fwupd; sleep 5; reset; fi\0" \
 	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT)
 #define OPENIPC_RECOVERY_PROMPT \
 	"fwrecovery=if env exists bootfail; then echo \"*** Firmware broken, and this U-Boot has no network, MMC or USB to recover it from: staying at the prompt (loady ${baseaddr}, then run urwrite) ***\"; fi\0" \
@@ -316,12 +316,14 @@
  * its environment under an older U-Boot gets the fixes. Both recovery
  * variants are listed: a board whose U-Boot gained (or lost) a medium to
  * recover from takes the other one; the one that is today's default is left
- * as it is. And both as they were before the boot checked the load.
+ * as it is. And both as they were before the boot checked the load, and
+ * fwrecovery before it turned the network console's output on.
  */
 #define OPENIPC_RETIRED_COMMON \
 	"altbootcmd=" OPENIPC_ALTBOOTCMD_RETIRED "\0" \
 	"altbootcmd=" OPENIPC_FAILSAFE "\0" \
 	OPENIPC_RECOVERY_FETCH OPENIPC_RECOVERY_PROMPT \
+	"fwrecovery=if env exists bootfail; then run fwupd; sleep 5; reset; fi\0" \
 	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT_UNCHECKED) \
 	OPENIPC_BOOTFLASH_PROMPT(OPENIPC_BOOT_UNCHECKED)
 
@@ -341,12 +343,30 @@
  * at all is ARP's, which has no variables: shared/openipc/common.config
  * sets CONFIG_ARP_TIMEOUT and CONFIG_NET_RETRY_COUNT, 5 tries a second
  * apart.
+ *
+ * The network console (doc/usage/netconsole.rst): U-Boot's console over
+ * UDP port 6666, to and from ${serverip}, beside the serial one. On the
+ * server, "nc -u -l -p 6666" shows it and types into it. Nothing
+ * authenticates it, so it is never on by itself for input:
+ *   run netcon     output and input, for whoever asks: at the prompt, or
+ *                  from a recovery script
+ *   fwrecovery     output only, when the firmware is broken (bootfail), so
+ *                  that a camera with no UART attached says what happens
+ *                  to it
+ * Both ping the server first and leave the console alone if it does not
+ * answer: every line printed to a server that is not there waits for it,
+ * and the console all but stops.
+ * While a transfer runs the network console is silent; its result follows.
+ * In RAM only, unless someone saves the environment after it.
  */
+#define OPENIPC_NETCON(more) \
+	"if ping ${serverip}; then setenv ncip ${serverip}; setenv stdout serial,nc; setenv stderr serial,nc" more "; fi"
 #ifdef CONFIG_CMD_NET
 #define OPENIPC_ENV_NET \
 	"netretry=no\0" \
 	"tftptimeout=1000\0" \
-	"tftptimeoutcountmax=10\0"
+	"tftptimeoutcountmax=10\0" \
+	"netcon=" OPENIPC_NETCON("; setenv stdin serial,nc") "\0"
 #else
 #define OPENIPC_ENV_NET ""
 #endif

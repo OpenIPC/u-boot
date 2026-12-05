@@ -79,6 +79,9 @@ What the unified files bring to a family that lacked it:
 - a server that is not there costs seconds: `netretry=no`, `tftptimeout`
   and `tftptimeoutcountmax` in the environment, 5 ARP tries a second apart
   in the config; `tftpput` and the `tftp` alias on every family;
+- the network console is built in: `run netcon` puts U-Boot's console on
+  UDP 6666 to and from `${serverip}`, beside the serial one; broken
+  firmware turns its output on by itself, input never;
 - a kernel that does not load leaves U-Boot at the prompt instead of
   resetting;
 - SD recovery takes only this SoC's `*.img`;
