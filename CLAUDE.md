@@ -62,6 +62,9 @@ The generation before, and another register map (`GRAINMEDIA_GM8126`,
 - **First stage**: `board/grainmedia/nsboot-gm8126`, written here; no vendor
   source is public. DDR tables and order are the vendor binary's, the clock
   change is `FCS_go()`'s. It reads the "bootm" address from the header.
+  Its stack is the vendor's, at 0x9430a000: on a camera the MCP100
+  memory just below 0x94308000 did not keep what was written there,
+  which QEMU's flat SRAM does not show (issue #273).
 - **Clocks.** PLL1 (PMU 0x30) is written with MUL at 11:3 and reads back
   shifted left by one. The UARTs run from 30 MHz / (PMU 0x78[23:18] + 1),
   PLL2 if PMU 0x28 bit 15; nsboot sets 16, what the vendor kernel assumes.
@@ -71,8 +74,13 @@ The generation before, and another register map (`GRAINMEDIA_GM8126`,
 - **Ethernet** (`drivers/net/ftmac110.c`) is the driver mainline removed in
   2e808fadf6b, with one fix: the receive descriptor's old status is
   cleared, not ORed into. Its receive buffers must be 2 bytes off a word.
-- **Not on silicon**: the mask ROM taking our nsboot, DDR, the frequency
-  change, the PHY. Passing a device tree is not tested (no such kernel).
+- **On silicon** (issue #273, an iZett HR-CB6430BP, with local fixes):
+  the mask ROM takes the image and nsboot, DDR comes up, U-Boot runs.
+  Not settled there: the frequency change as written (the reporter also
+  set PLL1 bit 31). Passing a device tree is not tested (no such kernel).
+- **The internal PHY** answers at MDIO address 1, and reads 0 in
+  both ID registers (on the camera: BMCR 0x3100, BMSR 0x7809). The driver
+  finds it by BMSR, not by ID; the vendor kernel never scans, it uses 1.
 - No SD (FTSDC010): the vendor U-Boot has none.
 
 ## Relationship to mainline

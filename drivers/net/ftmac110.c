@@ -130,9 +130,12 @@ static uint32_t ftmac110_phyqry(struct eth_device *dev)
 	/* Default = 100Mbps Full */
 	maccr = MACCR_100M | MACCR_FD;
 
-	/* 1. find the phy device  */
+	/*
+	 * 1. find the phy device. By its status, not its ID: the GM8126's
+	 * internal PHY, at address 1, reads 0 in both ID registers.
+	 */
 	for (pa = 0; pa < 32; ++pa) {
-		tmp = mdio_read(dev, pa, MII_PHYSID1);
+		tmp = mdio_read(dev, pa, MII_BMSR);
 		if (tmp == 0xFFFF || tmp == 0x0000)
 			continue;
 		chip->phy_addr = pa;
