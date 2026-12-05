@@ -60,14 +60,27 @@ What the unified files bring to a family that lacked it:
 
 - recovery reads the squashfs size from `bytes_used` (0x28), not the export
   table (0x58);
-- `ubwrite` on NOR keeps to the boot partition and no longer erases the
-  environment; on NAND it checks the size and the good blocks first (`fwfit`);
-- `urwrite` and SD recovery on NAND leave 4 MiB of headroom in the rootfs
-  volume, and `urwrite` checks the fit before removing anything;
+- `ubwrite`, `ukwrite` and `urwrite` on NOR write only an image that fits
+  its partition; `ubwrite` no longer erases the environment;
+- on NAND, `urwrite` and SD recovery are one routine (`rootfs_install()`,
+  the `fwrootfs` command): only a whole UBIFS image made for this flash,
+  only if it fits, skipped if the volume already holds it, with 4 MiB of
+  headroom beside an existing `rootfs_data`; `ubwrite` checks the size and
+  the good blocks first (`fwfit`);
+- a kernel that does not load leaves U-Boot at the prompt instead of
+  resetting;
 - SD recovery takes only this SoC's `*.img`;
 - a saved environment's retired commands are replaced by today's;
 - a U-Boot with nothing to fetch from stays at the prompt rather than
   resetting in a loop.
+
+One thing the scripts could not do: `ubi create` reports "no space" as a
+negative errno, which U-Boot's shell takes for `exit`. A script stops there
+whatever its `if` says, and `run_command()` returns success. Every earlier
+`urwrite`, and the C recovery behind it, removed the old rootfs and then
+stopped at the first volume that did not fit, without dropping
+`rootfs_data` and without writing. `rootfs_install()` works the sizes out
+from the UBI device before it removes anything and creates only what fits.
 
 Not here on purpose: Axera's `fwglued` (its image format), which stays on
 `openipc-axera` behind `OPENIPC_UBWRITE`.

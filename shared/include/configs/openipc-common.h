@@ -251,16 +251,31 @@
  * reset, retrying until the server has it. A U-Boot with no network, MMC
  * or USB cannot fetch anything, and that reset would loop forever: there it
  * says so and stays at the prompt, where an image loaded over the serial
- * line (loady ${baseaddr}) goes in with run urwrite or run ubwrite. A
- * kernel that loads but never boots still comes to altbootcmd past
- * bootlimit, which does not reset.
+ * line (loady ${baseaddr}) goes in with run urwrite or run ubwrite.
+ *
+ * The boot itself (OPENIPC_BOOT): a kernel that does not load leaves
+ * U-Boot at the prompt, where a reset would only load it again. One that
+ * loads but does not start resets, and comes to altbootcmd past bootlimit,
+ * which does not reset. OPENIPC_BOOT_UNCHECKED is the boot before it looked
+ * at what loadkernel returned.
  */
+#define OPENIPC_BOOT_ARGS "setenv setargs setenv bootargs ${bootargs}; run setargs; "
+#define OPENIPC_BOOT \
+	OPENIPC_BOOT_ARGS "if run loadkernel; then bootm ${baseaddr}; reset; fi; echo \"*** The kernel did not load: staying at the prompt ***\""
+#define OPENIPC_BOOT_UNCHECKED \
+	OPENIPC_BOOT_ARGS "run loadkernel; bootm ${baseaddr}; reset"
+
+#define OPENIPC_BOOTFLASH_FETCH(boot) \
+	"bootflash=run fwrecovery; " boot "\0"
+#define OPENIPC_BOOTFLASH_PROMPT(boot) \
+	"bootflash=if env exists bootfail; then run fwrecovery; else " boot "; fi\0"
+
 #define OPENIPC_RECOVERY_FETCH \
 	"fwrecovery=if env exists bootfail; then run fwupd; sleep 5; reset; fi\0" \
-	"bootflash=run fwrecovery; setenv setargs setenv bootargs ${bootargs}; run setargs; run loadkernel; bootm ${baseaddr}; reset\0"
+	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT)
 #define OPENIPC_RECOVERY_PROMPT \
 	"fwrecovery=if env exists bootfail; then echo \"*** Firmware broken, and this U-Boot has no network, MMC or USB to recover it from: staying at the prompt (loady ${baseaddr}, then run urwrite) ***\"; fi\0" \
-	"bootflash=if env exists bootfail; then run fwrecovery; else setenv setargs setenv bootargs ${bootargs}; run setargs; run loadkernel; bootm ${baseaddr}; reset; fi\0"
+	OPENIPC_BOOTFLASH_PROMPT(OPENIPC_BOOT)
 
 /*
  * What earlier builds saved for commands since replaced, as "name=value\0"
@@ -269,11 +284,13 @@
  * its environment under an older U-Boot gets the fixes. Both recovery
  * variants are listed: a board whose U-Boot gained (or lost) a medium to
  * recover from takes the other one; the one that is today's default is left
- * as it is.
+ * as it is. And both as they were before the boot checked the load.
  */
 #define OPENIPC_RETIRED_COMMON \
 	"altbootcmd=" OPENIPC_ALTBOOTCMD_RETIRED "\0" \
-	OPENIPC_RECOVERY_FETCH OPENIPC_RECOVERY_PROMPT
+	OPENIPC_RECOVERY_FETCH OPENIPC_RECOVERY_PROMPT \
+	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT_UNCHECKED) \
+	OPENIPC_BOOTFLASH_PROMPT(OPENIPC_BOOT_UNCHECKED)
 
 #if defined(OPENIPC_MMC)
 #define OPENIPC_RECOVERY OPENIPC_RECOVERY_MMC
@@ -387,9 +404,23 @@
 #define OPENIPC_UBWRITE "if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(CONFIG_ENV_OFFSET) "; then sf probe 0 && sf erase 0x0 " __stringify(CONFIG_ENV_OFFSET) " && sf write ${baseaddr} 0x0 ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
 #endif
 
-/* ubwrite before it kept to the boot partition: it erased the env too */
+/*
+ * ukwrite and urwrite keep to their slots too: a kernel past its slot would
+ * overwrite the rootfs, a rootfs past its slot rootfs_data. Only a nonempty
+ * image that fits ${kernsize} or ${rootsize} is written, urwrite's after
+ * its size picked the layout.
+ */
+#define OPENIPC_NOR_WRITE(what, part, addr, size) \
+	"if itest ${filesize} -gt 0 && itest ${filesize} -le ${" size "}; then sf probe 0 && sf erase ${" addr "} ${" size "} && sf write ${baseaddr} ${" addr "} ${filesize}; else echo " what ": ${filesize} bytes do not fit the " part " partition, nothing written; fi"
+#define OPENIPC_NOR_PICK_LAYOUT \
+	"run mtdslite; if itest ${filesize} -gt 500000; then run mtdsultimate; fi; "
+
+/* ubwrite before it kept to the boot partition (it erased the env too);
+ * ukwrite and urwrite before they kept to their slots */
 #define OPENIPC_RETIRED_MEDIUM \
-	"ubwrite=sf probe 0; sf erase 0x0 ${kernaddr}; sf write ${baseaddr} 0x0 ${filesize}\0"
+	"ubwrite=sf probe 0; sf erase 0x0 ${kernaddr}; sf write ${baseaddr} 0x0 ${filesize}\0" \
+	"ukwrite=sf probe 0; sf erase ${kernaddr} ${kernsize}; sf write ${baseaddr} ${kernaddr} ${filesize}\0" \
+	"urwrite=sf probe 0; " OPENIPC_NOR_PICK_LAYOUT "sf erase ${rootaddr} ${rootsize}; sf write ${baseaddr} ${rootaddr} ${filesize}\0"
 
 /*
  * Recovery: firmware.bin, the kernel and the rootfs in one image, when the
@@ -404,8 +435,8 @@
 	"mtdslite=" OPENIPC_MTDS_SET(OPENIPC_ROOTADDR_LITE, "0x200000", "0x500000") "\0" \
 	"mtdsultimate=" OPENIPC_MTDS_SET(OPENIPC_ROOTADDR_ULTIMATE, "0x300000", "0xa00000") "\0" \
 	"ubwrite=" OPENIPC_UBWRITE "\0" \
-	"ukwrite=sf probe 0; sf erase ${kernaddr} ${kernsize}; sf write ${baseaddr} ${kernaddr} ${filesize}\0" \
-	"urwrite=sf probe 0; run mtdslite; if itest ${filesize} -gt 500000; then run mtdsultimate; fi; sf erase ${rootaddr} ${rootsize}; sf write ${baseaddr} ${rootaddr} ${filesize}\0" \
+	"ukwrite=" OPENIPC_NOR_WRITE("ukwrite", "kernel", "kernaddr", "kernsize") "\0" \
+	"urwrite=" OPENIPC_NOR_PICK_LAYOUT OPENIPC_NOR_WRITE("urwrite", "rootfs", "rootaddr", "rootsize") "\0" \
 	"fwfile=firmware.bin." OPENIPC_FW_SOC "\0" \
 	"fwsize=0x7b0000\0" \
 	"fwwrite=itest ${filesize} -gt 0 && itest ${filesize} -le ${fwsize} && sf probe 0 && sf erase ${kernaddr} ${fwsize} && sf write ${baseaddr} ${kernaddr} ${filesize}\0" \
@@ -430,18 +461,12 @@
  * rootfs.ubifs) and openipc.org's installs write; only the partitions
  * before ubi differ where the vendor's first stage needs them.
  *
- * urwrite and recovery rewrite the rootfs volume only, with rootfs_data
- * taking the rest. Beside an existing rootfs_data the volume is the image
- * plus 4 MiB of headroom, as the firmware's rootfs.ubi and sysupgrade make
- * it, so the next image can grow that much into the blocks the old volume
- * frees; without room for the headroom it is the image alone. With no
- * rootfs_data yet it is the image alone too: the blocks are left to the
- * rootfs_data created next. Only a rootfs that grew beyond what the old
- * volume could give costs the data volume, as U-Boot cannot resize UBI
- * volumes; else rootfs_data is preserved. fwfit (common/openipc.c) checks
- * first that the image fits at all -- the UBI device for urwrite, the boot
- * partition's good blocks for ubwrite -- so an image too big erases and
- * removes nothing.
+ * urwrite and the card's recovery put an image in the rootfs volume the
+ * same way, rootfs_install() in common/openipc.c (urwrite through the
+ * fwrootfs command): only a whole UBIFS image made for this UBI device,
+ * only if it fits, with 4 MiB of headroom beside an existing rootfs_data,
+ * which is dropped only when the image cannot fit otherwise. ubwrite asks
+ * fwfit first that the image fits the boot partition's good blocks.
  */
 
 #define OPENIPC_MEDIUM_NAME "nand"
@@ -460,20 +485,19 @@
 #endif
 
 /*
- * urwrite's pieces: the old volume goes; the new one is the image alone,
- * or with the headroom beside a rootfs_data; rootfs_data is created if
- * there is none.
+ * urwrite as earlier builds had it, a script: before fwfit, with and
+ * without the headroom, and with fwfit. All three stopped where a volume
+ * could not be created (`ubi create` fails with a negative errno, which the
+ * shell takes for `exit`), with the old rootfs already removed.
  */
 #define OPENIPC_UR_REMOVE "ubi check rootfs && ubi remove rootfs; "
 #define OPENIPC_UR_CREATE "if ubi create rootfs ${filesize} d; then ubi check rootfs; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; "
 #define OPENIPC_UR_CREATE_HEADROOM "setexpr ursize ${filesize} + 0x400000; ubi check rootfs_data || setenv ursize ${filesize}; if ubi create rootfs ${ursize} d; then true; elif ubi create rootfs ${filesize} d; then true; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; setenv ursize; "
 #define OPENIPC_UR_DATA "ubi check rootfs_data || ubi create rootfs_data 0 d; "
 #define OPENIPC_UR_WRITE "ubi write ${baseaddr} rootfs ${filesize}"
-/* before fwfit: nothing checked first */
 #define OPENIPC_URWRITE_UNCHECKED(create) \
 	"ubi part ubi; " OPENIPC_UR_REMOVE create OPENIPC_UR_DATA OPENIPC_UR_WRITE
-/* with it: an image too big removes nothing */
-#define OPENIPC_URWRITE(create) \
+#define OPENIPC_URWRITE_FWFIT(create) \
 	"if ubi part ubi && fwfit rootfs ${filesize}; then " OPENIPC_UR_REMOVE create OPENIPC_UR_DATA "if ubi check rootfs; then " OPENIPC_UR_WRITE "; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: ${filesize} bytes do not fit the UBI device, nothing removed or written; fi"
 
 /* ubwrite before fwfit (with the size check, and without it or the
@@ -484,14 +508,14 @@
 	"ubwrite=nand erase 0x0 0xc0000; nand write ${baseaddr} 0x0 ${filesize}\0" \
 	"urwrite=" OPENIPC_URWRITE_UNCHECKED(OPENIPC_UR_CREATE) "\0" \
 	"urwrite=" OPENIPC_URWRITE_UNCHECKED(OPENIPC_UR_CREATE_HEADROOM) "\0" \
-	"urwrite=" OPENIPC_URWRITE(OPENIPC_UR_CREATE) "\0"
+	"urwrite=" OPENIPC_URWRITE_FWFIT(OPENIPC_UR_CREATE) "\0"
 
 #define OPENIPC_LOADKERNEL "ubi part ubi; ubifsmount ubi0:rootfs; ubifsload ${baseaddr} /boot/fitImage || ubifsload ${baseaddr} /boot/uImage"
 #define OPENIPC_ENV_MEDIUM \
 	"fwupd=run ur\0" \
 	OPENIPC_ENV_FILES \
 	"ubwrite=" OPENIPC_UBWRITE "\0" \
-	"urwrite=" OPENIPC_URWRITE(OPENIPC_UR_CREATE_HEADROOM) "\0" \
+	"urwrite=fwrootfs ${baseaddr} ${filesize}\0" \
 	"loadkernel=" OPENIPC_LOADKERNEL "\0" \
 	"mtdids=nand0=" OPENIPC_SFC "\0" \
 	"mtds=" OPENIPC_NAND_MTDPARTS "\0" \

@@ -230,6 +230,214 @@ static int scan_spi_device(struct spi_flash *flash, ulong *kernel_off, ulong *ro
 
 #endif /* OPENIPC_SPI_NOR */
 
+#ifdef OPENIPC_SPI_NAND
+/*
+ * The rootfs volume, for urwrite (the fwrootfs command) and for the card's
+ * recovery alike: what is taken for an image, how the volume is sized, and
+ * what it costs rootfs_data.
+ */
+
+/* Room left in the rootfs volume above its image */
+#define ROOTFS_HEADROOM SZ_4M
+
+/* UBIFS on-flash format (fs/ubifs/ubifs-media.h) */
+#define ROOTFS_UBIFS_CRC_INIT 0xffffffff
+#define ROOTFS_UBIFS_CH_SIZE  24
+#define ROOTFS_UBIFS_SB_NODE  6
+#define ROOTFS_UBIFS_MST_NODE 7
+
+/* A UBIFS node of the given type at img + off, whose CRC holds */
+static int rootfs_image_node(const u8 *img, ulong size, ulong off, int type) {
+  const u8 *ch = img + off;
+  u32 len;
+
+  if (off >= size || size - off < ROOTFS_UBIFS_CH_SIZE)
+    return 0;
+  len = get_unaligned_le32(ch + 16);
+  return check_ubifs((void *)ch) && ch[20] == type &&
+         len >= ROOTFS_UBIFS_CH_SIZE && len <= size - off &&
+         crc32_le(ROOTFS_UBIFS_CRC_INIT, ch + 8, len - 8) ==
+             get_unaligned_le32(ch + 4);
+}
+
+/*
+ * A whole mkfs.ubifs image made for this UBI device: its superblock and
+ * master node check, its LEBs are the device's, and it is as long as the
+ * superblock says (mkfs.ubifs writes every LEB in full, so a cut file is
+ * shorter). Returns the LEB size, or 0.
+ */
+static int rootfs_image_check(const u8 *img, ulong size) {
+  struct ubi_device_info di;
+  u32 leb, cnt;
+
+  if (!rootfs_image_node(img, size, 0, ROOTFS_UBIFS_SB_NODE) ||
+      ubi_get_device_info(0, &di))
+    return 0;
+  leb = get_unaligned_le32(img + 36);
+  cnt = get_unaligned_le32(img + 40);
+  if (leb != di.leb_size || !cnt || (u64)leb * cnt != size ||
+      !rootfs_image_node(img, size, leb, ROOTFS_UBIFS_MST_NODE))
+    return 0;
+  return leb;
+}
+
+/*
+ * The rootfs volume holds this image already: the same LEB size, and the
+ * image's LEBs at its start with the same data. The volume may be longer:
+ * it is made with headroom above its image.
+ */
+static int rootfs_volume_holds(const u8 *img, ulong size, int leb) {
+  struct ubi_volume_desc *desc;
+  struct ubi_volume_info vi;
+  ulong off;
+  char *buf;
+  int same;
+
+  desc = ubi_open_volume_nm(0, "rootfs", UBI_READONLY);
+  if (IS_ERR(desc))
+    return 0;
+  ubi_get_volume_info(desc, &vi);
+  same = vi.usable_leb_size == leb && (u64)vi.size * leb >= size;
+  buf = same ? malloc(leb) : NULL;
+  if (!buf)
+    same = 0;
+  for (off = 0; same && off < size; off += leb)
+    same = !ubi_read(desc, off / leb, buf, 0, leb) &&
+           !memcmp(buf, img + off, leb);
+  free(buf);
+  ubi_close_volume(desc);
+  return same;
+}
+
+static int ubi_volume_exists(const char *name) {
+  struct ubi_volume_desc *desc = ubi_open_volume_nm(0, name, UBI_READONLY);
+
+  if (IS_ERR(desc))
+    return 0;
+  ubi_close_volume(desc);
+  return 1;
+}
+
+/*
+ * `ubi create` and `ubi remove` return a failure as a negative errno. The
+ * shell takes that for `exit`: a script stops there, whatever its `if` or
+ * `||` says, and run_command() returns 0. So neither is asked: the volume
+ * is looked for afterwards, and no script creates one that may not fit.
+ */
+static int ubi_volume_create(const char *name, ulong size) {
+  char cmd[64];
+
+  snprintf(cmd, sizeof(cmd), "ubi create %s 0x%lx d", name, size);
+  run_command(cmd, 0);
+  return ubi_volume_exists(name) ? 0 : -1;
+}
+
+static int ubi_volume_remove(const char *name) {
+  char cmd[64];
+
+  if (!ubi_volume_exists(name))
+    return 0;
+  snprintf(cmd, sizeof(cmd), "ubi remove %s", name);
+  run_command(cmd, 0);
+  return ubi_volume_exists(name) ? -1 : 0;
+}
+
+/*
+ * The PEBs a rootfs volume may take: the free ones, and with `all` those
+ * of rootfs and rootfs_data, which make room when removed; less what UBI
+ * takes back for a short bad-block reserve (ubi_update_reserved()).
+ */
+static long rootfs_room(struct ubi_device *ubi, bool all) {
+  long room = ubi->avail_pebs;
+  int i;
+
+  for (i = 0; all && i < ubi->vtbl_slots; i++) {
+    struct ubi_volume *vol = ubi->volumes[i];
+
+    if (vol && (!strcmp(vol->name, "rootfs") ||
+                !strcmp(vol->name, "rootfs_data")))
+      room += vol->reserved_pebs;
+  }
+  if (ubi->beb_rsvd_level > ubi->beb_rsvd_pebs)
+    room -= ubi->beb_rsvd_level - ubi->beb_rsvd_pebs;
+  return room;
+}
+
+/*
+ * Put a UBIFS image in the rootfs volume. Nothing is removed for an image
+ * that is not this flash's, that the volume already holds (a card left in
+ * must not rewrite the NAND on every boot), or that cannot fit.
+ *
+ * The volume is made anew: UBI volumes cannot be resized. Beside an
+ * existing rootfs_data it is the image plus ROOTFS_HEADROOM, as the
+ * firmware's rootfs.ubi and sysupgrade make it, so the next image may grow
+ * that much without touching rootfs_data; without room for the headroom,
+ * the image alone; if even that does not fit, rootfs_data is dropped. With
+ * no rootfs_data yet the volume is the image alone, and the rest is left
+ * to the rootfs_data created after it.
+ *
+ * Returns 1 when it wrote, 0 when the image was there already, -1 else.
+ */
+static int rootfs_install(const char *who, const u8 *img, ulong size) {
+  struct ubi_device *ubi;
+  long need, room;
+  ulong vsize = size;
+  int leb;
+
+  if (ubi_part("ubi", NULL) || !ubi_devices[0]) {
+    printf("%s: cannot attach UBI\n", who);
+    return -1;
+  }
+  ubi = ubi_devices[0];
+
+  leb = rootfs_image_check(img, size);
+  if (leb <= 0) {
+    printf("%s: not a whole UBIFS image for this flash, nothing written\n",
+           who);
+    return -1;
+  }
+  if (rootfs_volume_holds(img, size, leb)) {
+    printf("%s: the rootfs volume holds this image already\n", who);
+    return 0;
+  }
+  need = DIV_ROUND_UP(size, ubi->leb_size);
+  room = rootfs_room(ubi, true);
+  if (need > room) {
+    printf("%s: %lu bytes need %ld LEBs, the UBI device has %ld for rootfs, "
+           "nothing removed or written\n", who, size, need, room);
+    return -1;
+  }
+
+  if (ubi_volume_remove("rootfs")) {
+    printf("%s: cannot remove the rootfs volume\n", who);
+    return -1;
+  }
+  if (ubi_volume_exists("rootfs_data")) {
+    room = rootfs_room(ubi, false);
+    if (DIV_ROUND_UP(size + ROOTFS_HEADROOM, ubi->leb_size) <= room) {
+      vsize = size + ROOTFS_HEADROOM;
+    } else if (need > room) {
+      printf("%s: no room beside rootfs_data, dropping it\n", who);
+      ubi_volume_remove("rootfs_data");
+    }
+  }
+  if (ubi_volume_create("rootfs", vsize)) {
+    printf("%s: cannot create the rootfs volume\n", who);
+    return -1;
+  }
+  if (ubi_volume_write("rootfs", (void *)img, size)) {
+    printf("%s: failed to write the rootfs volume\n", who);
+    return -1;
+  }
+  /* The data volume takes the remaining space; kept if present */
+  if (!ubi_volume_exists("rootfs_data"))
+    ubi_volume_create("rootfs_data", 0);
+
+  printf("%s: wrote %lu bytes to the rootfs volume\n", who, size);
+  return 1;
+}
+#endif /* OPENIPC_SPI_NAND */
+
 #if (defined(CONFIG_MMC) || defined(CONFIG_USB_STORAGE)) && defined(CONFIG_FS_FAT)
 static const char *recovery_if, *recovery_part;
 
@@ -283,62 +491,10 @@ static ulong recovery_ram_room(void) {
 }
 
 #ifdef OPENIPC_SPI_NAND
-/* Room left in the rootfs volume above its image (urwrite's 0x400000 too) */
-#define ROOTFS_HEADROOM SZ_4M
-
-static int recovery_ensure_volume(const char *name, const char *size) {
-  struct ubi_volume_desc *desc;
-  char cmd[64];
-
-  desc = ubi_open_volume_nm(0, name, UBI_READONLY);
-  if (!IS_ERR(desc)) {
-    ubi_close_volume(desc);
-    return 0;
-  }
-
-  printf("Recovery: creating volume %s\n", name);
-  snprintf(cmd, sizeof(cmd), "ubi create %s %s d", name, size);
-
-  return run_command(cmd, 0);
-}
-
-/* Recreate a system volume so it always has the expected size; the old
- * one is removed first because UBI volumes cannot be resized. With
- * `liberate' set, a create that runs out of space removes rootfs_data
- * and retries: growing the rootfs is the only way to need its PEBs. */
-static int recovery_recreate_volume(const char *name, const char *size,
-                                    bool liberate) {
-  struct ubi_volume_desc *desc;
-  char cmd[64];
-  int ret;
-
-  desc = ubi_open_volume_nm(0, name, UBI_READONLY);
-  if (!IS_ERR(desc)) {
-    ubi_close_volume(desc);
-    printf("Recovery: recreating volume %s\n", name);
-    snprintf(cmd, sizeof(cmd), "ubi remove %s", name);
-    run_command(cmd, 0);
-  } else {
-    printf("Recovery: creating volume %s\n", name);
-  }
-
-  snprintf(cmd, sizeof(cmd), "ubi create %s %s d", name, size);
-  ret = run_command(cmd, 0);
-
-  if (ret && liberate) {
-    printf("Recovery: no room for %s, dropping rootfs_data\n", name);
-    run_command("ubi remove rootfs_data", 0);
-    ret = run_command(cmd, 0);
-  }
-
-  return ret;
-}
-
-/* A raw ubifs image, written into the rootfs volume. Returns 1 when it
- * wrote, 0 with no such file, -1 on a failure. */
+/* A raw ubifs image from the card, for the rootfs volume. Returns 1 when
+ * it was written, 0 with no such file or with it installed already, -1 on
+ * a failure. */
 static int recovery_write_rootfs(const char *name) {
-  struct ubi_volume_desc *data;
-  char size_str[24];
   loff_t fsize, actread;
   ulong size;
   int ret;
@@ -363,47 +519,8 @@ static int recovery_write_rootfs(const char *name) {
     return -1;
   }
 
-  /* Attach only now that there is something to write */
-  if (ubi_part("ubi", NULL)) {
-    printf("Recovery: cannot attach UBI\n");
-    return -1;
-  }
-
-  /* Beside an existing rootfs_data, the volume is the image plus
-   * ROOTFS_HEADROOM, as the firmware's rootfs.ubi and sysupgrade make
-   * it, so the next image may grow that much without touching
-   * rootfs_data. With no rootfs_data yet, the blocks are left to the one
-   * created below. Without room for the headroom, the image alone; if
-   * even that does not fit, the data volume is dropped (UBI volumes
-   * cannot be resized) */
-  ret = -1;
-  data = ubi_open_volume_nm(0, "rootfs_data", UBI_READONLY);
-  if (!IS_ERR(data)) {
-    ubi_close_volume(data);
-    snprintf(size_str, sizeof(size_str), "0x%lx", size + ROOTFS_HEADROOM);
-    ret = recovery_recreate_volume("rootfs", size_str, false);
-  }
-  if (ret) {
-    snprintf(size_str, sizeof(size_str), "0x%lx", size);
-    ret = recovery_recreate_volume("rootfs", size_str, true);
-  }
-  if (ret) {
-    printf("Recovery: cannot recreate rootfs volume (%d)\n", ret);
-    return -1;
-  }
-
-  ret = ubi_volume_write("rootfs", (void *)CONFIG_SYS_LOAD_ADDR, size);
-  if (ret) {
-    printf("Recovery: failed to write rootfs volume (%d)\n", ret);
-    return -1;
-  }
-
-  /* The data volume takes the remaining space; keep it if present */
-  recovery_ensure_volume("rootfs_data", "0");
-
-  printf("Recovery: wrote %s (%lu bytes) to rootfs volume\n", name, size);
-
-  return 1;
+  printf("Recovery: %s (%lu bytes)\n", name, size);
+  return rootfs_install("Recovery", (const u8 *)CONFIG_SYS_LOAD_ADDR, size);
 }
 #elif defined(OPENIPC_SPI_NOR)
 static struct spi_flash *recovery_flash;
@@ -1183,8 +1300,10 @@ int openipc_helper(void) {
  *                        read fails the check
  *   fwfit rootfs <size>  the attached UBI device ('ubi part' first): its
  *                        free PEBs and those of the rootfs and rootfs_data
- *                        volumes, which urwrite may remove to make room,
- *                        less what UBI takes back for its bad-block reserve
+ *                        volumes, which may be removed to make room, less
+ *                        what UBI takes back for its bad-block reserve.
+ *                        fwrootfs asks the same itself; this is for a
+ *                        script that wants to know beforehand
  */
 static int fwfit_boot(ulong size) {
   struct mtd_info *mtd;
@@ -1223,24 +1342,12 @@ static int fwfit_boot(ulong size) {
 static int fwfit_rootfs(ulong size) {
   struct ubi_device *ubi = ubi_devices[0];
   long need, room;
-  int i;
 
   if (!ubi) {
     printf("fwfit: no UBI device attached\n");
     return CMD_RET_FAILURE;
   }
-  room = ubi->avail_pebs;
-  for (i = 0; i < ubi->vtbl_slots; i++) {
-    struct ubi_volume *vol = ubi->volumes[i];
-
-    if (vol && (!strcmp(vol->name, "rootfs") ||
-                !strcmp(vol->name, "rootfs_data")))
-      room += vol->reserved_pebs;
-  }
-  /* PEBs freed by a remove first top up a short bad-block reserve
-   * (ubi_update_reserved()): those are not the rootfs's */
-  if (ubi->beb_rsvd_level > ubi->beb_rsvd_pebs)
-    room -= ubi->beb_rsvd_level - ubi->beb_rsvd_pebs;
+  room = rootfs_room(ubi, true);
   need = DIV_ROUND_UP(size, ubi->leb_size);
 
   if (need > room) {
@@ -1273,4 +1380,30 @@ U_BOOT_CMD(fwfit, 3, 0, do_fwfit,
            "check that an image fits before ubwrite/urwrite erase anything",
            "boot <size>   - <size> (hex) fits the boot partition's good blocks\n"
            "fwfit rootfs <size> - <size> (hex) fits the attached UBI device as rootfs");
+
+/* fwrootfs <addr> <size>: urwrite. The image at <addr> goes to the rootfs
+ * volume as rootfs_install() puts it there. */
+static int do_fwrootfs(struct cmd_tbl *cmdtp, int flag, int argc,
+                       char *const argv[]) {
+  ulong addr, size;
+  const u8 *img;
+  int ret;
+
+  if (argc != 3)
+    return CMD_RET_USAGE;
+  addr = hextoul(argv[1], NULL);
+  size = hextoul(argv[2], NULL);
+  if (!size) {
+    printf("urwrite: empty image\n");
+    return CMD_RET_FAILURE;
+  }
+  img = map_sysmem(addr, size);
+  ret = rootfs_install("urwrite", img, size);
+  unmap_sysmem(img);
+  return ret < 0 ? CMD_RET_FAILURE : CMD_RET_SUCCESS;
+}
+
+U_BOOT_CMD(fwrootfs, 3, 0, do_fwrootfs,
+           "write a UBIFS image to the rootfs volume, keeping rootfs_data if it fits",
+           "<addr> <size> - checks the image and the room before anything is removed");
 #endif /* OPENIPC_SPI_NAND && CONFIG_CMD_UBI */
