@@ -355,6 +355,7 @@ static const struct ddr_step ddr_program[] = {
 	DDR_W(0x2005800c, 0x0d0d0d0d),
 	DDR_W(0x20058008, 0x00000000),
 	DDR_W(0x200580b8, 0x25814980),
+	DDR_W(0x200580b8, 0x25814980),	/* again: the vendor writes it twice */
 	DDR_W(0x20058000, 0x000003a7),
 	DDR_W(0x20058210, 0x001be200),
 	DDR_W(0x20058310, 0x001be200),
@@ -439,6 +440,7 @@ static const struct ddr_step ddr_program[] = {
 	DDR_W(0x200580b0, 0x03000183),
 	DDR_POLL_EQ(0x20058158, 0x000000c0),
 	DDR_W(0x200580b0, 0x03000181),
+	DDR_W(0x200580b0, 0x03000181),	/* again: the vendor writes it twice */
 	DDR_W(0x200580b0, 0x03000100),
 	DDR_W(0x200580b8, 0x25814980),
 	DDR_POLL_SET(0x20050004, 0x00000001),
@@ -463,6 +465,7 @@ static const struct ddr_step ddr_program[] = {
 	DDR_W(0x2005800c, 0x0d0d0d0d),
 	DDR_W(0x20058008, 0x00000000),
 	DDR_W(0x200580b8, 0x25814980),
+	DDR_W(0x200580b8, 0x25814980),	/* again: the vendor writes it twice */
 	DDR_W(0x20058000, 0x000003a7),
 	DDR_W(0x20058210, 0x001be200),
 	DDR_W(0x20058310, 0x001be200),
@@ -549,6 +552,7 @@ static const struct ddr_step ddr_program[] = {
 	DDR_W(0x200580b0, 0x03000183),
 	DDR_POLL_EQ(0x20058158, 0x000000c0),
 	DDR_W(0x200580b0, 0x03000181),
+	DDR_W(0x200580b0, 0x03000181),	/* again: the vendor writes it twice */
 	DDR_W(0x200580b0, 0x03000100),
 	DDR_W(0x200580b8, 0x25814980),
 	DDR_POLL_SET(0x20050004, 0x00000001),
