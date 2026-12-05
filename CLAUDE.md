@@ -77,8 +77,10 @@ The generation before, and another register map (`GRAINMEDIA_GM8126`,
 - **On silicon** (issue #273, an iZett HR-CB6430BP, with local fixes):
   the mask ROM takes the image and nsboot, DDR comes up, U-Boot runs.
   Not settled there: the frequency change as written (the reporter also
-  set PLL1 bit 31), the PHY on MDIO (it read 0xffff). Passing a device
-  tree is not tested (no such kernel).
+  set PLL1 bit 31). Passing a device tree is not tested (no such kernel).
+- **The internal PHY** answers at MDIO address 1, and reads 0 in
+  both ID registers (on the camera: BMCR 0x3100, BMSR 0x7809). The driver
+  finds it by BMSR, not by ID; the vendor kernel never scans, it uses 1.
 - No SD (FTSDC010): the vendor U-Boot has none.
 
 ## Relationship to mainline
