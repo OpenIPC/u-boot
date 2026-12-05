@@ -1,0 +1,69 @@
+# shared/ — the OpenIPC layer, one copy for every SoC family
+
+Every `openipc-<family>` branch used to carry its own copy of the OpenIPC boot
+layer, and the copies drifted: 11 different `common/openipc.c` and 13
+different `include/configs/openipc-common.h` across 13 branches, with fixes
+landing on some and not on others. The files here are meant to be the only
+copy. A change is made and reviewed here once, and every family builds with
+it.
+
+| File | What it is |
+|---|---|
+| `common/openipc.c` | SD/USB recovery, the firmware scan, the environment's upkeep, `fwfit` |
+| `include/openipc.h` | its interface |
+| `include/configs/openipc-common.h` | the default environment and the kernel command line |
+| `openipc/common.config` | the Kconfig options the two above need, whatever the hardware |
+
+The files sit at their U-Boot paths: a family's build lays `shared/` over its
+tree before `make`, and puts `openipc/common.config` after its own config
+fragments.
+
+## The two rules
+
+1. **No family in the shared files.** They name no SoC, no vendor and no
+   driver option (`CONFIG_FMC_*`, `CONFIG_JZ_*`, `VENDOR_*`, ...). What
+   differs comes in as `OPENIPC_*` parameters, listed at the top of
+   `openipc-common.h`. A family sets them in its own header on its own branch
+   (`include/configs/openipc-<family>.h`, or the SoC's config header), then
+   includes `openipc-common.h` last.
+2. **A new parameter gets its default here.** A shared change then never
+   needs a matching change on thirteen branches.
+
+Code that only one family can use (an image format, a first stage's layout)
+belongs on that family's branch, behind one of the hooks: `OPENIPC_UBWRITE`,
+`OPENIPC_ENV_EXTRA`, `OPENIPC_RETIRED_EXTRA`.
+
+## What a family's branch keeps
+
+- its parameters: `OPENIPC_VENDOR`, `OPENIPC_BASEADDR`, `OPENIPC_SFC`, and
+  whatever of the optional ones is not the default (console, memory
+  arguments, its own variables);
+- `obj-$(CONFIG_OPENIPC) += openipc.o`, the `OPENIPC` Kconfig entry and the
+  call of `openipc_helper()` from its board code;
+- its config fragments, for the hardware.
+
+## State
+
+This is the first step: the unified files. No family's branch or build uses
+them yet; each still builds from its own copies. Checked by laying them over
+`openipc-rockchip` (rv1106, rv1126; NOR and NAND) and `openipc-hisilicon`
+(hi3516cv300, hi3516ev300, gk7205v200; NOR and NAND; hi3516cv610 NOR), with
+the family parameters moved to the family's header: all build, the default
+environment differs only where a fix arrives, and hi3516cv300 passes the CI
+smoke test (two boots in qemu-bench).
+
+What the unified files bring to a family that lacked it:
+
+- recovery reads the squashfs size from `bytes_used` (0x28), not the export
+  table (0x58);
+- `ubwrite` on NOR keeps to the boot partition and no longer erases the
+  environment; on NAND it checks the size and the good blocks first (`fwfit`);
+- `urwrite` and SD recovery on NAND leave 4 MiB of headroom in the rootfs
+  volume, and `urwrite` checks the fit before removing anything;
+- SD recovery takes only this SoC's `*.img`;
+- a saved environment's retired commands are replaced by today's;
+- a U-Boot with nothing to fetch from stays at the prompt rather than
+  resetting in a loop.
+
+Not here on purpose: Axera's `fwglued` (its image format), which stays on
+`openipc-axera` behind `OPENIPC_UBWRITE`.

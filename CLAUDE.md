@@ -4,10 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this branch is
 
-`openipc` is the default branch of OpenIPC/u-boot, and it contains **no bootloader
-sources**. It holds only `README.md` (user-facing docs for every SoC family) and
-`.github/workflows/build-<family>.yml`. Each SoC family's U-Boot tree lives on its
-own branch:
+`openipc` is the default branch of OpenIPC/u-boot. It holds `README.md`
+(user-facing docs for every SoC family), `.github/workflows/build-<family>.yml`,
+and `shared/`: the OpenIPC boot layer that is the same on every family
+(`common/openipc.c`, `include/configs/openipc-common.h`,
+`openipc/common.config`), meant to be laid over a family's tree at build
+time. `shared/README.md` has its two rules (no family named in it; every new
+parameter has its default there) and its state: no family's build uses it
+yet. It contains no other bootloader sources. Each SoC family's U-Boot tree
+lives on its own branch:
 
 - `openipc-hisilicon`: U-Boot for HiSilicon/Goke camera SoCs. It has `build.sh`,
   `openipc/`, `product/` and the vendor tree.
