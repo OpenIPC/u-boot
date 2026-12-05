@@ -21,6 +21,21 @@ DECLARE_GLOBAL_DATA_PTR;
 int board_init(void)
 {
 	gd->bd->bi_boot_params = XM_DDR_BASE + 0x100;
+
+	/* The pads the V200 cameras' vendor U-Boots set in board_init */
+#if defined(CONFIG_TARGET_XM530V200)
+	writel(0, XM_GPIO_PAD(14));
+#elif defined(CONFIG_TARGET_XM533)
+	writel(0, XM_GPIO_PAD(14));
+	writel(0x94, XM_GPIO_PAD(6));
+	writel(0x94, XM_GPIO_PAD(7));
+#elif defined(CONFIG_TARGET_XM535)
+	writel(0x84, XM_GPIO_PAD(6));
+	writel(0x34, XM_GPIO_PAD(7));
+	writel(0, XM_GPIO_BASE + 0xD8C);
+#elif defined(CONFIG_TARGET_XM232)
+	writel(0, XM_GPIO_PAD(12));
+#endif
 	return 0;
 }
 

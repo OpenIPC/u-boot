@@ -80,9 +80,16 @@
 #define CFG1_ADDR		BIT(2)
 #define CFG2_POLL		0x02
 
-/* GPIO pads 9-14 carry the flash bus */
+/*
+ * GPIO pads 9-14 carry the flash bus on the older SoCs. Not on the V200
+ * cameras: their vendor U-Boots and kernels never mux them for the flash,
+ * and set pad 14 (pad 12 on the XM232) to 0 in board_init.
+ */
+#if !defined(CONFIG_XM_V200) || defined(CONFIG_TARGET_XM8521DV200)
+#define XMSFC_MUX_PADS
 #define PAD_FIRST		9
 #define PAD_LAST		14
+#endif
 
 static void xmsfc_run(u32 op)
 {
@@ -100,10 +107,12 @@ static void xmsfc_bus_mode(void)
 
 static void xmsfc_hw_init(void)
 {
+#ifdef XMSFC_MUX_PADS
 	int pad;
 
 	for (pad = PAD_FIRST; pad <= PAD_LAST; pad++)
 		writel(XM_GPIO_DRIVE_8MA | XM_GPIO_MUX2_EN, XM_GPIO_PAD(pad));
+#endif
 	writel(0x80, V2_CTRL);	/* NOR */
 }
 
@@ -268,6 +277,8 @@ static const struct {
 	{ "MX25L128",	0xc22018 },
 	{ "XM25Q64",	0x207017 },
 	{ "XM25QH128",	0x207018 },
+	{ "XM25QH64C",	0x204017 },
+	{ "XM25QH128C",	0x204018 },
 	{ "GD25Q64",	0xc84017 },
 	{ "GD25Q128",	0xc84018 },
 	{ "EN25QH64",	0x1c7017 },
