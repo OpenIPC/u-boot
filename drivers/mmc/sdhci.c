@@ -438,6 +438,14 @@ int sdhci_set_clock(struct mmc *mmc, unsigned int clock)
 		ret = host->set_clock(host, clock);
 		if (ret)
 			return ret;
+
+		if (!host->ops || !host->ops->set_clock) {
+			/*
+			 * The platform callback selects the source clock, so do
+			 * not apply a divider calculated from the host's max.
+			 */
+			div = 0;
+		}
 	}
 
 	if (host->ops && host->ops->set_clock)
