@@ -248,6 +248,8 @@ void bootcount_store(ulong a)
 {
 	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
 	       SS_BOOTCOUNT_ADDR);
+	/* In the DDR before a reset can come: the MIU buffers writes */
+	ss_miu_flush();
 }
 
 ulong bootcount_load(void)
