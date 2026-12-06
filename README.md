@@ -96,6 +96,8 @@
 | `xm232` | ARMv7 | 64 MiB DDR2 | NOR | 32-byte flash header |
 | `xm8520d` | Cortex-A5 ×2 | 128/256 MiB DDR3 | NOR | AHD DVR (e.g. AHB88X04R) |
 | `xm8521dv200` | Cortex-A5 ×2 | 256 MiB DDR3 | NOR | AHD DVR (e.g. AHB88X08R) |
+| `xm8536d` | Cortex-A9 ×2 | 256 MiB DDR3 | NOR | NVR (e.g. NBD88X09S-KL), the XM8520D's family |
+| `xm8536e` | ARMv7 ×2 | 256 MiB DDR3 | NOR | NVR (e.g. NBD88X16S-KL-V3), the XM8521DV200's family |
 
 - The boot ROM runs U-Boot in place from SPI NOR, and U-Boot brings up
   DDR itself, so the image is `u-boot.bin` as linked. The XM232's starts
