@@ -37,7 +37,7 @@ int board_init(void)
 	writel(0, XM_GPIO_PAD(12));
 #elif defined(CONFIG_TARGET_XM8520D)
 	/*
-	 * The display pins the XM8520D's vendor U-Boots set up
+	 * The display pins the XM8520D's and XM8536D's vendor U-Boots set up
 	 * for their boot logo, which Linux's display driver takes as it
 	 * finds them (it sets only 0x168 and 0x16c, per output)
 	 */
@@ -48,6 +48,10 @@ int board_init(void)
 	writel(4, XM_GPIO_BASE + 0x16C);
 	writel(0xC00, XM_GPIO_BASE + 0x044);
 #elif defined(CONFIG_TARGET_XM8521DV200)
+#ifdef CONFIG_XM8536E
+	writel(0x94, XM_GPIO_PAD(6));
+	writel(0x94, XM_GPIO_PAD(7));
+#endif
 	/* the display pins and mux the vendor U-Boots set for their boot logo */
 	writel(1, XM_GPIO_BASE + 0xD40);
 	writel(0xC2, XM_GPIO_BASE + 0x168);

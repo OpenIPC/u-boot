@@ -118,6 +118,40 @@ config XM535W1
 
 endchoice
 
+choice
+	prompt "XM8520D chip"
+	depends on TARGET_XM8520D
+	default XM8520D
+	help
+	  The XM8520D DVR and the XM8536D NVR run the same U-Boot (their
+	  vendor builds make the same PLL, DDR and pad writes); they differ
+	  in the chip name and in the RAM Linux gets.
+
+config XM8520D
+	bool "XM8520D: AHD DVR, 128 or 256 MiB"
+
+config XM8536D
+	bool "XM8536D: NVR, 256 MiB"
+
+endchoice
+
+choice
+	prompt "XM8521DV200 chip"
+	depends on TARGET_XM8521DV200
+	default XM8521DV200
+	help
+	  The XM8521DV200 DVR and the XM8536E NVR: the same uMCTL2 routine,
+	  at DDR3-1600 on the XM8521DV200 and DDR3-1866 on the XM8536E,
+	  which also differs in two PLL values and two pads.
+
+config XM8521DV200
+	bool "XM8521DV200: AHD DVR, 256 MiB DDR3-1600"
+
+config XM8536E
+	bool "XM8536E: NVR, 256 MiB DDR3-1866"
+
+endchoice
+
 config XM_DDR_64M
 	bool "64 MiB DDR2 (XM510)"
 	depends on TARGET_XM510
