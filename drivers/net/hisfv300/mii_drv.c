@@ -59,14 +59,15 @@ static bool get_fephy_id(const char *devname, unsigned char phyaddr, u32 *phy_id
 	return true;
 }
 
-bool phy_detected(const char *devname, unsigned char phyaddr)
+bool phy_detected(const char *devname, unsigned char phyaddr,
+		  enum if_mode phy_intf)
 {
 	u32 phy_id = 0;
 
 	if (!get_fephy_id(devname, phyaddr, &phy_id)) return false;
 
-	/* run this at RMII mode */
-	if (HIETH_MII_RMII_MODE_U == 1) {
+	/* the port's mode as selected now, not the compile-time default */
+	if (phy_intf == INTERFACE_MODE_RMII) {
 		/* PHY-KSZ8051RNL */
 		if ((phy_id & PHY_ID_MASK) == PHY_ID_KSZ8051) {
 			unsigned short reg = 0;

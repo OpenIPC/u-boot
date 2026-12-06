@@ -231,6 +231,15 @@ static void hieth_get_phy_intf(struct hieth_netdev_local *ld)
 			printf("Invalid mdio_intf, should be mii or rmii.\n");
 			ld->phy_intf = INTERFACE_MODE_RMII;
 		}
+#if defined(CONFIG_HI3536DV100)
+	} else if (ld->port == UP_PORT) {
+		/*
+		 * The internal FE PHY talks MII only; a board strapped for an
+		 * external PHY (MISC_CTRL25 bit 5) keeps the RMII it had.
+		 */
+		ld->phy_intf = hieth_use_fephy() ? INTERFACE_MODE_MII :
+						   INTERFACE_MODE_RMII;
+#endif
 	}
 }
 
@@ -305,7 +314,7 @@ int hieth_init(struct eth_device *dev, struct bd_info *bd)
 		goto _error_hieth_init;
 	}
 
-	if (phy_detected(ld->mii_name, ld->phy_addr) == false) {
+	if (phy_detected(ld->mii_name, ld->phy_addr, ld->phy_intf) == false) {
 		goto _error_hieth_init;
 	}
 

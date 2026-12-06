@@ -9,5 +9,6 @@
 #ifndef __HIETH_MII_DRV_H__
 #define __HIETH_MII_DRV_H__
 
-bool phy_detected(const char *devname, unsigned char phyaddr);
+bool phy_detected(const char *devname, unsigned char phyaddr,
+		  enum if_mode phy_intf);
 #endif

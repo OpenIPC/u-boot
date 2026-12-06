@@ -95,7 +95,7 @@
 #endif
 
 #if defined(CONFIG_HI3536DV100)
-static unsigned char hieth_use_fephy(void)
+unsigned char hieth_use_fephy(void)
 {
 	return !(readl(HIETH_SYSCTL_REG) & BIT_FEPHY_SEL);
 }

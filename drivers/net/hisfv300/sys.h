@@ -20,4 +20,7 @@ void hieth_sys_startup(void);
 void hieth_sys_allstop(void);
 
 void set_phy_valtage(void);
+#if defined(CONFIG_HI3536DV100)
+unsigned char hieth_use_fephy(void);
+#endif
 #endif
