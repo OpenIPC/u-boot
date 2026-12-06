@@ -78,18 +78,24 @@ int dram_init(void)
 #ifdef CONFIG_SS_MMA_BOOTARGS
 /*
  * U-Boot stays in the first 64 MiB, as the vendor's does
- * (CONFIG_UBOOT_RAM_SIZE).
+ * (CONFIG_UBOOT_RAM_SIZE), and below the kept block.
  */
 ulong board_get_usable_ram_top(ulong total_size)
 {
+	ulong top = gd->ram_top;
+
 #ifdef CONFIG_SS_IFLIEGEN
 	/*
 	 * Ifliegen's IPL leaves TF-A's SP_MIN, the kernel's PSCI, at
 	 * 0x23FE0000: its SDK's U-Boot keeps to 48 MiB (CONFIG_SGS_RAM_SIZE)
 	 */
-	return min_t(ulong, gd->ram_top, SS_DDR_BASE + SZ_32M + SZ_16M);
+	return min_t(ulong, top, SS_DDR_BASE + SZ_32M + SZ_16M);
 #endif
-	return min_t(ulong, gd->ram_top, SS_DDR_BASE + SZ_64M);
+	top = min_t(ulong, top, SS_DDR_BASE + SZ_64M);
+#ifdef CONFIG_SS_KEEP_BLOCK
+	top = min_t(ulong, top, ss_keep_base());
+#endif
+	return top;
 }
 #endif
 
@@ -189,17 +195,131 @@ static const struct ss_mem_row ss_mem_table[] = {
 #endif
 };
 
-void ss_set_mem_env(void)
+/* The row for this size, or the largest below it: a size the vendor has
+ * no row for keeps to memory it has */
+static const struct ss_mem_row *ss_mem_row(void)
 {
 	unsigned int mib = gd->ram_size / SZ_1M;
 	const struct ss_mem_row *row = ss_mem_table;
 
-	/* The row for this size, or the largest below it: a size the vendor
-	 * has no row for keeps to memory it has */
 	while (row->mib && row->mib > mib)
 		row++;
+	return row;
+}
+#endif /* CONFIG_SS_MMA_BOOTARGS */
+
+#ifdef CONFIG_SS_KEEP_BLOCK
+/*
+ * The kept block: 36 KiB of DDR that a reset leaves as it was and that
+ * neither U-Boot nor the kernel uses. Its first 32 KiB are for the
+ * kernel's ramoops, its last page holds the boot counter's word, which
+ * U-Boot counts in and the firmware clears once it is up (bootcount-clear,
+ * through /dev/mem). The kernel is told where both are: bcargs.
+ *
+ * The IPLs of infinity6 and later fill the DDR with a test pattern at every
+ * start, all but its last 1 MiB, so the block is the DDR's last 36 KiB:
+ * above LX_MEM on infinity6, 6b0 and 6e, whose LX_MEM stops short of the
+ * DDR's end, and taken from the kernel by mmap_reserved= where LX_MEM is
+ * all of it (infinity6c, Ifado). infinity2m's IPL fills nothing, but the
+ * DDR above LX_MEM is the SDK's memory map, up to the frame buffer at its
+ * end: there the block is the last 36 KiB below it, and LX_MEM is that
+ * much shorter.
+ */
+#define SS_KEEP_SIZE		0x9000
+#define SS_KEEP_RAMOOPS_SIZE	0x8000
+
+ulong ss_keep_base(void)
+{
+#ifdef CONFIG_SS_INFINITY2M
+	return SS_DDR_BASE + hextoul(ss_mem_row()->memlx, NULL) - SS_KEEP_SIZE;
+#else
+	return SS_DDR_BASE + gd->ram_size - SS_KEEP_SIZE;
+#endif
+}
+
+/*
+ * The boot counter (drivers/bootcount/bootcount.c, one word: the magic's
+ * upper half and the count) in the kept block's last page. A word the
+ * firmware cleared, or one lost with the power, reads as no count.
+ */
+#define SS_BOOTCOUNT_ADDR	(ss_keep_base() + SS_KEEP_RAMOOPS_SIZE)
+
+void bootcount_store(ulong a)
+{
+	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
+	       SS_BOOTCOUNT_ADDR);
+	/* In the DDR before a reset can come: the MIU buffers writes */
+	ss_miu_flush();
+}
+
+ulong bootcount_load(void)
+{
+	u32 v = readl(SS_BOOTCOUNT_ADDR);
+
+	if ((v & 0xffff0000) != (CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000))
+		return 0;
+	return v & 0xffff;
+}
+
+/*
+ * bcargs, what the default bootargs end in: where the boot counter is and
+ * where ramoops may keep its records, and on the dies that need it the
+ * argument that takes the block from the kernel. An environment saved by
+ * an earlier build has bootargs without it: those get it too, at every
+ * boot and without saving -- where `ref' names the variable the block's
+ * place depends on, only if they take the kernel's memory from it.
+ */
+static void ss_set_keep_env(const char *ref)
+{
+	static const char *const vars[] = { "bootargs", "bootargsnfs" };
+	static const char add[] = " \\${bcargs}";
+	ulong base = ss_keep_base();
+	char buf[CONFIG_SYS_CBSIZE];
+	int i, n;
+
+	n = snprintf(buf, sizeof(buf),
+		     "bootcount=0x%lx ramoops.mem_address=0x%lx ramoops.mem_size=0x%x",
+		     base + SS_KEEP_RAMOOPS_SIZE, base, SS_KEEP_RAMOOPS_SIZE);
+	if (IS_ENABLED(CONFIG_SS_INFINITY6C) || IS_ENABLED(CONFIG_SS_IFADO))
+		snprintf(buf + n, sizeof(buf) - n,
+			 " mmap_reserved=bootcount,miu=0,sz=0x%x,max_start_off=0x%lx,max_end_off=0x%lx",
+			 SS_KEEP_SIZE, base - SS_DDR_BASE,
+			 base - SS_DDR_BASE + SS_KEEP_SIZE);
+	env_set("bcargs", buf);
+
+	for (i = 0; i < ARRAY_SIZE(vars); i++) {
+		const char *v = env_get(vars[i]);
+
+		if (!v || strstr(v, "${bcargs}") || (ref && !strstr(v, ref)))
+			continue;
+		if (strlen(v) + sizeof(add) > sizeof(buf))
+			continue;
+		strcpy(buf, v);
+		strcat(buf, add);
+		env_set(vars[i], buf);
+	}
+}
+#endif /* CONFIG_SS_KEEP_BLOCK */
+
+#ifdef CONFIG_SS_MMA_BOOTARGS
+void ss_set_mem_env(void)
+{
+	const struct ss_mem_row *row = ss_mem_row();
+
 	env_set("memlx", row->memlx);
 	env_set("memsz", row->memsz);
+#ifdef CONFIG_SS_INFINITY2M
+	{
+		/* LX_MEM ends where the kept block starts */
+		char lx[16];
+
+		snprintf(lx, sizeof(lx), "0x%lX", ss_keep_base() - SS_DDR_BASE);
+		env_set("memlx", lx);
+		ss_set_keep_env("${memlx}");
+	}
+#elif defined(CONFIG_SS_KEEP_BLOCK)
+	ss_set_keep_env(NULL);
+#endif
 #ifdef CONFIG_SS_INFINITY2M
 	/*
 	 * mma_memblock_remove=1 is in the default bootargs (openipc-common.h),

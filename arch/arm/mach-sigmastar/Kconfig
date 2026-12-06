@@ -240,6 +240,14 @@ config SS_I6C_FAMILY
 config SS_FSP_SW_CS
 	def_bool SS_I6C_FAMILY || SS_IFADO
 
+# The dies with a block of DDR kept for the boot counter and the kernel's
+# ramoops (ss_keep_base()). Not Iford and Ifliegen: nothing in their DDR
+# is left as it was after a reset. Not infinity3: its 3.18 kernel has no
+# argument that keeps it off a few pages (a mem= that ends 36 KiB short
+# costs it 2 MiB), so there the counter stays at SYS_BOOTCOUNT_ADDR.
+config SS_KEEP_BLOCK
+	def_bool !SS_IFORD_FAMILY && !SS_INFINITY3
+
 # The dies booted with OpenIPC's LX_MEM/mma_heap arguments, whose values
 # depend on the DDR size
 config SS_MMA_BOOTARGS

@@ -44,9 +44,13 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-sigmastar.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-  (default environment, `common/openipc.c`, env compatibility). It applies
-  here unchanged.
+- The OpenIPC layer (default environment, `common/openipc.c`, env
+  compatibility) is not on this branch: it is the one copy in `shared/` on
+  `openipc`, which `build.sh` lays over this tree before it builds
+  (`git show origin/openipc:shared/README.md`). Change it there. This
+  branch has only SigmaStar's parameters for it,
+  `include/configs/openipc-sigmastar.h`. The overlaid files are in
+  `.gitignore`; `OPENIPC_SHARED=<dir>` builds with a local copy.
 
 Adding or dropping a SoC needs both branches:
 
@@ -76,8 +80,9 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | SD card on SDIO0, non-DM | `drivers/mmc/ms_sdmmc.c` (`MMC_MS_SDMMC`), registered from `board_mmc_init()` |
 | Boot logo on HDMI/VGA, infinity2m (SSR621Q) | `bootlogo` (`cmd/ms_bootlogo.c`, `CMD_MS_BOOTLOGO`, which selects the shared layer's `OPENIPC_BOOTLOGO`): by default the OpenIPC logo drawn from its outlines (`drivers/video/sigmastar/ms_logo.c`, `ms_logo_paths.h` generated from the SVG by `openipc/tools/logo/gen-logo.py`), or a JPEG the env loads into RAM (`bootlogo <addr>`, ChaN's TJpgDec R0.03 in `lib/tjpgd/`, `TJPGD`); `drivers/video/sigmastar/ms_disp.c` (`MS_DISP`: register programs in `ms_disp_tbl.h`, generated from the vendor display/HDMI TX drivers by `openipc/tools/disp-regdump`; MOP window 0 by hand); env `showlogo`, run from `preboot`. Nothing reaches the kernel's command line |
 | xz decompression | `lib/xz/` (xz-embedded, 0BSD, with CRC64; `XZ`), `include/linux/xz.h`, `unxz()` in `include/unxz.h` |
-| Memory map, console, timer | `include/configs/sigmastar.h`, ending in `#include "openipc-common.h"` |
-| OpenIPC boot layer | `common/openipc.c`, `include/openipc.h` (as on `openipc-anyka`), `include/configs/openipc-common.h` (SigmaStar rewrite, NOR only, same env commands) |
+| Boot counter and ramoops | A 36 KiB block of DDR that a reset leaves alone and neither U-Boot nor the kernel uses (`ss_keep_base()` in `arch/arm/mach-sigmastar/soc.c`, `SS_KEEP_BLOCK`): 32 KiB for ramoops, then the page with the counter's word (`bootcount_load()`/`bootcount_store()` there, not `SYS_BOOTCOUNT_ADDR`). The DDR's last 36 KiB, but on infinity2m the last below the SDK's memory map. `bcargs`, set at every boot and at the end of `bootargs`, tells the kernel: `bootcount=<addr>`, which the firmware's `bootcount-clear` writes 0 to; `ramoops.mem_address=`/`mem_size=`; `mmap_reserved=` on infinity6c and Ifado. Not on Iford and Ifliegen, whose DDR does not survive a reset, nor on infinity3, whose 3.18 kernel cannot be kept off a few pages from the command line (there the counter is at `SYS_BOOTCOUNT_ADDR`) |
+| Memory map, console, timer | `include/configs/sigmastar.h`, ending in `#include "openipc-sigmastar.h"` |
+| OpenIPC boot layer | `shared/` on `openipc`, overlaid by `build.sh`: `common/openipc.c`, `include/openipc.h`, `include/configs/openipc-common.h`, `openipc/common.config`. Here: its parameters, `include/configs/openipc-sigmastar.h` |
 | Kconfig fragments, vendor boot stages, the image packers (`infinity3-image.py`, `sigmastar-image.py`), the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
@@ -167,14 +172,14 @@ IPL_CUST at `0x10000`, the uImage at `0x20000`.
 
 ### SPI NAND
 
-The layout and environment of openipc-hisilicon (`include/configs/openipc-common.h`,
+The shared layer's layout and environment (`include/configs/openipc-common.h`,
 `openipc/nand_config`): `768k(boot),256k(env),-(ubi)`, the environment at
 `0xC0000` (256 KiB, range 256 KiB, as openipc-hisilicon's and the
 firmware's `fw_env.config`), one UBI device from `0x100000` whose UBIFS
 `rootfs` volume holds the kernel as `/boot/fitImage` or `/boot/uImage`, and
 `rootfs_data` on the rest; `root=ubi0:rootfs rootfstype=ubifs ubi.mtd=2,2048`.
-`common/openipc.c` is the common one (openipc-ingenic's, `OPENIPC_SPI_NAND`
-taking `CONFIG_NAND_MS_SPINAND` too): the scan checks the UBI marker in the
+`common/openipc.c` is the shared one (SPI NAND is where the environment is,
+`CONFIG_ENV_IS_IN_NAND`): the scan checks the UBI marker in the
 first good eraseblock, the rootfs volume's UBIFS and its `/boot` kernel; `ur`
 installs `rootfs.ubifs.<soc>`, sized to the image, keeping `rootfs_data`.
 
