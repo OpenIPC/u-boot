@@ -25,7 +25,7 @@ overlay_shared() {
         echo "OpenIPC layer: ${OPENIPC_SHARED}"
         tar -C "${OPENIPC_SHARED}" -cf - common include openipc | tar -xf -
     else
-        ref=${OPENIPC_SHARED_REF:-openipc}
+        ref=${OPENIPC_SHARED_REF:-shared/unify}
         git fetch -q --depth 1 origin "${ref}" || return 1
         echo "OpenIPC layer: ${ref} at $(git rev-parse FETCH_HEAD)"
         git archive FETCH_HEAD shared/common shared/include shared/openipc |
