@@ -26,7 +26,9 @@
  * What the kernel is told about memory. infinity3: mem=, all of the DRAM,
  * as the vendor U-Boot passes; the media drivers take their buffers from
  * the kernel. The later dies: LX_MEM and the MMA heap, as OpenIPC's vendor
- * U-Boot passes them; ss_set_mem_env() sets memlx and memsz at every boot.
+ * U-Boot passes them; ss_set_mem_env() sets memlx and memsz at every boot,
+ * and bcargs: where the boot counter and ramoops are, in the block of DDR
+ * kept for them (ss_keep_base()).
  */
 #ifdef CONFIG_SS_MMA_BOOTARGS
 #define OPENIPC_MEMARGS_HEAD ""
@@ -36,9 +38,9 @@
  * (KERNEL_BOOT_ENV in project/configs/nvr/i2m): without it mi_sys dies at
  * load (BUG in MI_SYSCFG_CmdqAllocateBuffer).
  */
-#define OPENIPC_MEMARGS_TAIL " LX_MEM=\\${memlx} mma_heap=mma_heap_name0,miu=0,sz=\\${memsz} cma=2M mma_memblock_remove=1"
+#define OPENIPC_MEMARGS_TAIL " LX_MEM=\\${memlx} mma_heap=mma_heap_name0,miu=0,sz=\\${memsz} cma=2M mma_memblock_remove=1 \\${bcargs}"
 #else
-#define OPENIPC_MEMARGS_TAIL " LX_MEM=\\${memlx} mma_heap=mma_heap_name0,miu=0,sz=\\${memsz} cma=2M"
+#define OPENIPC_MEMARGS_TAIL " LX_MEM=\\${memlx} mma_heap=mma_heap_name0,miu=0,sz=\\${memsz} cma=2M \\${bcargs}"
 #endif
 #elif PHYS_SDRAM_1_SIZE == 0x08000000
 #define OPENIPC_OSMEM		"128M"
