@@ -14,13 +14,35 @@ BOOT_SRCDIR=$(pwd)
 
 mkdir -p output
 
+# The OpenIPC layer -- common/openipc.c, include/openipc.h, the default
+# environment in include/configs/openipc-common.h and the options they need
+# in openipc/common.config -- is one copy for every SoC family: shared/ on
+# the openipc branch. It is not in this tree; lay it over before building.
+# OPENIPC_SHARED_REF names another revision of it, OPENIPC_SHARED a
+# directory to take it from instead (a checkout's shared/).
+overlay_shared() {
+    if [ -n "${OPENIPC_SHARED}" ]; then
+        echo "OpenIPC layer: ${OPENIPC_SHARED}"
+        tar -C "${OPENIPC_SHARED}" -cf - common include openipc | tar -xf -
+    else
+        ref=${OPENIPC_SHARED_REF:-openipc}
+        git fetch -q --depth 1 origin "${ref}" || return 1
+        echo "OpenIPC layer: ${ref} at $(git rev-parse FETCH_HEAD)"
+        git archive FETCH_HEAD shared/common shared/include shared/openipc |
+            tar -xf - --strip-components=1
+    fi
+    [ -f common/openipc.c ] && [ -f openipc/common.config ]
+}
+
+overlay_shared || { echo "cannot get the shared OpenIPC layer" >&2; exit 1; }
+
 # Concatenate the config fragments into the build directory's .config;
-# later fragments override earlier ones.
+# later fragments override earlier ones, and the shared layer's come last.
 mkconfig() {
     builddir=$1
     shift
     mkdir -p "${builddir}"
-    cat "$@" > "${builddir}/.config"
+    cat "$@" openipc/common.config > "${builddir}/.config"
 }
 
 # SigmaStar infinity3: the vendor's IPL trains the DDR and loads IPL_CUST,
