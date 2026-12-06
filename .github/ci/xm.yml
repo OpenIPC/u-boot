@@ -25,6 +25,10 @@ build:
     # no machine for them.
     - { soc: xm8520d, kinds: "nor", files: "output/u-boot-xm8520d-nor.bin" }
     - { soc: xm8521dv200, kinds: "nor", files: "output/u-boot-xm8521dv200-nor.bin" }
+    # The NVR chips, each on its DVR's target: XM8536D on the XM8520D's,
+    # XM8536E on the XM8521DV200's. Build-only, as the DVRs.
+    - { soc: xm8536d, kinds: "nor", files: "output/u-boot-xm8536d-nor.bin" }
+    - { soc: xm8536e, kinds: "nor", files: "output/u-boot-xm8536e-nor.bin" }
 
 smoke:
   include:
