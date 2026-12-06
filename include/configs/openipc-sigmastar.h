@@ -49,6 +49,14 @@
 #endif
 
 /*
+ * No boot limit where no DDR is kept for the boot counter (SS_KEEP_BLOCK):
+ * the count there is lost at a reset or cannot be cleared by the firmware.
+ */
+#ifndef CONFIG_SS_KEEP_BLOCK
+#define OPENIPC_BOOTLIMIT	0
+#endif
+
+/*
  * The flash's MTD name in the vendor kernels. NOR: drivers/mstar/flash_isp's
  * (the vendor U-Boot passes mtdparts=NOR_FLASH:...); the SGS kernels, which
  * carry Iford, Ifliegen and Ifado (drivers/sgs_common/flash/nor), call it
