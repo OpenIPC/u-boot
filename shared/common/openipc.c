@@ -1113,7 +1113,7 @@ int firmware_scan(void) {
       mtdids = OPENIPC_SFC;
       env_set("mtdids", mtdids);
     }
-    sprintf(mtds, "%dk(u-boot),%dk(env),%lldk(kernel),%lldk(rootfs),%lldk@0x%lx(firmware),-(rootfs_data)",
+    sprintf(mtds, "%dk(boot),%dk(env),%lldk(kernel),%lldk(rootfs),%lldk@0x%lx(firmware),-(rootfs_data)",
             CONFIG_ENV_OFFSET / 1024, CONFIG_ENV_SIZE / 1024, kernel_size / 1024, rootfs_size / 1024,
             (kernel_size + rootfs_size) / 1024, kernel_off);
     env_set("mtds", mtds);
