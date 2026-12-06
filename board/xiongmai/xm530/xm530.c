@@ -22,7 +22,7 @@ int board_init(void)
 {
 	gd->bd->bi_boot_params = XM_DDR_BASE + 0x100;
 
-	/* The pads the V200 cameras' vendor U-Boots set in board_init */
+	/* The pads the vendor U-Boots set in board_init */
 #if defined(CONFIG_TARGET_XM530V200)
 	writel(0, XM_GPIO_PAD(14));
 #elif defined(CONFIG_TARGET_XM533)
@@ -35,6 +35,27 @@ int board_init(void)
 	writel(0, XM_GPIO_BASE + 0xD8C);
 #elif defined(CONFIG_TARGET_XM232)
 	writel(0, XM_GPIO_PAD(12));
+#elif defined(CONFIG_TARGET_XM8520D)
+	/*
+	 * The display pins the XM8520D's and XM8536D's vendor U-Boots set up
+	 * for their boot logo, which Linux's display driver takes as it
+	 * finds them (it sets only 0x168 and 0x16c, per output)
+	 */
+	writel(0x400, XM_GPIO_BASE + 0x158);
+	writel(0x400, XM_GPIO_BASE + 0x160);
+	writel(0x400, XM_GPIO_BASE + 0x51C);
+	writel(4, XM_GPIO_BASE + 0x168);
+	writel(4, XM_GPIO_BASE + 0x16C);
+	writel(0xC00, XM_GPIO_BASE + 0x044);
+#elif defined(CONFIG_TARGET_XM8521DV200)
+#ifdef CONFIG_XM8536E
+	writel(0x94, XM_GPIO_PAD(6));
+	writel(0x94, XM_GPIO_PAD(7));
+#endif
+	/* the display pins and mux the vendor U-Boots set for their boot logo */
+	writel(1, XM_GPIO_BASE + 0xD40);
+	writel(0xC2, XM_GPIO_BASE + 0x168);
+	writel(0xC2, XM_GPIO_BASE + 0x16C);
 #endif
 	return 0;
 }

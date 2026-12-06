@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
- * V200 series (XM530V200, XM533, XM535, XM232) and XM8521DV200 DVR PLL and
- * DDR bring-up, from their vendor U-Boot 2014.04 builds (2023-2025, linked
- * at 0x60000000; the XM8521DV200's first stage, December 2023) and the
+ * V200 series (XM530V200, XM533, XM535, XM232), XM8521DV200 DVR and XM8536E
+ * NVR PLL and DDR bring-up, from their vendor U-Boot 2014.04 builds
+ * (2023-2025, linked at 0x60000000; the XM8521DV200's first stage, December
+ * 2023, and the XM8536E's, February 2026) and the
  * XM232's U-Boot 2016.11 (linked at 0x60000020): the PLLs, then a
  * DesignWare uMCTL2 at 0x20050000 (0x20040000 on the XM8521DV200) with its
  * PHY at +0x8000 and +0xC000, where the XM530 has a uPCTL at 0x100B0000.
@@ -17,6 +18,8 @@
  *                                            2016 routine's own order
  *   XM8521DV200 (AHB88X08R DVR)  DDR3-1600   its first stage's ddr_init, rate 1600,
  *                                            4 ports
+ *   XM8536E (NBD88X16S-KL-V3 NVR) DDR3-1866  the same routine at rate 1866:
+ *                                            other timings, fewer PHY writes
  *
  * The routines branch on nothing but those arguments and on status
  * polls; the training results they read back are only read. So each one
@@ -139,13 +142,18 @@ void xm_pll_init(void)
 /*
  * XM8521DV200: five PLLs, A to E at +0x08 to +0x28, each started as
  * pll_start() does; PLL C runs the DDR3-1600. Last, the vendor clears
- * a register of the audio codec (0x10068828).
+ * a register of the audio codec (0x10068828). The XM8536E's differ in
+ * +0x3C and in PLL E, which runs as PLL C there.
  */
 void xm_pll_init(void)
 {
 	writel(1, SYS(0x00));
 	writel(0x771d771d, SYS(0x38));
+#ifdef CONFIG_XM8536E
+	writel(0x031d031d, SYS(0x3C));
+#else
 	writel(0x033b033b, SYS(0x3C));
+#endif
 	writel(7, SYS(0x70));
 	pll_start(SYS(0x08), SYS(0x0C), 0x286d0000, 0x000a8000);	/* A */
 	writel(0x227, SYS(0x60));
@@ -157,7 +165,11 @@ void xm_pll_init(void)
 	pll_start(SYS(0x20), SYS(0x24), 0x2873126f, 0x000a8000);	/* D */
 	writel(0, SYS(0x6C));
 	writel(0x001f0101, SYS(0x30));
+#ifdef CONFIG_XM8536E
+	pll_start(SYS(0x28), SYS(0x2C), 0x28750000, 0x000a8000);	/* E */
+#else
 	pll_start(SYS(0x28), SYS(0x2C), 0x2c640000, 0x000a8000);	/* E */
+#endif
 	writel(readl(SYS(0x70)) | 0x100, SYS(0x70));
 	writel(readl(SYS(0x60)) | 0x100, SYS(0x60));
 	writel(4, SYS(0x04));
@@ -232,8 +244,13 @@ static const struct ddr_step ddr_program[] = {
 	DDR_POLL_EQ(0x2004c004, 0x00000004),
 	DDR_W(0x2004808c, 0x0003597f),
 	DDR_W(0x20048000, 0x000003a7),
+#ifdef CONFIG_XM8536E
+	DDR_W(0x20048010, 0x0a000000),
+	DDR_W(0x2004800c, 0x0d0d0d0d),
+#else
 	DDR_W(0x20048010, 0x08000000),
 	DDR_W(0x2004800c, 0x0b0b0b0b),
+#endif
 	DDR_W(0x20048008, 0x00000000),
 	DDR_W(0x200480b8, 0x25814980),
 	DDR_W(0x200480b8, 0x25814980),
@@ -241,18 +258,32 @@ static const struct ddr_step ddr_program[] = {
 	DDR_W(0x20048210, 0x001be200),
 	DDR_W(0x20048310, 0x001be200),
 	DDR_W(0x200480c0, 0x00000000),
+#ifdef CONFIG_XM8536E
+	DDR_W(0x20048058, 0x20000411),
+#else
 	DDR_W(0x2004801c, 0x0303031b),
 	DDR_W(0x20048058, 0x20000411),
 	DDR_OR(0x20048020, 0x04000000),
 	DDR_W(0x200480c8, 0x05050a0a),
 	DDR_W(0x20048204, 0x0a0a0505),
 	DDR_W(0x20048304, 0x0a0a0505),
+#endif
 	DDR_W(0x2004c004, 0x0000000c),
 	DDR_POLL_EQ(0x2004c004, 0x0000000c),
 	DDR_W(0x2004c004, 0x0000000d),
 	DDR_POLL_EQ(0x2004c004, 0x0000000d),
 	DDR_OR(0x20040240, 0x06000000),
 	DDR_W(0x20040244, 0x00000001),
+#ifdef CONFIG_XM8536E
+	DDR_W(0x200400dc, 0x1f140004),
+	DDR_W(0x200400e0, 0x80280000),
+	DDR_W(0x20040100, 0x0e101b10),
+	DDR_W(0x20040104, 0x00060515),
+	DDR_W(0x20040108, 0x0507050d),
+	DDR_W(0x20040110, 0x07020407),
+	DDR_W(0x20040190, 0x06050003),
+	DDR_W(0x20040064, 0x0038004b),
+#else
 	DDR_OR(0x20040000, 0x00000400),
 	DDR_W(0x20048014, 0x17000000),
 	DDR_W(0x200400dc, 0x1d700004),
@@ -263,6 +294,7 @@ static const struct ddr_step ddr_program[] = {
 	DDR_W(0x20040110, 0x06020406),
 	DDR_W(0x20040190, 0x06040002),
 	DDR_W(0x20040064, 0x00300040),
+#endif
 	DDR_W(0x20040194, 0x00080308),
 	DDR_W(0x200400d0, 0x00100100),
 	DDR_W(0x200400d4, 0x00800001),
@@ -297,6 +329,9 @@ static const struct ddr_step ddr_program[] = {
 	DDR_POLL_EQ(0x20040324, 0x00000001),
 	DDR_W(0x20040060, 0x00000001),
 	DDR_DELAY(10),
+#ifdef CONFIG_XM8536E
+	DDR_W(0x20048014, 0x17000000),
+#endif
 	DDR_W(0x200480b8, 0x25814980),
 	DDR_W(0x200480b0, 0x01000100),
 	DDR_W(0x20048004, 0x00004688),

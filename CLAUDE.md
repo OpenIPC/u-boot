@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this branch is
 
 `openipc-xm` is OpenIPC's U-Boot for Xiongmai's own camera SoCs: XM510, XM530
-and XM550, the V200 series (XM530V200, XM533, XM535, XM232), and the AHD DVR
-chips XM8520D and XM8521DV200. It is **mainline U-Boot v2022.10**, the same release as
+and XM550, the V200 series (XM530V200, XM533, XM535, XM232), the AHD DVR
+chips XM8520D and XM8521DV200, and the NVR chips XM8536D and XM8536E. It is **mainline U-Boot v2022.10**, the same release as
 `openipc-hisilicon`, with:
 
 - the OpenIPC boot layer, carried over from `openipc-hisilicon`;
@@ -148,8 +148,23 @@ board file, and differ in:
   four AXI ports (its vendor first stage's routine, a register program in
   `v200.c` like the V200 series'), five PLLs, and an external RMII PHY
   (pads 0x204-0x23c and 0xC4C, its reset on pad 0x200).
-- qemu-bench's `xm8520d` and `xm8521dv200` run the vendor U-Boots and these
-  to the same PLL and DDR writes (78 and 129).
+- **XM8536D** (`TARGET_XM8520D` + `XM8536D`): an NVR on the XM8520D's
+  silicon family (kernel machine `xm580`). Its vendor U-Boot makes the
+  XM8520D's PLL, DDR and pad writes, so it is the XM8520D build with its
+  own `soc` and `osmem`.
+- **XM8536E** (`TARGET_XM8521DV200` + `XM8536E`): an NVR on the
+  XM8521DV200's family (kernel machine `xm8520v200`). Its first stage runs
+  the same uMCTL2 routine at rate 1866 instead of 1600 (other timings,
+  fewer PHY writes), two PLL values differ, and board_init sets pads 6
+  and 7.
+- None of the four muxes the flash pads 9-14. The vendor U-Boots set up
+  display pins for their boot logo, which Linux's display drivers then
+  take as they are; board_init sets them the same way.
+- qemu-bench's `xm8520d`, `xm8521dv200` and `xm8536e` run the vendor
+  U-Boots and these to the same PLL and DDR writes (78 for the XM8520D and
+  XM8536D, 129 for the XM8521DV200, 123 for the XM8536E) and the same pad
+  writes. The vendors' boot-logo and USB clock and reset writes are left
+  to the kernel drivers and `load_xiongmai`.
 
 ## No SPI NAND
 
@@ -215,7 +230,8 @@ PHY/MDIO timing are acked instantly. A change to those needs a real board.
   its reference board otherwise. Too large a share shows as "mmz: out of
   memory" and "venc N: create failed". Change a value only with the same
   measurement; a saved environment keeps its own `osmem`. The DVRs' are
-  their vendors' (XM8520D 68M, XM8521DV200 100M). With them, in qemu-bench,
+  their vendors' (XM8520D 68M, XM8521DV200 100M, XM8536D 136M, XM8536E
+  145M). With them, in qemu-bench,
   the vendor DVR application on the open drivers streams channel 1 over RTSP
   and shows its channels on the display: the XM8520D on 128 MiB (its smaller
   boards), the XM8521DV200 on 256 MiB, where a JPEG snapshot works too.

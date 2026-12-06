@@ -62,9 +62,16 @@
 /* of 64 MiB: 2 x SC2336 spliced to 1920x2160 with a snapshot fits at 32M;
  * at the vendor's 33M the snapshot fails */
 #define OPENIPC_OSMEM		"32M"
+#elif defined(CONFIG_XM8536D)
+/* of 256 MiB: the vendor's own (NBD88X09S-KL), not measured: the NVR has no
+ * encoder, so the stream and snapshot measurement does not apply */
+#define OPENIPC_OSMEM		"136M"
 #elif defined(CONFIG_TARGET_XM8520D)
 /* of 128 MiB (LM boards) or 256 MiB (MH): the vendor's own on the LM */
 #define OPENIPC_OSMEM		"68M"
+#elif defined(CONFIG_XM8536E)
+/* of 256 MiB: the vendor's own (NBD88X16S-KL-V3), not measured, as above */
+#define OPENIPC_OSMEM		"145M"
 #elif defined(CONFIG_TARGET_XM8521DV200)
 /* of 256 MiB: the vendor's own */
 #define OPENIPC_OSMEM		"100M"
