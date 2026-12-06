@@ -109,3 +109,10 @@ __pycache__
 /output/
 # The vendor boot stages build.sh packs
 !/openipc/*.bin
+
+# The OpenIPC layer, laid over this tree by build.sh from shared/ on the
+# openipc branch: edit it there, not here
+/common/openipc.c
+/include/openipc.h
+/include/configs/openipc-common.h
+/openipc/common.config

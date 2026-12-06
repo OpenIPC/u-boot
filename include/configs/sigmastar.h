@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
  * SigmaStar: memory map, console and timer. The environment and
- * the rest of the OpenIPC configuration come from openipc-common.h.
+ * the rest of the OpenIPC configuration come from openipc-sigmastar.h.
  */
 
 #ifndef __SIGMASTAR_H_CONFIG
@@ -42,6 +42,6 @@
 /* PIU timer 0, read by timer_read_counter() */
 #define CONFIG_SYS_TIMER_RATE		SS_XTAL_HZ
 
-#include "openipc-common.h"
+#include "openipc-sigmastar.h"
 
 #endif
