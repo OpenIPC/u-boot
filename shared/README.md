@@ -26,8 +26,9 @@ fragments.
    `openipc-common.h`. A family sets them in its own header on its own branch
    (`include/configs/openipc-<family>.h`, or the SoC's config header), then
    includes `openipc-common.h` last.
-2. **A new parameter gets its default here.** A shared change then never
-   needs a matching change on thirteen branches.
+2. **A new parameter gets its default in the shared header**, and a line in
+   the list at its top. A shared change then never needs a matching change
+   on thirteen branches.
 
 Code that only one family can use (an image format, a first stage's layout)
 belongs on that family's branch, behind one of the hooks: `OPENIPC_UBWRITE`,

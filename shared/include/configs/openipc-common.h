@@ -13,7 +13,7 @@
  * has to change with it.
  *
  * Required:
- *   OPENIPC_VENDOR        the vendor variable, e.g. "hisilicon"
+ *   OPENIPC_VENDOR        the vendor variable, the family's name
  *   OPENIPC_BASEADDR      where kernels and images are loaded
  *   OPENIPC_SFC           the flash's MTD name in the kernel (mtdparts=);
  *                         or OPENIPC_SFC_NOR and OPENIPC_SFC_NAND, where
@@ -453,11 +453,11 @@
 	"echo \"*** The firmware on ${medium} did not boot: staying at the prompt ***\"; fi\0"
 
 /* A write of ${filesize} bytes from ${baseaddr} to the eMMC block <blk>,
- * at most <max> bytes */
+ * at most <max> bytes. A write that fails is the command's result. */
 #define OPENIPC_MMC_WRITE(what, blk, max) \
 	"if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(max) "; then " \
 	"setexpr mmcblks ${filesize} + 0x1ff; setexpr mmcblks ${mmcblks} / 0x200; " \
-	"mmc dev " __stringify(OPENIPC_EMMC_DEV) " && mmc write ${baseaddr} " __stringify(blk) " ${mmcblks}; setenv mmcblks; " \
+	"mmc dev " __stringify(OPENIPC_EMMC_DEV) " && mmc write ${baseaddr} " __stringify(blk) " ${mmcblks} && setenv mmcblks; " \
 	"else echo " what ": ${filesize} bytes do not fit, nothing written; fi"
 
 #define OPENIPC_ENV_MEDIUM \

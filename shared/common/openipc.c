@@ -949,7 +949,7 @@ static int firmware_scan_mmc(void) {
  * The environment's area on the eMMC: 0 blank (one byte value all over, as
  * erased or never written), 1 an environment (its CRC holds), -1 anything
  * else or unreadable. A board's own firmware may have its own layout there
- * (the MaixCAM2's has its ATF or DDR parameters at 0xc0000).
+ * (ATF or DDR parameters at 0xc0000, on one).
  */
 static int mmc_env_area(struct mmc *mmc) {
   struct blk_desc *desc = mmc_get_blk_desc(mmc);
@@ -1050,6 +1050,13 @@ int firmware_scan(void) {
 
   scan_spi_device(flash, &kernel_off, &rootfs_off, &kernel_size, &rootfs_size);
 
+  /* A size the chip cannot hold is a damaged header's: no partition list
+   * is made from it, and the firmware counts as broken */
+  if (rootfs_off && rootfs_size > flash->size - rootfs_off) {
+    printf("RootFS at 0x%08lx: %lldk do not fit the flash\n", rootfs_off, rootfs_size / 1024);
+    rootfs_off = 0;
+  }
+
   /*
    * Fixed slots -- the rootfs at the 2 or 3 MiB slot boundary after the
    * kernel, or nothing found to say otherwise -- get the slots' sizes, so the
@@ -1061,7 +1068,7 @@ int firmware_scan(void) {
    * The 10 MiB rootfs slot is the 3 MiB kernel slot's (the ultimate pair,
    * rootfs at 0x350000; ur moves a large rootfs there before it writes). A
    * rootfs over 5 MiB behind the 2 MiB kernel slot is a packed image that
-   * outgrew the lite slot -- hi3516cv6xx ultimate on 16 MiB, 7104k at
+   * outgrew the lite slot -- an ultimate image on 16 MiB, 7104k at
    * 0x250000 -- and keeps the size found: rounding it up to 10 MiB moved
    * rootfs_data from 0x940000 to 0xc50000, away from the settings there.
    */
