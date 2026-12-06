@@ -499,8 +499,9 @@ static int phy_present(const char *devname, unsigned int phyaddr)
  * has it at 1 on HiSilicon's demo board and at 2 on Xiongmai's NBD8025R,
  * whose stock U-Boot and kernel both say so. When nothing answers at the
  * configured address, look for the PHY on the port's bus. Address 0 goes
- * last, as many PHYs also answer there as a broadcast address, and an
- * address another port on the same bus is configured for is left to it.
+ * last, as many PHYs also answer there as a broadcast address. A bus that
+ * another port uses too (use_mdio) is not scanned: a PHY found there could
+ * be that port's, so such a board has to name its addresses in phy_addr.
  */
 static int higmac_find_phy(struct higmac_netdev_local *ld)
 {
@@ -510,16 +511,19 @@ static int higmac_find_phy(struct higmac_netdev_local *ld)
 	if (phy_present(info->mii_name, info->phy_addr))
 		return 1;
 
+	for (j = 0; j < CONFIG_GMAC_NUMS; j++) {
+		if (j != ld->index &&
+		    !strcmp(g_higmac_board_info[j].mii_name, info->mii_name)) {
+			printf("ETH%d: no PHY at %s address %d; %s is shared, "
+			       "set phy_addr\n", ld->index, info->mii_name,
+			       info->phy_addr, info->mii_name);
+			return 0;
+		}
+	}
+
 	for (i = 1; i <= PHY_MAX_ADDR; i++) {
 		addr = i % PHY_MAX_ADDR;
-		for (j = 0; j < CONFIG_GMAC_NUMS; j++) {
-			if (j != ld->index &&
-			    g_higmac_board_info[j].phy_addr == addr &&
-			    !strcmp(g_higmac_board_info[j].mii_name,
-				    info->mii_name))
-				break;
-		}
-		if (j < CONFIG_GMAC_NUMS || !phy_present(info->mii_name, addr))
+		if (!phy_present(info->mii_name, addr))
 			continue;
 
 		printf("ETH%d: no PHY at %s address %d, found one at %d\n",
