@@ -481,6 +481,61 @@ static int phy_detected(const char *devname, unsigned int phyaddr, u32* phy_id)
 	return 1;
 }
 
+static int phy_present(const char *devname, unsigned int phyaddr)
+{
+	u16 id1 = 0;
+	u16 id2 = 0;
+
+	if (miiphy_read(devname, phyaddr, MII_PHYSID1, &id1) != 0 ||
+	    miiphy_read(devname, phyaddr, MII_PHYSID2, &id2) != 0)
+		return 0;
+
+	return !((id1 == 0xffff && id2 == 0xffff) || (id1 == 0 && id2 == 0) ||
+		 (id1 == 0 && id2 == 0xffff) || (id1 == 0xffff && id2 == 0));
+}
+
+/*
+ * One SoC's boards strap the PHY at different MDIO addresses: Hi3536CV100
+ * has it at 1 on HiSilicon's demo board and at 2 on Xiongmai's NBD8025R,
+ * whose stock U-Boot and kernel both say so. When nothing answers at the
+ * configured address, look for the PHY on the port's bus. Address 0 goes
+ * last, as many PHYs also answer there as a broadcast address. A bus that
+ * another port uses too (use_mdio) is not scanned: a PHY found there could
+ * be that port's, so such a board has to name its addresses in phy_addr.
+ */
+static int higmac_find_phy(struct higmac_netdev_local *ld)
+{
+	struct higmac_board_info *info = &g_higmac_board_info[ld->index];
+	int i, j, addr;
+
+	if (phy_present(info->mii_name, info->phy_addr))
+		return 1;
+
+	for (j = 0; j < CONFIG_GMAC_NUMS; j++) {
+		if (j != ld->index &&
+		    !strcmp(g_higmac_board_info[j].mii_name, info->mii_name)) {
+			printf("ETH%d: no PHY at %s address %d; %s is shared, "
+			       "set phy_addr\n", ld->index, info->mii_name,
+			       info->phy_addr, info->mii_name);
+			return 0;
+		}
+	}
+
+	for (i = 1; i <= PHY_MAX_ADDR; i++) {
+		addr = i % PHY_MAX_ADDR;
+		if (!phy_present(info->mii_name, addr))
+			continue;
+
+		printf("ETH%d: no PHY at %s address %d, found one at %d\n",
+		       ld->index, info->mii_name, info->phy_addr, addr);
+		info->phy_addr = addr;
+		return 1;
+	}
+
+	printf("ETH%d: no PHY on %s\n", ld->index, info->mii_name);
+	return 0;
+}
+
 static int phy_fixup(const char *devname, unsigned int phyaddr, enum if_mode phymode)
 {
 	u32 phy_id = 0;
@@ -973,17 +1028,18 @@ static int higmac_init(struct eth_device *dev, struct bd_info *bd)
 {
 	struct higmac_netdev_local *ld = (struct higmac_netdev_local *)dev->priv;
 	char *mii_devname = g_higmac_board_info[ld->index].mii_name;
-	int phy_addr = g_higmac_board_info[ld->index].phy_addr;
 	enum if_mode phy_intf = g_higmac_board_info[ld->index].phy_intf;
-	u32 phy_id = 0;
+	int phy_addr;
 	int ret;
 
 	higmac_hw_init();
 
 	/* init once to save time */
 	if (!ld->initalized) {
-		if (!phy_detected(mii_devname, phy_addr, &phy_id))
+		if (g_higmac_board_info[ld->index].phy_addr == INVALID_PHY_ADDR ||
+		    !higmac_find_phy(ld))
 			return -1;
+		phy_addr = g_higmac_board_info[ld->index].phy_addr;
 
 		miiphy_reset(mii_devname, phy_addr);
 
