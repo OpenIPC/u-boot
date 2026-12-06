@@ -48,17 +48,28 @@ definitions do not link).
 
 ## State
 
-This is the first step: the unified files. No family's branch or build uses
-them yet; each still builds from its own copies. Checked by laying them over
-`openipc-rockchip` (rv1106, rv1126; NOR and NAND) and `openipc-hisilicon`
-(hi3516cv300, hi3516ev300, gk7205v200; NOR and NAND; hi3516cv610 NOR), with
-the family parameters moved to the family's header: all build, the default
-environment differs only where a fix arrives, and hi3516cv300 passes the CI
-smoke test (two boots in qemu-bench). In qemu-bench too, on hi3516cv300 NOR:
-a saved environment holding the retired `altbootcmd` and `ubwrite` gets
-today's on the next boot while an edited `ukwrite` stays; and the scan finds
-a kernel and a squashfs in the flash and takes the rootfs size from
-`bytes_used`.
+`openipc-sigmastar` is the first family to build this way
+(OpenIPC/u-boot#278): its branch has no copy of these files, its `build.sh`
+lays `shared/` over the tree, and its parameters are in
+`include/configs/openipc-sigmastar.h`. All 52 of its images build; the
+default environments differ from the branch's own only where a fix arrives;
+in qemu-bench ten of its machines take over an environment the earlier build
+saved, replace the retired commands once and keep it; and ssc378de on an
+empty flash fetches its firmware and boots it to the login as the released
+U-Boot does.
+
+The other families still build from their own copies. The files were also
+laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND),
+`openipc-hisilicon` (hi3516cv300, hi3516ev300, gk7205v200; NOR and NAND;
+hi3516cv610 NOR) and the rk35xx branch (rk3568, eMMC, mainline 2026.10), with
+the family parameters moved to the family's header: all build, and
+hi3516cv300 passes the CI smoke test (two boots in qemu-bench). In qemu-bench
+on hi3516cv300 and rv1106: the scan, the retired commands' replacement, the
+checked NOR and NAND writes, SD recovery on NAND, the recovery script past
+the boot limit, a missing server's cost, and the network console.
+
+Not built: the other nine families, MIPS (ingenic) among them. Nothing was
+run on a camera.
 
 What the unified files bring to a family that lacked it:
 
