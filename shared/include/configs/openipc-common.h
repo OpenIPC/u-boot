@@ -35,6 +35,10 @@
  *                         it is written, where the medium's does not fit
  *   OPENIPC_RETIRED_EXTRA the family's own commands that an earlier build
  *                         saved and this one replaced, "name=value\0"...
+ *   OPENIPC_BOOTLIMIT     the boot limit; 0 on a model whose boot counter
+ *                         cannot work (nothing keeps the count across a
+ *                         reset, or nothing can clear it): altbootcmd
+ *                         then never runs                                 2
  *   OPENIPC_RAM_MAX_SIZE  how far openipc_ram_size() probes for DRAM
  *                                                       PHYS_SDRAM_1_SIZE
  *   OPENIPC_STALE_MTDIDS  a saved mtdids value of an earlier U-Boot that
@@ -140,6 +144,15 @@
 
 #ifndef OPENIPC_ENV_EXTRA
 #define OPENIPC_ENV_EXTRA ""
+#endif
+
+/*
+ * The boot limit: starts without the firmware clearing the boot counter
+ * before altbootcmd runs in bootcmd's place. 0 where the counter cannot
+ * work, which U-Boot takes for no limit.
+ */
+#ifndef OPENIPC_BOOTLIMIT
+#define OPENIPC_BOOTLIMIT 2
 #endif
 
 /*
@@ -395,7 +408,7 @@
 	"ub=${source} ${baseaddr} ${ubfile} && run ubwrite\0" \
 	"uk=if ${source} ${baseaddr} uImage.${soc}; then run ukwrite; elif ${source} ${baseaddr} fitImage.${soc}; then run ukwrite; fi\0" \
 	"ur=${source} ${baseaddr} ${urfile} && run urwrite\0" \
-	"bootlimit=2\0" \
+	"bootlimit=" __stringify(OPENIPC_BOOTLIMIT) "\0" \
 	"altbootcmd=" OPENIPC_ALTBOOTCMD "\0" \
 	OPENIPC_RECOVERY
 
@@ -614,11 +627,20 @@
 #ifndef OPENIPC_RETIRED_MEDIUM
 #define OPENIPC_RETIRED_MEDIUM ""
 #endif
+/* A model without a boot limit: the 2 an earlier build saved goes too.
+ * Any other limit someone set stays. */
+#if OPENIPC_BOOTLIMIT == 0
+#define OPENIPC_RETIRED_BOOTLIMIT "bootlimit=2\0"
+#else
+#define OPENIPC_RETIRED_BOOTLIMIT ""
+#endif
+
 #ifndef OPENIPC_RETIRED_EXTRA
 #define OPENIPC_RETIRED_EXTRA ""
 #endif
 #define OPENIPC_RETIRED_ENV \
-	OPENIPC_RETIRED_COMMON OPENIPC_RETIRED_MEDIUM OPENIPC_RETIRED_EXTRA
+	OPENIPC_RETIRED_COMMON OPENIPC_RETIRED_MEDIUM OPENIPC_RETIRED_BOOTLIMIT \
+	OPENIPC_RETIRED_EXTRA
 
 /*
  * Boot logo (CONFIG_OPENIPC_BOOTLOGO, which the SoC family's bootlogo
