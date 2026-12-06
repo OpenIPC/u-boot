@@ -26,7 +26,9 @@ overlay_shared() {
         tar -C "${OPENIPC_SHARED}" -cf - common include openipc | tar -xf -
     else
         ref=${OPENIPC_SHARED_REF:-openipc}
-        git fetch -q --depth 1 origin "${ref}" || return 1
+        # Not --depth 1: in a full clone that would mark the fetched commit
+        # as where history ends. The openipc branch is small.
+        git fetch -q origin "${ref}" || return 1
         echo "OpenIPC layer: ${ref} at $(git rev-parse FETCH_HEAD)"
         git archive FETCH_HEAD shared/common shared/include shared/openipc |
             tar -xf - --strip-components=1
