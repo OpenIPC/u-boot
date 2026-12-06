@@ -82,10 +82,11 @@
 
 /*
  * GPIO pads 9-14 carry the flash bus on the older SoCs. Not on the V200
- * cameras: their vendor U-Boots and kernels never mux them for the flash,
- * and set pad 14 (pad 12 on the XM232) to 0 in board_init.
+ * cameras, nor on the DVR and NVR chips (XM8520D, XM8536D, XM8521DV200,
+ * XM8536E): their vendor U-Boots never mux them for the flash, and the
+ * cameras' set pad 14 (pad 12 on the XM232) to 0 in board_init.
  */
-#if !defined(CONFIG_XM_V200) || defined(CONFIG_TARGET_XM8521DV200)
+#if !defined(CONFIG_XM_V200) && !defined(CONFIG_TARGET_XM8520D)
 #define XMSFC_MUX_PADS
 #define PAD_FIRST		9
 #define PAD_LAST		14
