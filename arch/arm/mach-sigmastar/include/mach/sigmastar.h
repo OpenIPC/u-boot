@@ -135,6 +135,7 @@
 void ss_miu_flush(void);
 unsigned int ss_fsp_bank(void);
 void ss_set_mem_env(void);
+unsigned long ss_keep_base(void);
 int ms_sdmmc_initialize(void);
 #endif
 
