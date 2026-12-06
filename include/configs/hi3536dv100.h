@@ -72,9 +72,17 @@
 /* HIETH driver */
 #ifdef CONFIG_NET_HISFV300
 #define HISFV_RESET_PHY_BY_CRG
+/*
+ * The up port's PHY is the chip's internal FE PHY, which talks MII only,
+ * as in the SDK's hi3536dv100.h and the Xiongmai NBD8016R-PL-V2's kernel
+ * (femac phy-mode "mii", PHY at 1). INNER_PHY clocks it, takes it out of
+ * reset and gives it its MDIO address; a board strapped for an external
+ * PHY (MISC_CTRL25 bit 5) skips that in the driver.
+ */
+#define INNER_PHY
 #define HISFV_MII_MODE              0
 #define HISFV_RMII_MODE             1
-#define HIETH_MII_RMII_MODE_U       HISFV_RMII_MODE
+#define HIETH_MII_RMII_MODE_U       HISFV_MII_MODE
 #define HIETH_MII_RMII_MODE_D       HISFV_RMII_MODE
 #define HISFV_PHY_U                 1
 #define HISFV_PHY_D                 2
