@@ -39,7 +39,11 @@
 /* The OpenIPC environment (include/configs/openipc-common.h) */
 #define OPENIPC_BASEADDR		0x01000000
 /* The vendor kernel's console is the FIQ debugger's, on UART2 */
-#define OPENIPC_CONSOLE			"ttyFIQ0,115200"
+#define OPENIPC_CONSOLE			"ttyFIQ0,1500000"
+/* The console's 1500000 (CONFIG_BAUDRATE) has to be in the table for
+ * `setenv baudrate` to go back to it, beside the usual rates */
+#define CONFIG_SYS_BAUDRATE_TABLE	{ 9600, 19200, 38400, 57600, 115200, \
+					  230400, 460800, 921600, 1500000 }
 
 #ifdef CONFIG_ENV_IS_IN_NAND
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
