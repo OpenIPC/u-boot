@@ -1,2 +1,39 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 #include "rv1126-u-boot.dtsi"
+
+/*
+ * The NAND image starts U-Boot through Rockchip's OP-TEE (rkbin
+ * bin/rv11/rv1126_tee_ta_v2.16.bin, openipc/), as the vendor's SPL does:
+ * the SPL loads it at 0x08400000 and jumps to it with U-Boot's entry in lr,
+ * and it returns there in the normal world. The vendor kernel needs it for
+ * PSCI (the secondary CPUs, reset), and dies on its first SMC without it.
+ * The NOR image has no room for it (256 KiB).
+ */
+&binman {
+	fit {
+		images {
+			optee {
+				description = "OP-TEE";
+				type = "firmware";
+				os = "tee";
+				arch = "arm";
+				compression = "lzma";
+				load = <0x08400000>;
+				entry = <0x08400000>;
+
+				blob {
+					filename = "openipc/rv1126_tee_ta_v2.16.bin";
+					compress = "lzma";
+				};
+			};
+		};
+
+		configurations {
+			conf {
+				description = "OpenIPC U-Boot through OP-TEE";
+				firmware = "optee";
+				loadables = "uboot";
+			};
+		};
+	};
+};

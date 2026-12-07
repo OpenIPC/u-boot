@@ -61,3 +61,14 @@ CONFIG_CMD_FAT=y
 # CONFIG_SPL_CLK is not set
 # CONFIG_SPL_SYSRESET is not set
 CONFIG_SYS_SPI_U_BOOT_OFFS=0x1a800
+
+# The CPU and NPU supplies are PWM regulators on the 38x38 camera boards:
+# set to their boot voltage before Linux (arch/arm/dts/rv1126-openipc-nand.dts)
+CONFIG_PWM_ROCKCHIP=y
+CONFIG_REGULATOR_PWM=y
+
+# The NAND image's SPL starts U-Boot through OP-TEE (rv1126-openipc-nand-
+# u-boot.dtsi), and U-Boot keeps OP-TEE's memory out of the kernel's
+# (board/rockchip/rv11xx/rv11xx.c, ft_board_setup)
+CONFIG_SPL_OPTEE_IMAGE=y
+CONFIG_OF_BOARD_SETUP=y

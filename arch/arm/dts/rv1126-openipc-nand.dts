@@ -9,6 +9,37 @@
 	model = "OpenIPC RV1126";
 	compatible = "openipc,rv1126", "rockchip,rv1126";
 
+	/*
+	 * The CPU and NPU/VEPU supplies are PWM regulators on this board
+	 * (Rockchip's rv1109-38-v10-spi-nand, the EB-RV1126-BC-191). The
+	 * kernel's pwm-regulator takes the PWM as it finds it, so it has to be
+	 * running at the boot voltage before Linux starts: with the PWM still
+	 * off, the kernel's first change leaves the CPU short of voltage and it
+	 * hangs as the regulators probe. 825 mV is what the vendor U-Boot sets
+	 * (regulator-init-microvolt, as in the kernel's devicetree).
+	 */
+	vdd_arm: vdd-arm {
+		compatible = "pwm-regulator";
+		pwms = <&pwm0 0 5000 1>;
+		regulator-name = "vdd_arm";
+		regulator-min-microvolt = <720000>;
+		regulator-max-microvolt = <1000000>;
+		regulator-init-microvolt = <825000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	vdd_logic: vdd-logic {
+		compatible = "pwm-regulator";
+		pwms = <&pwm1 0 5000 1>;
+		regulator-name = "vdd_logic_npu_vepu";
+		regulator-min-microvolt = <720000>;
+		regulator-max-microvolt = <880000>;
+		regulator-init-microvolt = <825000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
 	aliases {
 		serial2 = &uart2;
 		spi0 = &sfc;
@@ -59,5 +90,13 @@
 &sdmmc {
 	bus-width = <4>;
 	cap-sd-highspeed;
+	status = "okay";
+};
+
+&pwm0 {
+	status = "okay";
+};
+
+&pwm1 {
 	status = "okay";
 };
