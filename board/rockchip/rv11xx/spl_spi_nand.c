@@ -9,7 +9,11 @@
  * mainline's drivers/mtd/nand/spi/core.c issues them): PAGE READ (0x13,
  * a 24-bit row) into the cache, GET FEATURE (0x0f) on the status register
  * (0xc0: bit 0 busy, bits 5:4 ECC: 2 uncorrectable), READ FROM CACHE
- * (0x03, a 16-bit column, a dummy byte). The geometry is the 2 KiB page,
+ * (0x03, a 16-bit column, a dummy byte). The ECC field is the one place
+ * the parts differ: XTX's C series (the XT26G02C) counts the corrected
+ * bits in all four of bits 7:4, 1111b uncorrectable, so 0110b (six
+ * corrected) would read as "uncorrectable" in the 5:4 decode and 1111b as
+ * "corrected"; READ ID (0x9f) tells them apart. The geometry is the 2 KiB page,
  * 64-page block of the RV11xx cameras' parts (Winbond W25N01GV, GigaDevice,
  * XTX, ...). A block is bad when the first byte of its first page's spare
  * area (column 2048) is not 0xff, the factory marker.
@@ -32,8 +36,32 @@
 #define STATUS_BUSY		BIT(0)
 #define STATUS_ECC_MASK		(3 << 4)
 #define STATUS_ECC_UNCOR	(2 << 4)
+#define CMD_READ_ID		0x9f
+#define MFR_XTX			0x0b
+#define XTX_ECC_UNCOR		0xf
 
 static struct spi_slave *spinand;
+/* ECCS[3:0] in bits 7:4, 1111b uncorrectable (XTX's C series) */
+static bool spinand_eccs4;
+
+static bool spinand_uncorrectable(u8 sr)
+{
+	if (spinand_eccs4)
+		return (sr >> 4) == XTX_ECC_UNCOR;
+	return (sr & STATUS_ECC_MASK) == STATUS_ECC_UNCOR;
+}
+
+/* READ ID: an address byte, then the maker and device IDs */
+static int spinand_read_id(u8 id[2])
+{
+	struct spi_mem_op op =
+		SPI_MEM_OP(SPI_MEM_OP_CMD(CMD_READ_ID, 1),
+			   SPI_MEM_OP_NO_ADDR,
+			   SPI_MEM_OP_DUMMY(1, 1),
+			   SPI_MEM_OP_DATA_IN(2, id, 1));
+
+	return spi_mem_exec_op(spinand, &op);
+}
 
 static int spinand_status(u8 *sr)
 {
@@ -69,7 +97,7 @@ static int spinand_load_page(u32 row)
 			return -ETIMEDOUT;
 	} while (sr & STATUS_BUSY);
 
-	return (sr & STATUS_ECC_MASK) == STATUS_ECC_UNCOR ? -EBADMSG : 0;
+	return spinand_uncorrectable(sr) ? -EBADMSG : 0;
 }
 
 static int spinand_read_cache(u32 col, void *buf, u32 len)
@@ -165,6 +193,7 @@ static int spl_spi_nand_load_image(struct spl_image_info *spl_image,
 	};
 	struct image_header *header;
 	struct udevice *bus;
+	u8 id[2];
 	int ret;
 
 	ret = _spi_get_bus_and_cs(0, 0, 50000000, SPI_MODE_0,
@@ -174,6 +203,10 @@ static int spl_spi_nand_load_image(struct spl_image_info *spl_image,
 		printf("SPI NAND: no SPI slave (%d)\n", ret);
 		return ret;
 	}
+	/* XTX's A and B series (0xe1-0xf2) keep their ECC field in 5:2 */
+	if (!spinand_read_id(id))
+		spinand_eccs4 = id[0] == MFR_XTX && id[1] >= 0x11 &&
+				id[1] <= 0x13;
 	header = spl_get_load_buffer(-sizeof(*header), SPINAND_PAGE);
 	if (spinand_read(&load, 0, SPINAND_PAGE, header) != SPINAND_PAGE)
 		return -EIO;
