@@ -21,7 +21,7 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 | --- | --- | --- |
 | RV1106 / RV1103 (Cortex-A7, 64-256 MiB in package) | `rv1106`, `rv1103` (NOR and NAND images) | qemu-bench `-M rv1106`: SPL, U-Boot, env across reset, Ethernet, SD, recovery; **no silicon** |
 | RV1103B / RV1106B (Cortex-A7, 64 MiB in package, peripherals from 0x20000000) | `rv1103b` (NOR and NAND images) | qemu-bench `-M rv1103b`: the same checks; **no silicon** |
-| RV1126 / RV1109 (4 / 2 Cortex-A7, DDR3 up to 2 GiB) | `rv1126`, `rv1109` (NOR and NAND images) | qemu-bench `-M rv1126`: SPL, U-Boot, env across reset, Ethernet, SD, recovery; **no silicon** |
+| RV1126 / RV1109 (4 / 2 Cortex-A7, DDR3 up to 2 GiB) | `rv1126`, `rv1109` (NOR and NAND images) | qemu-bench `-M rv1126`: SPL, U-Boot, env across reset, Ethernet, SD, recovery; **silicon**: the NAND image on an Ebaina EB-RV1126-BC-191 (below) |
 
 `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
 (default environment, `common/openipc.c`, env compatibility, the NOR and
@@ -71,6 +71,13 @@ Patched mainline files:
   RV1126's;
 - `tools/rkcommon.c`: mkimage's `rv1126` entry (`110B`, header v1), from
   v2023.04;
+- `drivers/mtd/nand/spi/xtx.c`: XTX's XT26G02C (0b 12), the
+  EB-RV1126-BC-191's SPI NAND, written from its datasheet (Rev 1.8):
+  mainline's `xtx.c` has the A and D series only, whose ECC fields differ.
+  The C series counts corrected bits in status bits 7:4 (1111b
+  uncorrectable); the spare is 128 bytes, 0x40-0x73 the parity (the vendor
+  U-Boot and kernel say 64). The SPL's loader reads the ID to decode that
+  field (`board/rockchip/rv11xx/spl_spi_nand.c`);
 - `drivers/mtd/nand/spi/gigadevice.c`: the GD5F2GQ4UExxG (0xd2), from later
   mainline (the RV1109 camera's SPI NAND);
 - `drivers/gpio/rk_gpio.c`: v2024.01's, which drives the v2 GPIO banks
@@ -238,7 +245,10 @@ The same boot chain and OpenIPC layout, with these differences.
 - **U-Boot at 0x600000**, as mainline and the vendor have it. The SPL runs
   at 0, and its stack, BSS and heap are as on the RV1106.
 - **Console**: UART2 M1 at 0xff570000, whose pins mainline's
-  `board_debug_uart_init` sets. The kernel's console is `ttyFIQ0,115200`.
+  `board_debug_uart_init` sets, at 1500000 like the vendor's DDR blob,
+  SPL, U-Boot and kernel (`openipc/rv1126_config`), so one terminal
+  setting covers the whole boot. The kernel's console is
+  `ttyFIQ0,1500000`.
 - **Clocks**: the CRU takes the GPLL from the PMU CRU, so both CRUs and
   both GRFs are pre-relocation devices.
 - **Reset**: `GLB_SRST_FST`, CRU 0xff490408.
@@ -258,3 +268,26 @@ Checked on qemu-bench `-M rv1126` (1 GiB, the 256 MiB GD5F2GQ4UB model):
 two boots with the env kept, `osmem=1024M`, DHCP/TFTP and `fatload` from
 the card (CRC32), `script.txt` recovery, and the PHY reset released
 (GPIO3 C5 an output, high).
+
+On silicon, an Ebaina EB-RV1126-BC-191 (RV1126, 1 GiB DDR3, XTX XT26G02C
+256 MiB SPI NAND, RMII PHY at 0; its vendor DT is Rockchip's
+`rv1109-38-v10-spi-nand`). The NAND image from cold power-on and from
+`reset`:
+
+- the DDR blob trains the DDR3 (BW=32 Col=10 Bk=8 Row=15, 924 MHz);
+- the SPL loads `u-boot.itb` from SPI NAND;
+- U-Boot sees 1 GiB, from the blob's ATAGs;
+- the environment is kept across reset;
+- ping and TFTP work over the RMII PHY.
+
+The vendor's ID block is the same format (`0ff0aa55`, RC4 off, init at
+sector 4, `110B`), but the vendor keeps it at blocks 1, 3 and 5, with its
+GPT in block 0. Reads through `xtx.c` matched the vendor U-Boot's
+byte for byte (CRC32 over the first 3 MiB). Both see the same factory
+bad blocks.
+
+Started from the vendor U-Boot (non-secure, under OP-TEE), U-Boot proper
+runs only through `bootm` of a legacy image (`-O linux -a/-e 0x600000`,
+with any DTB). That path cleans and turns off the caches. `go` leaves
+them on, and nothing is printed. The vendor clears the ATAGs before
+`bootm`, so the DRAM size then falls back to 64 MiB.
