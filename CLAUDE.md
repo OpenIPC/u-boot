@@ -10,8 +10,8 @@ and `shared/`: the OpenIPC boot layer that is the same on every family
 (`common/openipc.c`, `include/configs/openipc-common.h`,
 `openipc/common.config`), meant to be laid over a family's tree at build
 time. `shared/README.md` has its two rules (no family named in it; every new
-parameter has its default there) and its state: no family's build uses it
-yet. It contains no other bootloader sources. Each SoC family's U-Boot tree
+parameter has its default there) and its state: `openipc-sigmastar` builds
+with it, the other families do not yet. It contains no other bootloader sources. Each SoC family's U-Boot tree
 lives on its own branch:
 
 - `openipc-hisilicon`: U-Boot for HiSilicon/Goke camera SoCs. It has `build.sh`,
