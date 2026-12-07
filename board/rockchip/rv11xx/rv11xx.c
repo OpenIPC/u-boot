@@ -7,6 +7,7 @@
 #include <common.h>
 #include <dm.h>
 #include <env.h>
+#include <fdtdec.h>
 #include <init.h>
 #include <nand.h>
 #include <openipc.h>
@@ -121,6 +122,34 @@ static void rv11xx_osmem(void)
 	snprintf(buf, sizeof(buf), "%luM", (ulong)(gd->ram_size / SZ_1M));
 	env_set("osmem", buf);
 }
+
+#if defined(CONFIG_ROCKCHIP_RV1126) && defined(CONFIG_OF_BOARD_SETUP)
+/*
+ * OP-TEE's memory (the NAND image's SPL starts it at 0x08400000): its OS,
+ * TAs and shared memory, the range the vendor U-Boot keeps out of the
+ * kernel's memory banks. Here it has to be a no-map reservation: OpenIPC's
+ * mem= in the bootargs replaces the banks, and a kernel that maps it takes
+ * an abort on secure memory.
+ */
+#define RV1126_OPTEE_BASE	0x08400000
+#define RV1126_OPTEE_SIZE	0x00248000
+
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	struct fdt_memory optee = {
+		.start = RV1126_OPTEE_BASE,
+		.end = RV1126_OPTEE_BASE + RV1126_OPTEE_SIZE - 1,
+	};
+	int ret;
+
+	ret = fdtdec_add_reserved_memory(blob, "optee", &optee, NULL, 0, NULL,
+					 FDTDEC_RESERVED_MEMORY_NO_MAP);
+	if (ret)
+		printf("OP-TEE: cannot reserve its memory in the kernel's devicetree (%d)\n",
+		       ret);
+	return 0;
+}
+#endif
 
 #ifdef CONFIG_MISC_INIT_R
 int misc_init_r(void)

@@ -116,6 +116,30 @@
 		status = "disabled";
 	};
 
+	/* PWM0 and PWM1, which the 38x38 camera boards use for the CPU and
+	 * NPU/VEPU supply regulators (the board's .dts) */
+	pwm0: pwm@ff430000 {
+		compatible = "rockchip,rv1126-pwm", "rockchip,rk3328-pwm";
+		reg = <0xff430000 0x10>;
+		#pwm-cells = <3>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pwm0m0_pins>;
+		clocks = <&pmucru CLK_PWM0>, <&pmucru PCLK_PWM0>;
+		clock-names = "pwm", "pclk";
+		status = "disabled";
+	};
+
+	pwm1: pwm@ff430010 {
+		compatible = "rockchip,rv1126-pwm", "rockchip,rk3328-pwm";
+		reg = <0xff430010 0x10>;
+		#pwm-cells = <3>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&pwm1m0_pins>;
+		clocks = <&pmucru CLK_PWM1>, <&pmucru PCLK_PWM1>;
+		clock-names = "pwm", "pclk";
+		status = "disabled";
+	};
+
 	pinctrl: pinctrl {
 		compatible = "rockchip,rv1126-pinctrl";
 		rockchip,grf = <&grf>;
@@ -126,6 +150,22 @@
 
 		pcfg_pull_none: pcfg-pull-none {
 			bias-disable;
+		};
+
+		pcfg_pull_down: pcfg-pull-down {
+			bias-pull-down;
+		};
+
+		pwm0 {
+			pwm0m0_pins: pwm0m0-pins {
+				rockchip,pins = <0 RK_PB6 3 &pcfg_pull_down>;
+			};
+		};
+
+		pwm1 {
+			pwm1m0_pins: pwm1m0-pins {
+				rockchip,pins = <0 RK_PB7 3 &pcfg_pull_down>;
+			};
 		};
 
 		pcfg_pull_none_drv_level_0: pcfg-pull-none-drv-level-0 {
