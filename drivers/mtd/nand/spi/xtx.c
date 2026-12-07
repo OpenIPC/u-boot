@@ -53,14 +53,20 @@ static int xt26gxxc_ooblayout_ecc(struct mtd_info *mtd, int section,
 static int xt26gxxc_ooblayout_free(struct mtd_info *mtd, int section,
 				   struct mtd_oob_region *region)
 {
-	if (section)
+	switch (section) {
+	case 0:
+		/* byte 0 is the bad block marker */
+		region->offset = 2;
+		region->length = 62;
+		return 0;
+	case 1:
+		/* the user bytes after the parity, which the ECC does not cover */
+		region->offset = 116;
+		region->length = 12;
+		return 0;
+	default:
 		return -ERANGE;
-
-	/* byte 0 is the bad block marker */
-	region->offset = 2;
-	region->length = 62;
-
-	return 0;
+	}
 }
 
 static const struct mtd_ooblayout_ops xt26gxxc_ooblayout = {

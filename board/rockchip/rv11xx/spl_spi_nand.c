@@ -194,7 +194,7 @@ static int spl_spi_nand_load_image(struct spl_image_info *spl_image,
 	struct image_header *header;
 	struct udevice *bus;
 	u8 id[2];
-	int ret;
+	int ret, i;
 
 	ret = _spi_get_bus_and_cs(0, 0, 50000000, SPI_MODE_0,
 				  "spi_generic_drv", "spinand", &bus,
@@ -203,10 +203,21 @@ static int spl_spi_nand_load_image(struct spl_image_info *spl_image,
 		printf("SPI NAND: no SPI slave (%d)\n", ret);
 		return ret;
 	}
-	/* XTX's A and B series (0xe1-0xf2) keep their ECC field in 5:2 */
-	if (!spinand_read_id(id))
-		spinand_eccs4 = id[0] == MFR_XTX && id[1] >= 0x11 &&
-				id[1] <= 0x13;
+	/*
+	 * The ECC field's format is the chip's: without the ID, an XTX C
+	 * series' uncorrectable page would pass as good. XTX's A and B series
+	 * (0xe1-0xf2) keep their field in 5:2.
+	 */
+	for (i = 0; i < 3; i++) {
+		ret = spinand_read_id(id);
+		if (!ret)
+			break;
+	}
+	if (ret) {
+		printf("SPI NAND: no ID (%d)\n", ret);
+		return ret;
+	}
+	spinand_eccs4 = id[0] == MFR_XTX && id[1] >= 0x11 && id[1] <= 0x13;
 	header = spl_get_load_buffer(-sizeof(*header), SPINAND_PAGE);
 	if (spinand_read(&load, 0, SPINAND_PAGE, header) != SPINAND_PAGE)
 		return -EIO;
