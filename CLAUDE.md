@@ -8,8 +8,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tree is **mainline U-Boot v2022.10**, the same release as
 `openipc-hisilicon`, `openipc-xm` and `openipc-gk710x`, plus:
 
-- the OpenIPC boot layer, carried over from `openipc-xm` / `openipc-gk710x`
-  (`common/openipc.c` is the same file);
+- the OpenIPC boot layer, which is not on this branch: `build.sh` lays
+  `shared/` from the `openipc` branch over the tree (`common/openipc.c`,
+  `include/openipc.h`, `include/configs/openipc-common.h`,
+  `openipc/common.config`, all in `.gitignore`), and Fullhan's parameters
+  for it are in `include/configs/fullhan.h`;
 - the Fullhan support, written from the vendor SDKs' U-Boots (2010.06) and
   kernels (3.0.8 and 4.9.129), and from camera flash dumps.
 
@@ -20,9 +23,9 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-fullhan.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-  (default environment, `common/openipc.c`, env compatibility). It applies
-  here unchanged.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer: its
+  two rules, the default environment, what a family's branch keeps. A
+  change to it is made there, once, for every family.
 
 Adding or dropping a SoC needs both branches:
 
@@ -61,9 +64,9 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | --- | --- |
 | SoC: clocks, timer, watchdog, reset, DRAM size, GPIO, PHY-mode tag | `arch/arm/mach-fullhan/` (`ARCH_FULLHAN`; generation symbols `FULLHAN_V200`, `FULLHAN_865X`, `FULLHAN_V100`, `FULLHAN_8626`, `FULLHAN_8632`; register map in `include/mach/fullhan.h`) |
 | Board: pads, Ethernet PHY set-up, SD0, `misc_init_r` → `openipc_helper()` | `board/fullhan/fullhan/` |
-| Memory map, console, timer | `include/configs/fullhan.h`, ending in `#include "openipc-common.h"` |
+| Memory map, console, timer, the OpenIPC layer's parameters | `include/configs/fullhan.h`, ending in `#include "openipc-common.h"` |
 | Flash controller (SPI0, a DesignWare SSI with a GPIO chip select), non-DM | `drivers/spi/fh_spi.c` (`FH_SPI`), under the legacy `spi_xfer()` API: the mainline spi-nor layer drives the flash |
-| OpenIPC boot layer | `common/openipc.c`, `include/openipc.h`, `include/configs/openipc-common.h` (Fullhan values, same env commands) |
+| OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch; `misc_init_r()` calls its `openipc_helper()` |
 | Boot header data, image tool, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
@@ -136,8 +139,10 @@ tool refuses one that does not, and says how much room is left:
 | FH885x V100 (2 scripts, ramboot) | 0x6000 | 232 KiB |
 | FH8626V100, FH8632 (1 script) | 0x2000 | 248 KiB |
 
-**V200 is the tight one** (about 8 KiB to spare on ARM1176 with LTO).
-Check the build's "bytes to spare" after enabling anything.
+**V200 is the tight one** (about 3.6 KiB to spare on ARM1176 with LTO,
+with `REGEX` off to make room for the shared layer's network console).
+Check the build's "bytes to spare" after enabling anything, and after a
+change to `shared/`.
 
 The images are in CPU order: they go to flash as they are, with a
 programmer, `sf write` or SD/TFTP recovery (`ubwrite`).
@@ -212,7 +217,10 @@ bash build.sh fh8852v200      # one or more SoCs (CROSS_COMPILE defaults to arm-
 - The output is `output/u-boot-<soc>-nor.bin`, built out of tree in
   `output/build-<soc>-nor/`.
 - `.config` is `openipc/openipc_config`, then `openipc/<soc>_config`, then
-  `olddefconfig`. There are no `configs/*_defconfig` for these targets.
+  the shared layer's `openipc/common.config`, then `olddefconfig`. There
+  are no `configs/*_defconfig` for these targets.
+- `OPENIPC_SHARED_REF` builds with another revision of `shared/`,
+  `OPENIPC_SHARED` with a local checkout's `shared/`.
 - FH865x builds Thumb-2 (`SYS_THUMB_BUILD`); the ARM1176 parts cannot.
 
 ## Verification
@@ -237,7 +245,9 @@ under QEMU**.
   - TFTP recovery from a flash holding only U-Boot, to `login:`;
   - `fw_printenv` / `fw_setenv` from Linux (`/dev/mtd1 0x0 0x10000
     0x10000`);
-  - the boot limit: two `reset`s, then `altbootcmd` boots with `failsafe`.
+  - the boot limit: two `reset`s, then `altbootcmd` looks for
+    `recovery-<mac>.scr` and `recovery-<soc>.scr` on the server, its
+    output on the network console as well, and boots with `failsafe`.
 - **Not checked by QEMU, and not on silicon yet:**
   - the ramboots (FH865x, V100), and the FH8632 ROM loading U-Boot
     directly (its SDK always went through the SPL);
