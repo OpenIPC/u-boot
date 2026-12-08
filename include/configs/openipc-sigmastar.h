@@ -69,6 +69,11 @@
 #endif
 #define OPENIPC_SFC_NAND	"nand0"
 
+/* A plain make has no shared layer: say how to get it */
+#if __has_include("openipc-common.h")
 #include "openipc-common.h"
+#else
+#error "openipc-common.h is missing: build with build.sh, which brings the shared OpenIPC layer"
+#endif
 
 #endif /* __OPENIPC_SIGMASTAR_H */
