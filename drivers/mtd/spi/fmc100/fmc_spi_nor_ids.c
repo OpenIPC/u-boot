@@ -948,6 +948,30 @@ static struct spi_nor_info fmc_spi_nor_info_table[] = {
 		&spi_driver_gd25qxxx,
 	},
 
+	/* XMC 3.3V XM25QH128C */
+	{
+		"XM25QH128C", {0x20, 0x40, 0x18}, 3, _16M,  _64K, 3,
+		{
+			&read_std(0, INFINITE, 80), /* 80MHz */
+			&read_fast(1, INFINITE, 80), /* 80MHz */
+			&read_dual(1, INFINITE, 104), /* 104MHz */
+			&read_dual_addr(1, INFINITE, 104), /* 104MHz */
+			&read_quad(1, INFINITE, 104), /* 104MHz */
+			&read_quad_addr(3, INFINITE, 104), /* 104MHz */
+			0
+		},
+		{
+			&write_std(0, 256, 100), /* 100MHz */
+			&write_quad(0, 256, 80), /* 80MHz */
+			0
+		},
+		{
+			&erase_sector_64k(0, _64K, 100), /* 100MHz */
+			0
+		},
+		&spi_driver_gd25qxxx,
+	},
+
 	/* GD 3.3V GD25Q64ESIG/GD25Q64CSIG */
 	{
 		"GD25Q64XX", {0xC8, 0x40, 0x17}, 3, _8M,  _64K, 3,
