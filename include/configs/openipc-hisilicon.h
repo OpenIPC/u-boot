@@ -156,7 +156,12 @@ void hi_gpio_status(void);
 #define OPENIPC_SPI_NOR
 #endif
 
+/* A plain make has no shared layer: say how to get it */
+#if __has_include("openipc-common.h")
 #include "openipc-common.h"
+#else
+#error "openipc-common.h is missing: build with build.sh, which brings the shared OpenIPC layer"
+#endif
 
 /* Common non-environment settings */
 #if defined(CONFIG_ARCH_BSP)
