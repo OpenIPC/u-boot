@@ -35,8 +35,8 @@ CONFIG_AUTO_COMPLETE=y
 
 # The boot counter (the OpenIPC layer turns it on). The board code puts its
 # word clear of the kernel, the media pool and the ARC, and names it on the
-# kernel command line (fh_bootcount_addr()); this is where it stays on
-# FH8652, which has no such word, and FH8626V100 has its own
+# kernel command line (fh_bootcount_addr()). This value is only Kconfig's
+# due: FH8626V100, whose device tree names its word, sets its own
 CONFIG_SYS_BOOTCOUNT_ADDR=0xA1F20000
 CONFIG_OF_LIBFDT=y
 

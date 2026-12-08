@@ -136,10 +136,10 @@ int board_init(void)
  *   in the top 512 KiB (xbus_rpc loads it at 0xBFF80000, the DDR's alias).
  *   The firmware refers to nothing in the half megabyte between: the word
  *   is 256 KiB into it.
- * - FH865x: the same ARC firmware, but its load_fullhan puts a fixed 32M
- *   pool at 0xA2000000. On 128 MB and up the word is where V200's is; a
- *   64 MB FH8652 has nothing free above the kernel, so there is no word
- *   for the firmware to clear, and it stays at CONFIG_SYS_BOOTCOUNT_ADDR.
+ * - FH865x runs V200's ARC firmware, and its load_fullhan lays the pool out
+ *   as V200's does (OpenIPC/firmware#3159; before that a fixed 32M pool at
+ *   0xA2000000 ran to the end of a 64 MB FH8652's DDR): the word is where
+ *   V200's is.
  * - FH885x V100 and FH8632: the ARC takes the top 2 MB, its 64 KiB ring at
  *   the bottom, its firmware in the top megabyte and 64 KiB of its own
  *   just below that. The word is 512 KiB into the 2 MB.
@@ -150,8 +150,7 @@ static ulong fh_bootcount_addr(void)
 {
 	ulong top = FH_DDR_BASE + gd->ram_size;
 
-	if (IS_ENABLED(CONFIG_FULLHAN_V200) ||
-	    (IS_ENABLED(CONFIG_FULLHAN_865X) && gd->ram_size > SZ_64M))
+	if (IS_ENABLED(CONFIG_FULLHAN_V200) || IS_ENABLED(CONFIG_FULLHAN_865X))
 		return top - SZ_1M + SZ_256K;
 	if (IS_ENABLED(CONFIG_FULLHAN_V100) || IS_ENABLED(CONFIG_FULLHAN_8632))
 		return top - SZ_2M + SZ_512K;

@@ -269,9 +269,9 @@ under QEMU**.
   the bootargs, and `fh_bootcount_addr()` (`board/fullhan/fullhan/fullhan.c`)
   puts the word where nothing else is, by OpenIPC's `load_fullhan` and the
   ARC firmwares:
-  - V200, and FH865x with more than 64 MB: DDR top - 1 MiB + 256 KiB
-    (`0xA3F40000` on 64 MB). The media pool ends 1 MiB short of the top
-    whatever `mem=` is; the ARC's firmware (loaded at `0xBFF80000`, the
+  - V200 and FH865x: DDR top - 1 MiB + 256 KiB (`0xA3F40000` on 64 MB).
+    The media pool ends 1 MiB short of the top whatever `mem=` is (on
+    FH865x since OpenIPC/firmware#3159); the ARC's firmware (loaded at `0xBFF80000`, the
     DDR's alias), its sysinfo and audio buffers are in the top 512 KiB, and
     the firmware refers to nothing in the half megabyte between;
   - V100, FH8632: DDR top - 2 MiB + 512 KiB (`0xA3E80000`). The ARC has the
@@ -279,15 +279,12 @@ under QEMU**.
     64 KiB of its own just below that (`{0xA7EF0000, 0x10000}` at the end
     of `rtthread_arc_FH8852.bin`);
   - FH8626V100: `0xA1C20000`, below its media pool, reserved by its device
-    tree as `bootcount@a1c20000`; nothing is passed;
-  - FH8652 (64 MB FH865x): none. Its `load_fullhan` puts a fixed 32M pool
-    at `0xA2000000`, to the end of the DDR, so the word stays at
-    `0xA1F20000`, nothing clears it, and two warm boots reach the limit.
+    tree as `bootcount@a1c20000`; nothing is passed.
 
   U-Boot keeps itself out of the top 2 MiB (`board_get_usable_ram_top()`):
   relocated there, its heap would wipe the word before `autoboot` reads it.
-  The firmware clears the word only with `openipc-failsafe` in the image,
-  which only `fh8626v100_lite_defconfig` has so far.
+  The firmware clears the word with `openipc-failsafe`, which every
+  Fullhan image has from OpenIPC/firmware#3159.
 - The environment is at 0x40000, 64 KiB, as in the vendor layout and
   OpenIPC/firmware's `fw_env.config`.
 
