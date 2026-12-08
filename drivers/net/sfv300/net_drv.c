@@ -497,7 +497,11 @@ static int bspeth_send(struct eth_device *dev, void *packet, int length)
 		ints = bspeth_read_irqstatus(ld);
 	} while ((--timeout_us != 0) && ((ints & ud_bit_name(ETH_INT_TXQUE_RDY)) == 0));
 
-	bspeth_clear_irqstatus(ld, ints);
+	/*
+	 * Clear only the transmit bit: a frame that arrived meanwhile has
+	 * its RX_RDY in ints too, and clearing that loses the frame.
+	 */
+	bspeth_clear_irqstatus(ld, ints & ud_bit_name(ETH_INT_TXQUE_RDY));
 
 	if (timeout_us == 0) {
 		bspeth_error("hw tx timeout");

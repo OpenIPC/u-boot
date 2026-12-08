@@ -103,7 +103,6 @@
 * SD/MMC configuration
 *-----------------------------------------------------------------------
 */
-#define CONFIG_MISC_INIT_R
 
 /* Command line configuration */
 #define CONFIG_MENU
@@ -218,6 +217,6 @@
 
 #define SECUREBOOT_OTP_REG_BASE_ADDR_PHY            (0x10090000)
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __XM72020300_H */

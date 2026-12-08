@@ -153,6 +153,6 @@
 #define CONFIG_SYS_USB_OHCI_SLOT_NAME   "hiusb-ohci"
 #endif
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3520DV100_H */

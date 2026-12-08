@@ -96,7 +96,8 @@ changes conflict on a rebase and change mainline behaviour:
   - `nand_base.c`, `mtd.h`, `rawnand.h` and `spi_flash.h` gain the vendor
     fields and IDs.
   - `cmd/gpio.c` gets the legacy `gpio status`.
-  - `cmd/net.c`, `mmc_boot.c`, `vsprintf.c`, `include/common.h`,
+  - `cmd/net.c` (its `tftp` alias is the shared layer's now), `mmc_boot.c`,
+    `vsprintf.c`, `include/common.h`,
     `arch/arm/lib/reset.c` and `mach-types.h` carry small vendor hooks.
   - `env/Kconfig` lets `ENV_IS_IN_SPI_FLASH` depend on `FMC ||
     HISFC350_SPI_NOR`, not on DM SPI.
@@ -116,7 +117,7 @@ Most SoCs bypass mainline's DM SPI/MTD stack:
   differences are `#ifdef CONFIG_TARGET_<SOC>` blocks in `fmc_common.h`.
 - **The Ethernet MACs** are legacy non-DM drivers.
 - **Kernels are booted with ATAGs**, not a DTB (`CONFIG_SUPPORT_PASSING_ATAGS`
-  in `openipc-common.h`).
+  in `openipc-hisilicon.h`).
 
 When a new die differs from a supported one, extend the tree's driver with
 `#ifdef CONFIG_TARGET_<SOC>`. Do not import the SDK's duplicate copy. The
@@ -197,14 +198,24 @@ image, because flashing one overwrites env and bricks the camera.
 This is the code with no SDK or mainline counterpart, and most changes touch
 it.
 
-- `include/configs/openipc-common.h` is the **only** place that defines the
-  default env: bootcmd, bootargs, the `ub`/`uk`/`ur`/`fwupd` update commands,
-  `altbootcmd`, NOR/NAND mtdparts and `baseaddr`/`osmem` per family. Per-SoC
-  headers include it last and may override only `OPENIPC_*` macros. They must
-  never define `CONFIG_EXTRA_ENV_SETTINGS`, `CONFIG_BOOTARGS` or
-  `CONFIG_BOOTCOMMAND`.
+- **The OpenIPC layer is not on this branch.** `common/openipc.c`,
+  `include/openipc.h`, the default environment in
+  `include/configs/openipc-common.h` and the options they need in
+  `openipc/common.config` are the one copy every SoC family shares: `shared/`
+  on the `openipc` branch (`git show origin/openipc:shared/README.md`).
+  `build.sh` lays it over this tree before it builds and appends
+  `common.config` after a SoC's fragments. Change it there; the overlaid
+  files are in `.gitignore`, and `OPENIPC_SHARED=<dir>` builds with a local
+  copy.
+- `include/configs/openipc-hisilicon.h` is this family's side: its settings
+  (ATAGs, the NOR environment's place, the init RAM, `VENDOR`) and the
+  shared environment's parameters (`OPENIPC_BASEADDR`, `OPENIPC_OSMEM`,
+  `OPENIPC_CONSOLE`, `OPENIPC_SFC_NOR`/`_NAND`, ...). Per-SoC headers define
+  `OPENIPC_*` overrides and include it last. They must never define
+  `CONFIG_EXTRA_ENV_SETTINGS`, `CONFIG_BOOTARGS` or `CONFIG_BOOTCOMMAND`.
 - `common/openipc.c` holds the OpenIPC boot logic, entered from each board's
-  `misc_init_r()` via `openipc_helper()`:
+  `misc_init_r()` via `openipc_helper()` (`MISC_INIT_R` is set by
+  `common.config`):
   - **NOR**: `firmware_scan()` locates the kernel and squashfs, then sets
     `kernaddr`/`kernsize` and rebuilds `mtdparts`.
   - **NAND**: it attaches UBI and requires a UBIFS `rootfs` volume holding
@@ -212,8 +223,9 @@ it.
   - **Broken firmware**: the scan sets `bootfail`, and `firmware_recovery()`
     tries SD/USB.
   - **Boot loops**: past `bootlimit` (the DRAM bootcount word at
-    SDRAM + 0x1f20000, cleared by openipc-failsafe), `altbootcmd` boots the
-    same kernel with `failsafe`. It does not reflash.
+    SDRAM + 0x1f20000, cleared by openipc-failsafe), `altbootcmd` asks the
+    server for `recovery-<mac>.scr`, then `recovery-<soc>.scr`, and runs
+    the one it gets; with none it boots the same kernel with `failsafe`.
 - OpenIPC also changed these Kconfig defaults:
   - autoboot stops on Ctrl-C only;
   - `silent=1` suppresses console output;
@@ -223,8 +235,7 @@ it.
 **Saved environments must keep working.** Cameras upgraded from the old
 per-SoC OpenIPC bootloaders (u-boot-gk7205v200, u-boot-hi3516ev200,
 u-boot-xmedia and others) keep their env. That env may lack `mtdids` or
-`loadkernel`, or carry retired commands, which `altbootcmd_migrate()`
-rewrites. So:
+`loadkernel`, or carry retired commands, which `retired_env_migrate()` (shared) rewrites. So:
 
 - Fall back to the controller name (`sfc`, or `hi_sfc` on HiSilicon).
 - Inline commands rather than `run` a variable that may not exist.
@@ -234,7 +245,7 @@ either:
 
 - the NAND layout `768k(boot),256k(env),-(ubi)`, with the kernel inside the
   rootfs;
-- the NOR offsets in `openipc-common.h`.
+- the NOR offsets (`openipc-hisilicon.h` and the shared defaults).
 
 ## Boot logo (Hi3536DV100, Hi3536CV100, Hi3536 V100, Hi3521DV100/Hi3520DV400, Hi3520DV100/DV200, Hi3515AV100, Hi3535, Hi3521V100, Hi3520AV100, Hi3521A, Hi3520DV300, Hi3531A)
 
@@ -302,8 +313,7 @@ The same `bootlogo` as the SigmaStar SSR621Q (`openipc-sigmastar`,
   `openipc/<soc>_config`; `showlogo`/`preboot` are added to a saved env
   that lacks them, without saving (`openipc_helper()`). The shared layer
   keys this to `OPENIPC_BOOTLOGO`, which `CMD_HI_BOOTLOGO` selects, as each
-  family's bootlogo command does on its branch: those blocks of
-  `openipc-common.h` and `openipc.c` are the same text on every branch.
+  family's bootlogo command does on its branch.
 
 ## The godarm die (Hi3521V100, Hi3520AV100)
 
