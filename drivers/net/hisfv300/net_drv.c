@@ -494,7 +494,11 @@ static int hieth_send(struct eth_device *dev, void *packet, int length)
 		ints = hieth_read_irqstatus(ld);
 	} while (--timeout_us && !(ints & ud_bit_name(HIETH_INT_TXQUE_RDY)));
 
-	hieth_clear_irqstatus(ld, ints);
+	/*
+	 * Clear only the transmit bit: a frame that arrived meanwhile has
+	 * its RX_RDY in ints too, and clearing that loses the frame.
+	 */
+	hieth_clear_irqstatus(ld, ints & ud_bit_name(HIETH_INT_TXQUE_RDY));
 
 	if (!timeout_us) {
 		hieth_error("hw tx timeout");

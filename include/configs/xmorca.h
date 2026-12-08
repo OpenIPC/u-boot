@@ -99,7 +99,6 @@
 * SD/MMC configuration
 *-----------------------------------------------------------------------
 */
-#define CONFIG_MISC_INIT_R
 
 /*
  * The SD slot (SDIO0, 0x10040000) for OpenIPC's SD recovery, as mmc 0.
@@ -322,6 +321,6 @@
  */
 #define OPENIPC_EARLYCON "earlycon=pl011,mmio32," __stringify(UART0_REG_BASE) " "
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __XMORCA_H */

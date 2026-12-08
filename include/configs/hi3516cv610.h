@@ -164,7 +164,6 @@ e* ---------------------------------------------------------------------*/
 #endif
 
 
-#define CONFIG_MISC_INIT_R
 
 /* Command line configuration */
 #define CONFIG_MENU
@@ -398,6 +397,6 @@ func(DHCP, dhcp, na)
  * earlycon (u-boot#67). */
 #define OPENIPC_EARLYCON "earlycon=pl011," __stringify(UART0_REG_BASE) " "
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3516CV610_H */

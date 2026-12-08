@@ -17,6 +17,7 @@
 #include <linux/lhs_tags.h>
 #include <linux/ctype.h>
 #include <cpu_func.h>
+#include <net.h>
 
 /*
  * note: change it larger if rugzip cmd is abnormal

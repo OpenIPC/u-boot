@@ -148,7 +148,6 @@ e* ---------------------------------------------------------------------*/
 #endif
 
 
-#define CONFIG_MISC_INIT_R
 
 /* Command line configuration */
 #define CONFIG_MENU
@@ -379,6 +378,6 @@ func(DHCP, dhcp, na)
 #define OPENIPC_BASEADDR	0x42000000
 #define OPENIPC_OSMEM		"128M"
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3519DV500_H */

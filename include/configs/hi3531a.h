@@ -102,6 +102,6 @@ unsigned long hi3531a_bus_clk(void);
  */
 #define OPENIPC_OSMEM               "128M"
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3531A_H */

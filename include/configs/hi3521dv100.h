@@ -91,6 +91,6 @@
 #define CONFIG_SYS_USB_OHCI_REGS_BASE   HIUSB_OHCI_BASE
 #endif
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3521DV100_H */
