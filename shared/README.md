@@ -59,17 +59,30 @@ saved, replace the retired commands once and keep it; and ssc378de on an
 empty flash fetches its firmware and boots it to the login as the released
 U-Boot does.
 
-The other families still build from their own copies. The files were also
-laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND),
-`openipc-hisilicon` (hi3516cv300, hi3516ev300, gk7205v200; NOR and NAND;
-hi3516cv610 NOR) and the rk35xx branch (rk3568, eMMC, mainline 2026.10), with
-the family parameters moved to the family's header: all build, and
-hi3516cv300 passes the CI smoke test (two boots in qemu-bench). In qemu-bench
-on hi3516cv300 and rv1106: the scan, the retired commands' replacement, the
-checked NOR and NAND writes, SD recovery on NAND, the recovery script past
-the boot limit, a missing server's cost, and the network console.
+`openipc-hisilicon` followed (OpenIPC/u-boot#292), its parameters in
+`include/configs/openipc-hisilicon.h`: all 81 images build; the default
+environments differ only where a fix arrives; in qemu-bench gk7205v200,
+hi3516ev300 and hi3516cv300 fetch their firmware onto an empty flash and
+boot it to the login, and on gk7205v200 an environment the earlier build
+saved gets the retired commands replaced and keeps the rest.
 
-Not built: the other nine families, MIPS (ingenic) among them. Nothing was
+`openipc-fullhan` came third (OpenIPC/u-boot#298), its parameters in
+`include/configs/fullhan.h`. Its 13 images build, FH885xV200's with
+`REGEX` off to make room. The default environments differ only where a
+fix arrives. In qemu-bench, fh8852v200, fh8852v100 and fh8626v100 fetch
+OpenIPC's release onto an empty flash and boot it to the login, and an
+fh8852v200 environment the earlier build saved gets the retired commands
+replaced and keeps the rest.
+
+The other families still build from their own copies. The files were also
+laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
+branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
+to the family's header: all build. In qemu-bench on hi3516cv300 and rv1106:
+the scan, the retired commands' replacement, the checked NOR and NAND
+writes, SD recovery on NAND, the recovery script past the boot limit, a
+missing server's cost, and the network console.
+
+Not built: the other eight families, MIPS (ingenic) among them. Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
