@@ -21,7 +21,7 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 | --- | --- | --- |
 | RV1106 / RV1103 (Cortex-A7, 64-256 MiB in package) | `rv1106`, `rv1103` (NOR and NAND images) | qemu-bench `-M rv1106`: SPL, U-Boot, env across reset, Ethernet, SD, recovery; **no silicon** |
 | RV1103B / RV1106B (Cortex-A7, 64 MiB in package, peripherals from 0x20000000) | `rv1103b` (NOR and NAND images) | qemu-bench `-M rv1103b`: the same checks; **no silicon** |
-| RV1126 / RV1109 (4 / 2 Cortex-A7, DDR3 up to 2 GiB) | `rv1126`, `rv1109` (NOR and NAND images) | qemu-bench `-M rv1126`: SPL, U-Boot, env across reset, Ethernet, SD, recovery; **silicon**: the NAND image on an Ebaina EB-RV1126-BC-191 (below) |
+| RV1126 / RV1109 (4 / 2 Cortex-A7, DDR3 up to 2 GiB) | `rv1126`, `rv1109` (NOR and NAND images) | qemu-bench `-M rv1126`: SPL, U-Boot, env across reset, Ethernet, SD, recovery; **silicon**: the NAND image on an Ebaina EB-RV1126-BC-191 boots OpenIPC through OP-TEE (below) |
 
 `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
 (default environment, `common/openipc.c`, env compatibility, the NOR and
@@ -285,6 +285,45 @@ sector 4, `110B`), but the vendor keeps it at blocks 1, 3 and 5, with its
 GPT in block 0. Reads through `xtx.c` matched the vendor U-Boot's
 byte for byte (CRC32 over the first 3 MiB). Both see the same factory
 bad blocks.
+
+**OP-TEE and the supplies (NAND image).** Two things the vendor chain
+does are needed before Rockchip's 4.19 kernel runs, and the NAND image
+does both.
+
+- **OP-TEE.** The kernel's PSCI (secondary CPUs, reset, cpuidle) is
+  Rockchip's OP-TEE. Without it the kernel dies on its first SMC
+  ("Bad mode in prefetch abort handler"). `u-boot.itb` carries rkbin's
+  `rv1126_tee_ta_v2.16.bin` (`openipc/`, `RKTRUST/RV1126TOS.ini`, LZMA,
+  about 208 KiB) as its `firmware` (`rv1126-openipc-nand-u-boot.dtsi`). The
+  SPL loads it at 0x08400000 and enters it with U-Boot's entry in lr
+  (`SPL_OPTEE_IMAGE`), and it returns to U-Boot in the normal world. U-Boot
+  proper runs non-secure from then on: NAND, the env, Ethernet, the PWMs and
+  `reset` all work there.
+- **OP-TEE's memory.** It is 0x08400000-0x08648000, the range the vendor
+  U-Boot keeps out of the kernel's banks. The NAND `u-boot.dtsi` names it
+  (`/reserved-memory/optee@8400000`) beside the FIT entry, so a U-Boot
+  without OP-TEE reserves nothing. `rv11xx.c` keeps bootm's allocations
+  out of it (`board_lmb_reserve()`). `ft_board_setup()` adds it to the
+  kernel's devicetree as no-map, because OpenIPC's `mem=` replaces the
+  memory banks. That function also makes an existing exact reservation
+  no-map, and stops the boot if it cannot. With it in place the kernel
+  reports 1046240K of 1048576K.
+- **`openipc/rv1126_nand_config`** holds all of this, plus the PWM
+  supplies. `build.sh` appends an optional `openipc/<die>_<flash>_config`,
+  so the NOR image is as it was.
+- **The CPU and NPU/VEPU supplies.** These are PWM regulators on PWM0/PWM1
+  (`rv1126-openipc-nand.dts`). The kernel's pwm-regulator takes the PWM as
+  it finds it; left off, the CPU hangs as the regulators probe. U-Boot sets
+  both to 825 mV, the vendor U-Boot's `regulator-init-microvolt`
+  (`DM_PWM`, `PWM_ROCKCHIP`, `DM_REGULATOR`, `REGULATOR_PWM`). The registers match the vendor's: a
+  period of 120 ticks, duty 44 (vdd_arm) and 78 (vdd_logic, the 3250 ns the
+  vendor Linux showed), inverse polarity.
+- **The DDR blob's DFS parameters.** OP-TEE reads them at 0x00100000.
+  Nothing in the SPL's path touches that address. A load there makes
+  OP-TEE log `ddr_dfs_pre_init ... fsp_param error`.
+
+The NOR image has no room for OP-TEE (256 KiB), so a NOR RV1126 cannot run
+this kernel yet.
 
 Started from the vendor U-Boot (non-secure, under OP-TEE), U-Boot proper
 runs only through `bootm` of a legacy image (`-O linux -a/-e 0x600000`,
