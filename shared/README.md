@@ -92,8 +92,11 @@ What the unified files bring to a family that lacked it:
   and `tftptimeoutcountmax` in the environment, 5 ARP tries a second apart
   in the config; `tftpput` and the `tftp` alias on every family;
 - the network console is built in: `run netcon` puts U-Boot's console on
-  UDP 6666 to and from `${serverip}`, beside the serial one; broken
-  firmware turns its output on by itself, input never;
+  UDP 6666 to and from `${serverip}`, beside the serial one; past the
+  boot limit `altbootcmd` turns its output on by itself (broadcast), input
+  never; a first install on an empty flash leaves it off, unless it fails
+  until the boot limit (no server): each failed try resets, and from then
+  on the tries run with the console on;
 - a model whose boot counter cannot work says so (`OPENIPC_BOOTLIMIT 0`)
   and never comes to `altbootcmd`; a saved limit of 2 is replaced, any
   other one a user set stays;

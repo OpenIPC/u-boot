@@ -244,7 +244,9 @@
 /*
  * Past bootlimit -- a boot loop: the image may be intact, but userspace
  * never comes up healthy, so nothing clears the DRAM counter. altbootcmd
- * then runs in place of bootcmd, in two steps.
+ * then runs in place of bootcmd. It first turns the network console's
+ * output on (OPENIPC_NETCON_OUT, below), so that a camera with no UART
+ * attached says what happens to it, then goes on in two steps.
  *
  * First, recovery over the network (OPENIPC_NETRECOVERY): a script the
  * camera's owner left on the server is fetched and run,
@@ -288,7 +290,8 @@
  */
 #define OPENIPC_NETRECOVERY "setenv netretry no; setenv recfound; if env exists machex; then ${source} ${baseaddr} recovery-${machex}.scr && setenv recfound 1; fi; if env exists recfound; then true; else ${source} ${baseaddr} recovery-${soc}.scr && setenv recfound 1; fi; if env exists recfound; then setenv recfound; if source ${baseaddr}; then echo \"*** Recovery script done: clearing the boot counter and starting over ***\"; bootcount reset; reset; fi; echo \"*** Recovery script failed ***\"; fi"
 #define OPENIPC_FAILSAFE "run fwrecovery; echo \"*** Boot limit exceeded -- entering FAILSAFE (network + SSH only) ***\"; setenv setargs setenv bootargs ${bootargs} failsafe; run setargs; if " OPENIPC_LOADKERNEL "; then " OPENIPC_BOOTKERNEL "; fi"
-#define OPENIPC_ALTBOOTCMD "echo \"*** Boot limit exceeded -- looking for a recovery script ***\"; " OPENIPC_NETRECOVERY "; " OPENIPC_FAILSAFE
+#define OPENIPC_ALTBOOTCMD_QUIET "echo \"*** Boot limit exceeded -- looking for a recovery script ***\"; " OPENIPC_NETRECOVERY "; " OPENIPC_FAILSAFE
+#define OPENIPC_ALTBOOTCMD OPENIPC_NETCON_ALT OPENIPC_ALTBOOTCMD_QUIET
 #define OPENIPC_ALTBOOTCMD_RETIRED "echo \"*** Boot limit exceeded -- forcing firmware recovery ***\"; run fwupd"
 
 /*
@@ -316,7 +319,7 @@
 	"bootflash=if env exists bootfail; then run fwrecovery; else " boot "; fi\0"
 
 #define OPENIPC_RECOVERY_FETCH \
-	"fwrecovery=if env exists bootfail; then " OPENIPC_NETCON_OUT "; run fwupd; sleep 5; reset; fi\0" \
+	"fwrecovery=if env exists bootfail; then run fwupd; sleep 5; reset; fi\0" \
 	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT)
 #define OPENIPC_RECOVERY_PROMPT \
 	"fwrecovery=if env exists bootfail; then echo \"*** Firmware broken, and this U-Boot has no network, MMC or USB to recover it from: staying at the prompt (loady ${baseaddr}, then run urwrite) ***\"; fi\0" \
@@ -329,14 +332,17 @@
  * its environment under an older U-Boot gets the fixes. Both recovery
  * variants are listed: a board whose U-Boot gained (or lost) a medium to
  * recover from takes the other one; the one that is today's default is left
- * as it is. And both as they were before the boot checked the load, and
- * fwrecovery before it turned the network console's output on.
+ * as it is. And both as they were before the boot checked the load.
+ * fwrecovery as it was while it turned the network console's output on
+ * (an empty flash then broadcast every TFTP progress mark of the firmware
+ * it fetched), and altbootcmd before it took that over.
  */
 #define OPENIPC_RETIRED_COMMON \
 	"altbootcmd=" OPENIPC_ALTBOOTCMD_RETIRED "\0" \
 	"altbootcmd=" OPENIPC_FAILSAFE "\0" \
+	"altbootcmd=" OPENIPC_ALTBOOTCMD_QUIET "\0" \
 	OPENIPC_RECOVERY_FETCH OPENIPC_RECOVERY_PROMPT \
-	"fwrecovery=if env exists bootfail; then run fwupd; sleep 5; reset; fi\0" \
+	"fwrecovery=if env exists bootfail; then " OPENIPC_NETCON_OUT "; run fwupd; sleep 5; reset; fi\0" \
 	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT_UNCHECKED) \
 	OPENIPC_BOOTFLASH_PROMPT(OPENIPC_BOOT_UNCHECKED)
 
@@ -359,22 +365,36 @@
  *
  * The network console (doc/usage/netconsole.rst): U-Boot's console over
  * UDP port 6666, beside the serial one.
- *   fwrecovery     output only, when the firmware is broken (bootfail), so
- *                  that a camera with no UART attached says what happens
- *                  to it. Broadcast (no ncip): it needs no ARP and no
- *                  server, so it costs nothing where nobody listens; any
- *                  host on the network sees it with a listener on UDP 6666
- *                  that takes broadcasts (U-Boot's tools/ncb). Input stays
- *                  off: nothing authenticates the network console.
+ *   altbootcmd     output only, past the boot limit, so that a camera with
+ *                  no UART attached says what happens to it. Broadcast (no
+ *                  ncip): it needs no ARP and no server, so it costs
+ *                  nothing where nobody listens; any host on the network
+ *                  sees it with a listener on UDP 6666 that takes
+ *                  broadcasts (U-Boot's tools/ncb). Input stays off:
+ *                  nothing authenticates the network console. Not on an
+ *                  empty flash or a broken image (fwrecovery): that is a
+ *                  first install, and the console would send a broadcast
+ *                  for every progress mark of the firmware it fetches.
+ *                  Unless the install keeps failing: each failed try
+ *                  resets, which the boot counter counts, so past the
+ *                  limit altbootcmd runs, and its failsafe runs
+ *                  fwrecovery with the console on.
  *   run netcon     output and input, to and from ${serverip} alone, for
  *                  whoever asks: at the prompt, or from a recovery script.
  *                  "nc -u -l -p 6666" on the server. This one is unicast
  *                  and waits for the server's ARP reply at every line: with
  *                  no server there the console all but stops.
- * While a transfer runs the network console is silent; its result follows.
+ * Broadcast output goes on while a transfer runs: TFTP's progress marks
+ * go out too. Unicast output waits for the server's ARP reply, and while a
+ * transfer runs, before that reply came, it is dropped.
  * In RAM only, unless someone saves the environment after it.
  */
 #define OPENIPC_NETCON_OUT "setenv stdout serial,nc; setenv stderr serial,nc"
+#ifdef CONFIG_NETCONSOLE
+#define OPENIPC_NETCON_ALT OPENIPC_NETCON_OUT "; "
+#else
+#define OPENIPC_NETCON_ALT ""
+#endif
 #ifdef CONFIG_CMD_NET
 #define OPENIPC_ENV_NET \
 	"netretry=no\0" \
