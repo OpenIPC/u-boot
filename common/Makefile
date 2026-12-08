@@ -113,4 +113,11 @@ obj-$(CONFIG_SCP03) += scp03.o
 
 obj-$(CONFIG_QFW) += qfw.o
 
+# common/openipc.c is the shared OpenIPC layer, which build.sh lays over
+# the tree from the openipc branch: a plain make has none
+ifeq ($(CONFIG_$(SPL_TPL_)OPENIPC),y)
+ifeq ($(wildcard $(srctree)/common/openipc.c),)
+$(error common/openipc.c is missing: build with build.sh, which brings the shared OpenIPC layer)
+endif
+endif
 obj-$(CONFIG_$(SPL_TPL_)OPENIPC) += openipc.o
