@@ -8,7 +8,9 @@
  */
 
 #include <common.h>
+#include <bootcount.h>
 #include <dwmmc.h>
+#include <env.h>
 #include <init.h>
 #include <miiphy.h>
 #include <mmc.h>
@@ -20,6 +22,7 @@
 #include <asm/io.h>
 #include <asm/arch/fullhan.h>
 #include <linux/delay.h>
+#include <linux/sizes.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -118,9 +121,108 @@ int board_init(void)
 	return 0;
 }
 
+/*
+ * The boot counter: one word, the magic's upper half and the count
+ * (drivers/bootcount). The firmware clears it once it is up
+ * (bootcount-clear, through /dev/mem), at the address the kernel command
+ * line names, bootcount=0x<addr>: these kernels have no device tree to name
+ * it. Neither U-Boot nor the firmware may have the word for anything else,
+ * so it is outside the kernel's memory (mem=), the media pool OpenIPC's
+ * load_fullhan lays out above it, the ARC's memory at the top of the DDR,
+ * and U-Boot's own (board_get_usable_ram_top()):
+ *
+ * - FH885xV200: the pool ends a megabyte short of the DDR's end, whatever
+ *   mem= is, and the ARC's firmware, its sysinfo and its audio buffers are
+ *   in the top 512 KiB (xbus_rpc loads it at 0xBFF80000, the DDR's alias).
+ *   The firmware refers to nothing in the half megabyte between: the word
+ *   is 256 KiB into it.
+ * - FH865x runs V200's ARC firmware, and its load_fullhan lays the pool out
+ *   as V200's does (OpenIPC/firmware#3159; before that a fixed 32M pool at
+ *   0xA2000000 ran to the end of a 64 MB FH8652's DDR): the word is where
+ *   V200's is.
+ * - FH885x V100 and FH8632: the ARC takes the top 2 MB, its 64 KiB ring at
+ *   the bottom, its firmware in the top megabyte and 64 KiB of its own
+ *   just below that. The word is 512 KiB into the 2 MB.
+ * - FH8626V100: its device tree reserves CONFIG_SYS_BOOTCOUNT_ADDR as
+ *   bootcount@a1c20000; there is nothing to pass.
+ */
+static ulong fh_bootcount_addr(void)
+{
+	ulong top = FH_DDR_BASE + gd->ram_size;
+
+	if (IS_ENABLED(CONFIG_FULLHAN_V200) || IS_ENABLED(CONFIG_FULLHAN_865X))
+		return top - SZ_1M + SZ_256K;
+	if (IS_ENABLED(CONFIG_FULLHAN_V100) || IS_ENABLED(CONFIG_FULLHAN_8632))
+		return top - SZ_2M + SZ_512K;
+	return 0;
+}
+
+static u32 *fh_bootcount_word(void)
+{
+	ulong a = fh_bootcount_addr();
+
+	return (u32 *)(a ? a : CONFIG_SYS_BOOTCOUNT_ADDR);
+}
+
+void bootcount_store(ulong a)
+{
+	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
+	       fh_bootcount_word());
+}
+
+ulong bootcount_load(void)
+{
+	u32 v = readl(fh_bootcount_word());
+
+	if ((v & 0xffff0000) != (CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000))
+		return 0;
+	return v & 0xffff;
+}
+
+/* U-Boot, relocated with its heap and stack, stays out of the ARC's 2 MB
+ * and the counter's word */
+ulong board_get_usable_ram_top(ulong total_size)
+{
+	return gd->ram_top - SZ_2M;
+}
+
+/*
+ * bcargs: bootcount=0x<addr>, which the bootargs end in. They get it at
+ * every boot and it is not saved, so that an environment an earlier
+ * U-Boot saved, or one a user wrote, gets it too.
+ */
+static void fh_set_bootcount_env(void)
+{
+	static const char *const vars[] = { "bootargs", "bootargsnfs" };
+	static const char add[] = " ${bcargs}";
+	ulong a = fh_bootcount_addr();
+	char buf[CONFIG_SYS_CBSIZE];
+	int i;
+
+	if (!a)
+		return;
+	snprintf(buf, sizeof(buf), "bootcount=0x%lx", a);
+	env_set("bcargs", buf);
+
+	for (i = 0; i < ARRAY_SIZE(vars); i++) {
+		const char *v = env_get(vars[i]);
+
+		if (!v || strstr(v, "${bcargs}") ||
+		    strlen(v) + sizeof(add) > sizeof(buf))
+			continue;
+		strcpy(buf, v);
+		strcat(buf, add);
+		env_set(vars[i], buf);
+	}
+}
+
 int misc_init_r(void)
 {
-	return openipc_helper();
+	int ret = openipc_helper();
+
+	/* After the helper: its first save keeps the default bootargs */
+	fh_set_bootcount_env();
+	return ret;
 }
 
 #ifdef CONFIG_ETH_DESIGNWARE
