@@ -40,6 +40,7 @@
 
 #include <linux/lhs_tags.h>
 #include <cpu_func.h>
+#include <net.h>
 
 /************************************************************************************************/
 //#define CONFIG_SETUP_BOOT_PARAMS_BY_LIBFDT
