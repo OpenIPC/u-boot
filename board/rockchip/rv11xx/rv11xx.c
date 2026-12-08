@@ -8,6 +8,8 @@
 #include <dm.h>
 #include <env.h>
 #include <fdtdec.h>
+#include <lmb.h>
+#include <linux/ioport.h>
 #include <init.h>
 #include <nand.h>
 #include <openipc.h>
@@ -125,28 +127,75 @@ static void rv11xx_osmem(void)
 
 #if defined(CONFIG_ROCKCHIP_RV1126) && defined(CONFIG_OF_BOARD_SETUP)
 /*
- * OP-TEE's memory (the NAND image's SPL starts it at 0x08400000): its OS,
- * TAs and shared memory, the range the vendor U-Boot keeps out of the
- * kernel's memory banks. Here it has to be a no-map reservation: OpenIPC's
- * mem= in the bootargs replaces the banks, and a kernel that maps it takes
- * an abort on secure memory.
+ * OP-TEE's memory, when this U-Boot was started through it: the NAND
+ * image's u-boot.dtsi names it (/reserved-memory/optee@8400000), beside the
+ * FIT entry that loads OP-TEE. It is the range the vendor U-Boot keeps out
+ * of the kernel's memory banks; a U-Boot with no such node (NOR) reserves
+ * nothing.
  */
-#define RV1126_OPTEE_BASE	0x08400000
-#define RV1126_OPTEE_SIZE	0x00248000
+static bool rv1126_optee_region(struct resource *res)
+{
+	ofnode node;
 
+	ofnode_for_each_subnode(node, ofnode_path("/reserved-memory")) {
+		const char *name = ofnode_get_name(node);
+
+		if (name && !strncmp(name, "optee", 5) &&
+		    !ofnode_read_resource(node, 0, res))
+			return true;
+	}
+	return false;
+}
+
+/* Nothing bootm places (the kernel's devicetree, a ramdisk) goes there */
+void board_lmb_reserve(struct lmb *lmb)
+{
+	struct resource res;
+
+	if (rv1126_optee_region(&res))
+		lmb_reserve(lmb, res.start, resource_size(&res));
+}
+
+/*
+ * And the kernel does not map it: a no-map reservation in its devicetree,
+ * because OpenIPC's mem= replaces the memory banks, and a kernel that maps
+ * secure memory takes an abort. A reservation the devicetree already has
+ * for exactly this range is made no-map too (fdtdec_add_reserved_memory()
+ * leaves an existing one as it is). Failing here stops the boot.
+ */
 int ft_board_setup(void *blob, struct bd_info *bd)
 {
-	struct fdt_memory optee = {
-		.start = RV1126_OPTEE_BASE,
-		.end = RV1126_OPTEE_BASE + RV1126_OPTEE_SIZE - 1,
-	};
-	int ret;
+	struct resource res;
+	struct fdt_memory optee;
+	int parent, node, ret;
 
+	if (!rv1126_optee_region(&res))
+		return 0;
+
+	optee.start = res.start;
+	optee.end = res.end;
 	ret = fdtdec_add_reserved_memory(blob, "optee", &optee, NULL, 0, NULL,
 					 FDTDEC_RESERVED_MEMORY_NO_MAP);
-	if (ret)
+	if (ret) {
 		printf("OP-TEE: cannot reserve its memory in the kernel's devicetree (%d)\n",
 		       ret);
+		return ret;
+	}
+
+	parent = fdt_path_offset(blob, "/reserved-memory");
+	fdt_for_each_subnode(node, blob, parent) {
+		struct fdt_resource r;
+
+		if (fdt_get_resource(blob, node, "reg", 0, &r) ||
+		    r.start != res.start || r.end != res.end)
+			continue;
+		ret = fdt_setprop_empty(blob, node, "no-map");
+		if (ret) {
+			printf("OP-TEE: cannot make its reservation no-map (%d)\n",
+			       ret);
+			return ret;
+		}
+	}
 	return 0;
 }
 #endif

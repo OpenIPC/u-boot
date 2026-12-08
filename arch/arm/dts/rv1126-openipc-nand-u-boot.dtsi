@@ -9,6 +9,26 @@
  * PSCI (the secondary CPUs, reset), and dies on its first SMC without it.
  * The NOR image has no room for it (256 KiB).
  */
+/*
+ * OP-TEE's memory: its OS, TAs and shared memory, the range the vendor
+ * U-Boot keeps out of the kernel's banks. rv11xx.c keeps U-Boot's own
+ * allocations out of it, and adds it to the kernel's devicetree as no-map.
+ * It is here, beside the image that starts OP-TEE, so that a U-Boot without
+ * OP-TEE (NOR) reserves nothing.
+ */
+/ {
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		optee@8400000 {
+			reg = <0x08400000 0x00248000>;
+			no-map;
+		};
+	};
+};
+
 &binman {
 	fit {
 		images {

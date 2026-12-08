@@ -300,15 +300,22 @@ does both.
   proper runs non-secure from then on: NAND, the env, Ethernet, the PWMs and
   `reset` all work there.
 - **OP-TEE's memory.** It is 0x08400000-0x08648000, the range the vendor
-  U-Boot keeps out of the kernel's banks. `ft_board_setup()` (`rv11xx.c`)
-  adds it to the kernel's devicetree as a no-map reservation, because
-  OpenIPC's `mem=` replaces the memory banks. With it in place the kernel
+  U-Boot keeps out of the kernel's banks. The NAND `u-boot.dtsi` names it
+  (`/reserved-memory/optee@8400000`) beside the FIT entry, so a U-Boot
+  without OP-TEE reserves nothing. `rv11xx.c` keeps bootm's allocations
+  out of it (`board_lmb_reserve()`). `ft_board_setup()` adds it to the
+  kernel's devicetree as no-map, because OpenIPC's `mem=` replaces the
+  memory banks. That function also makes an existing exact reservation
+  no-map, and stops the boot if it cannot. With it in place the kernel
   reports 1046240K of 1048576K.
+- **`openipc/rv1126_nand_config`** holds all of this, plus the PWM
+  supplies. `build.sh` appends an optional `openipc/<die>_<flash>_config`,
+  so the NOR image is as it was.
 - **The CPU and NPU/VEPU supplies.** These are PWM regulators on PWM0/PWM1
   (`rv1126-openipc-nand.dts`). The kernel's pwm-regulator takes the PWM as
   it finds it; left off, the CPU hangs as the regulators probe. U-Boot sets
   both to 825 mV, the vendor U-Boot's `regulator-init-microvolt`
-  (`PWM_ROCKCHIP`, `REGULATOR_PWM`). The registers match the vendor's: a
+  (`DM_PWM`, `PWM_ROCKCHIP`, `DM_REGULATOR`, `REGULATOR_PWM`). The registers match the vendor's: a
   period of 120 ticks, duty 44 (vdd_arm) and 78 (vdd_logic, the 3250 ns the
   vendor Linux showed), inverse polarity.
 - **The DDR blob's DFS parameters.** OP-TEE reads them at 0x00100000.
