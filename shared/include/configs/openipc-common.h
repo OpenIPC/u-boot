@@ -375,6 +375,10 @@
  *                  empty flash or a broken image (fwrecovery): that is a
  *                  first install, and the console would send a broadcast
  *                  for every progress mark of the firmware it fetches.
+ *                  Unless the install keeps failing: each failed try
+ *                  resets, which the boot counter counts, so past the
+ *                  limit altbootcmd runs, and its failsafe runs
+ *                  fwrecovery with the console on.
  *   run netcon     output and input, to and from ${serverip} alone, for
  *                  whoever asks: at the prompt, or from a recovery script.
  *                  "nc -u -l -p 6666" on the server. This one is unicast
