@@ -50,11 +50,6 @@ U_BOOT_CMD(
 	"[loadAddress] [[hostIPaddr:]bootfilename]"
 );
 
-U_BOOT_CMD(
-	tftp,		3,	1,	do_tftpb,
-	"alias for tftpboot",
-	"[loadAddress] [[hostIPaddr:]bootfilename]"
-);
 #endif
 
 #ifdef CONFIG_CMD_TFTPPUT

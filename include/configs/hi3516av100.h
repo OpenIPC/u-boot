@@ -90,6 +90,6 @@
 #define REG_BASE_MCI                0x10020000
 #endif
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3516AV100_H */

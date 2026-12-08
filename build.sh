@@ -5,6 +5,12 @@
 # every requested SoC is attempted and the script exits non-zero if any
 # of them failed.
 
+# OPENIPC_SHARED (below) may be relative to where the script was started
+if [ -n "${OPENIPC_SHARED}" ]; then
+    OPENIPC_SHARED=$(cd "${OPENIPC_SHARED}" && pwd) ||
+        { echo "OPENIPC_SHARED: no such directory" >&2; exit 1; }
+fi
+
 cd "$(dirname "$0")"
 
 export ARCH=arm
@@ -45,6 +51,38 @@ build_gzip() {
 
 build_gzip || { echo "gzip build failed" >&2; exit 1; }
 
+# The OpenIPC layer -- common/openipc.c, include/openipc.h, the default
+# environment in include/configs/openipc-common.h and the options they need
+# in openipc/common.config -- is one copy for every SoC family: shared/ on
+# the openipc branch. It is not in this tree; lay it over before building.
+# OPENIPC_SHARED_REF names another revision of it, OPENIPC_SHARED a
+# directory to take it from instead (a checkout's shared/).
+overlay_shared() {
+    # The last run's copies go first: if this one fails to bring the files,
+    # there are none, not stale ones
+    rm -f common/openipc.c include/openipc.h \
+        include/configs/openipc-common.h openipc/common.config
+    if [ -n "${OPENIPC_SHARED}" ]; then
+        echo "OpenIPC layer: ${OPENIPC_SHARED}"
+        tar -C "${OPENIPC_SHARED}" -cf - common include openipc | tar -xf -
+    else
+        ref=${OPENIPC_SHARED_REF:-openipc}
+        # Not --depth 1: in a full clone that would mark the fetched commit
+        # as where history ends. The openipc branch is small. A fork that
+        # lacks the branch gets it from OpenIPC's repository.
+        git fetch -q origin "${ref}" ||
+            git fetch -q https://github.com/OpenIPC/u-boot.git "${ref}" ||
+            return 1
+        echo "OpenIPC layer: ${ref} at $(git rev-parse FETCH_HEAD)"
+        git archive FETCH_HEAD shared/common shared/include shared/openipc |
+            tar -xf - --strip-components=1
+    fi
+    [ -f common/openipc.c ] && [ -f include/openipc.h ] &&
+        [ -f include/configs/openipc-common.h ] && [ -f openipc/common.config ]
+}
+
+overlay_shared || { echo "cannot get the shared OpenIPC layer" >&2; exit 1; }
+
 mkflags(){
     BOOT_BUILDDIR=${BOOT_SRCDIR}/output/build-${soc}
     MAKE_OPTS="-C ${BOOT_SRCDIR} O=${BOOT_BUILDDIR} -j`nproc`"
@@ -64,6 +102,7 @@ build_v500() {
     # NOR
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOCMODEL=\"${model}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
@@ -74,6 +113,7 @@ build_v500() {
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" </dev/null && \
@@ -160,6 +200,7 @@ build_bootimg() {
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
     { [ "${flash}" = nor ] || cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config; } && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} CROSS_COMPILE=${cc} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} CROSS_COMPILE=${cc} ddr_training_clean </dev/null >/dev/null && \
@@ -234,6 +275,7 @@ build_nor_ddr() {
     cp openipc/${soc}_reginfo.bin ${BOOT_BUILDDIR}/.reg
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
@@ -244,6 +286,7 @@ build_nor_ddr() {
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
@@ -268,6 +311,7 @@ build_nor_splice() {
     cp openipc/${soc}_reginfo.bin ${BOOT_BUILDDIR}/.reg
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
@@ -281,6 +325,7 @@ build_nor_splice() {
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
@@ -306,6 +351,7 @@ build_xmedia() {
     # NOR
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${cfg} >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="${kcflags}" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
@@ -315,6 +361,7 @@ build_xmedia() {
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${cfg} >> ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config && \
+    cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="${kcflags}" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
@@ -340,6 +387,7 @@ build_xmorca() {
         if [ ${flash} = nand ]; then \
             cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config; \
         fi && \
+        cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
         echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
         make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
         make ${MAKE_OPTS} BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \

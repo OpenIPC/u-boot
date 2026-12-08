@@ -121,4 +121,9 @@ endif
 endif
 obj-$(CONFIG_ARM64_SUPPORT_LOAD_FIP) += load_fip.o
 obj-y += flash_read.o
+# common/openipc.c is the shared OpenIPC layer, which build.sh lays over
+# the tree from the openipc branch: a plain make has none
+ifeq ($(wildcard $(srctree)/common/openipc.c),)
+$(error common/openipc.c is missing: build with build.sh, which brings the shared OpenIPC layer)
+endif
 obj-y += openipc.o

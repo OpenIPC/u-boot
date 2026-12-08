@@ -125,7 +125,6 @@
 #define CONFIG_FS_EXT4
 #endif
 
-#define CONFIG_MISC_INIT_R
 
 /* Command line configuration */
 #define CONFIG_MENU
@@ -220,6 +219,6 @@
 
 /* base on needs #define CONFIG_EDMA_PLL_TRAINNING */
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3516DV300_H */

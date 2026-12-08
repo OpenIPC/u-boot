@@ -103,6 +103,6 @@
  */
 #define OPENIPC_OSMEM               "128M"
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3536V100_H */
