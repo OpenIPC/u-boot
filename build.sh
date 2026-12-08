@@ -5,9 +5,10 @@
 # every requested SoC is attempted and the script exits non-zero if any
 # of them failed.
 
-# OPENIPC_SHARED (below) may be relative to where the script was started
+# OPENIPC_SHARED (below) may be relative to where the script was started.
+# Not CDPATH's: it would find the name elsewhere and cd would print it too.
 if [ -n "${OPENIPC_SHARED}" ]; then
-    OPENIPC_SHARED=$(cd "${OPENIPC_SHARED}" && pwd) ||
+    OPENIPC_SHARED=$(CDPATH= cd "${OPENIPC_SHARED}" && pwd) ||
         { echo "OPENIPC_SHARED: no such directory" >&2; exit 1; }
 fi
 
@@ -70,10 +71,12 @@ overlay_shared() {
         # Not --depth 1: in a full clone that would mark the fetched commit
         # as where history ends. The openipc branch is small. A fork that
         # lacks the branch gets it from OpenIPC's repository.
-        git fetch -q origin "${ref}" ||
-            git fetch -q https://github.com/OpenIPC/u-boot.git "${ref}" ||
-            return 1
-        echo "OpenIPC layer: ${ref} at $(git rev-parse FETCH_HEAD)"
+        from=origin
+        git fetch -q origin "${ref}" || {
+            from=https://github.com/OpenIPC/u-boot.git
+            git fetch -q "${from}" "${ref}"
+        } || return 1
+        echo "OpenIPC layer: ${ref} at $(git rev-parse FETCH_HEAD) from ${from}"
         git archive FETCH_HEAD shared/common shared/include shared/openipc |
             tar -xf - --strip-components=1
     fi
