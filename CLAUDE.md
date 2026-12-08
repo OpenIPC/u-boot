@@ -302,8 +302,10 @@ does both.
 - **OP-TEE's memory.** It is 0x08400000-0x08648000, the range the vendor
   U-Boot keeps out of the kernel's banks. The NAND `u-boot.dtsi` names it
   (`/reserved-memory/optee@8400000`) beside the FIT entry, so a U-Boot
-  without OP-TEE reserves nothing. `rv11xx.c` keeps bootm's allocations
-  out of it (`board_lmb_reserve()`). `ft_board_setup()` adds it to the
+  without OP-TEE reserves nothing. `board_lmb_reserve()` keeps bootm's
+  allocations out of it (bootm starts lmb without the devicetree), with
+  LMB_NOMAP, the flag lmb's own pass over the node uses where it does see
+  the devicetree (TFTP), so the two are one reservation. `ft_board_setup()` adds it to the
   kernel's devicetree as no-map, because OpenIPC's `mem=` replaces the
   memory banks. That function also makes an existing exact reservation
   no-map, and stops the boot if it cannot. With it in place the kernel
@@ -318,6 +320,16 @@ does both.
   (`DM_PWM`, `PWM_ROCKCHIP`, `DM_REGULATOR`, `REGULATOR_PWM`). The registers match the vendor's: a
   period of 120 ticks, duty 44 (vdd_arm) and 78 (vdd_logic, the 3250 ns the
   vendor Linux showed), inverse polarity.
+- **Memory bus priorities.** Reset leaves the CPU at priority 2 and the
+  video masters at 1. A 4K sensor (IMX415 3864x2192@30, 892 Mb/s on four
+  lanes) then overflows the CIF's FIFO on the first frame (`csi fifo
+  overflow`), and the ISP gets no second frame. `rv1126_bus_priorities()`
+  (`rv11xx.c`, from `misc_init_r()`) writes the vendor SPL's table: CIF 2,
+  CPU and the rest of the video path 1, the ISP's dynamic priority on. It
+  first switches every power domain on and releases its bus, since the QoS
+  registers abort while their domain is down. The kernel turns the unused
+  domains off again and saves and restores the values (`pm_domains.c`).
+  The 1944x1097 binned mode streamed without it.
 - **The DDR blob's DFS parameters.** OP-TEE reads them at 0x00100000.
   Nothing in the SPL's path touches that address. A load there makes
   OP-TEE log `ddr_dfs_pre_init ... fsp_param error`.
