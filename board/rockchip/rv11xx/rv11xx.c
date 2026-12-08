@@ -8,6 +8,7 @@
 #include <dm.h>
 #include <env.h>
 #include <fdtdec.h>
+#include <lmb.h>
 #include <linux/ioport.h>
 #include <init.h>
 #include <nand.h>
@@ -148,10 +149,21 @@ static bool rv1126_optee_region(struct resource *res)
 }
 
 /*
- * Nothing bootm places (the kernel's devicetree, a ramdisk) goes there:
- * lmb reserves this devicetree's /reserved-memory nodes by itself
- * (boot_fdt_add_mem_rsv_regions), so the node is all it takes.
+ * Nothing bootm places (the kernel's devicetree, a ramdisk) goes there.
+ * bootm starts lmb without this devicetree (boot_start_lmb()), so the node
+ * alone does not keep it out. Where lmb is started with the devicetree
+ * (TFTP), it reserves the node itself with LMB_NOMAP; the same range with
+ * the same flag is then one reservation, not a conflict.
  */
+void board_lmb_reserve(struct lmb *lmb)
+{
+	struct resource res;
+
+	if (rv1126_optee_region(&res))
+		lmb_reserve_flags(lmb, res.start, resource_size(&res),
+				  LMB_NOMAP);
+}
+
 
 /*
  * And the kernel does not map it: a no-map reservation in its devicetree,
@@ -265,7 +277,7 @@ static const struct {
 static void rv1126_bus_priorities(void)
 {
 	void __iomem *pmu = (void __iomem *)RV1126_PMU_BASE;
-	u32 pd_st, idle_st;
+	u32 pd_st, idle_ack, idle_st;
 	int i, delay;
 
 	/* NPU clocks under 300 MHz before its domain comes up */
@@ -285,12 +297,17 @@ static void rv1126_bus_priorities(void)
 	for (delay = 1000; delay && readl(pmu + PMU_BUS_IDLE_ST); delay--)
 		udelay(1);
 
-	/* A QoS register behind a domain that is down aborts the access */
+	/*
+	 * A QoS register behind a domain that is down, or a bus still idle,
+	 * aborts the access: every domain up and every release acknowledged,
+	 * or nothing is written
+	 */
 	pd_st = readl(pmu + PMU_PWR_DWN_ST);
+	idle_ack = readl(pmu + PMU_BUS_IDLE_ACK);
 	idle_st = readl(pmu + PMU_BUS_IDLE_ST);
-	if (pd_st || idle_st) {
-		printf("Bus priorities not set: power down 0x%08x, idle 0x%08x\n",
-		       pd_st, idle_st);
+	if (pd_st || idle_ack || idle_st) {
+		printf("Bus priorities not set: power down 0x%08x, idle ack 0x%08x, idle 0x%08x\n",
+		       pd_st, idle_ack, idle_st);
 		return;
 	}
 

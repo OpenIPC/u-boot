@@ -302,8 +302,10 @@ does both.
 - **OP-TEE's memory.** It is 0x08400000-0x08648000, the range the vendor
   U-Boot keeps out of the kernel's banks. The NAND `u-boot.dtsi` names it
   (`/reserved-memory/optee@8400000`) beside the FIT entry, so a U-Boot
-  without OP-TEE reserves nothing. U-Boot's lmb keeps bootm's allocations
-  out of it from that node by itself. `ft_board_setup()` adds it to the
+  without OP-TEE reserves nothing. `board_lmb_reserve()` keeps bootm's
+  allocations out of it (bootm starts lmb without the devicetree), with
+  LMB_NOMAP, the flag lmb's own pass over the node uses where it does see
+  the devicetree (TFTP), so the two are one reservation. `ft_board_setup()` adds it to the
   kernel's devicetree as no-map, because OpenIPC's `mem=` replaces the
   memory banks. That function also makes an existing exact reservation
   no-map, and stops the boot if it cannot. With it in place the kernel
