@@ -91,6 +91,6 @@ unsigned long hi3521a_bus_clk(void);
 #define CONFIG_SYS_USB_OHCI_SLOT_NAME   "hiusb-ohci"
 #endif
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3521A_H */

@@ -94,6 +94,6 @@
 #define CONFIG_MMC_RESET_HIGH_TIMEROUT      300
 #endif
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __HI3519V101_H */

@@ -115,7 +115,6 @@
 * SD/MMC configuration
 *-----------------------------------------------------------------------
 */
-#define CONFIG_MISC_INIT_R
 
 /* Command line configuration */
 #define CONFIG_MENU
@@ -338,6 +337,6 @@
 
 #define CONFIG_BOOT_HEAD_SIZE		(CONFIG_KEY_AREA_LEN + CONFIG_AUXAREA_LEN)
 
-#include "openipc-common.h"
+#include "openipc-hisilicon.h"
 
 #endif /* __GK7205V200_H */

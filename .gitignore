@@ -126,3 +126,10 @@ __pycache__
 /image_tool_hi3519dv500/oem/tmp/
 # DDR training dependency files the vendor build writes into the tree
 /drivers/ddr/vendor/**/*.d
+
+# The OpenIPC layer, laid over this tree by build.sh from shared/ on the
+# openipc branch: edit it there, not here
+/common/openipc.c
+/include/openipc.h
+/include/configs/openipc-common.h
+/openipc/common.config
