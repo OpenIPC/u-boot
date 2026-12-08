@@ -65,6 +65,10 @@ build_image() {
         # A SoC sharing its die's config: only CONFIG_PRODUCT_SOC differs
         cat openipc/openipc_config "openipc/$(dt_soc "${soc}")_config"
         [ "${flash}" = nand ] && cat openipc/nand_config
+        # A die's own fragment for one flash type (rv1126_nand_config:
+        # OP-TEE, which only the NAND image has room for)
+        [ -f "openipc/$(dt_soc "${soc}")_${flash}_config" ] &&
+            cat "openipc/$(dt_soc "${soc}")_${flash}_config"
         echo "CONFIG_DEFAULT_DEVICE_TREE=\"$(dt_soc "${soc}")-openipc-${flash}\""
         echo "CONFIG_PRODUCT_SOC=\"${soc}\""
     } > "${builddir}/.config"

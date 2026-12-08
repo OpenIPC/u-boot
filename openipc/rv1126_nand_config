@@ -1,0 +1,17 @@
+# RV1126 / RV1109 SPI NAND image only, after nand_config (build.sh).
+#
+# The SPL starts U-Boot through Rockchip's OP-TEE, which u-boot.itb carries
+# (arch/arm/dts/rv1126-openipc-nand-u-boot.dtsi). The vendor 4.19 kernel
+# needs it for PSCI. The NOR image's 256 KiB has no room for it.
+CONFIG_SPL_OPTEE_IMAGE=y
+# U-Boot keeps OP-TEE's memory (that dtsi's /reserved-memory/optee) out of
+# its own allocations and the kernel's (board/rockchip/rv11xx/rv11xx.c)
+CONFIG_OF_BOARD_SETUP=y
+
+# The CPU and NPU/VEPU supplies are PWM regulators on the 38x38 SPI NAND
+# camera board: set to their boot voltage before Linux
+# (arch/arm/dts/rv1126-openipc-nand.dts)
+CONFIG_DM_PWM=y
+CONFIG_PWM_ROCKCHIP=y
+CONFIG_DM_REGULATOR=y
+CONFIG_REGULATOR_PWM=y
