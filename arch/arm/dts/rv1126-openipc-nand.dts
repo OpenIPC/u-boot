@@ -62,29 +62,34 @@
 
 /*
  * Ethernet as the RV1109 SPI NAND cameras have it (their kernel device
- * tree): RMII to a PHY at MDIO address 0, the SoC driving its 50 MHz
+ * tree): RMII to a PHY on the MDIO bus, the SoC driving its 50 MHz
  * reference from the M0 pins, the PHY reset on GPIO3_C5, active low
  */
 &gmac {
 	phy-mode = "rmii";
 	clock_in_out = "output";
-	assigned-clocks = <&cru CLK_GMAC_SRC>, <&cru CLK_GMAC_TX_RX>;
-	assigned-clock-parents = <&cru CLK_GMAC_SRC_M0>, <&cru RMII_MODE_CLK>;
+	/*
+	 * CLK_GMAC_SRC_M0 on the internal divider, whatever ran before: with
+	 * the M0 pad's clock (the vendor U-Boot leaves it there, as its
+	 * kernel's devicetree has it) the MAC's DMA reset never finishes,
+	 * "EQOS_DMA_MODE_SWR stuck"
+	 */
+	assigned-clocks = <&cru CLK_GMAC_SRC>, <&cru CLK_GMAC_TX_RX>,
+			  <&cru CLK_GMAC_SRC_M0>;
+	assigned-clock-parents = <&cru CLK_GMAC_SRC_M0>, <&cru RMII_MODE_CLK>,
+				 <&cru CLK_GMAC_DIV>;
 	assigned-clock-rates = <50000000>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&rmiim0_pins &gmac_clk_m0_drv_level0_pins>;
 	snps,reset-gpio = <&gpio3 RK_PC5 GPIO_ACTIVE_LOW>;
 	snps,reset-active-low;
 	snps,reset-delays-us = <0 50000 50000>;
-	phy-handle = <&phy0>;
+	/*
+	 * No phy-handle: the driver scans the MDIO bus and takes the first PHY
+	 * that answers. It is at 0 on the EB-RV1126-BC-191 and at 1 on the
+	 * Longse IPSCARL400 (RV1109); a fixed address finds only one of them.
+	 */
 	status = "okay";
-};
-
-&mdio {
-	phy0: ethernet-phy@0 {
-		compatible = "ethernet-phy-ieee802.3-c22";
-		reg = <0>;
-	};
 };
 
 &sdmmc {
