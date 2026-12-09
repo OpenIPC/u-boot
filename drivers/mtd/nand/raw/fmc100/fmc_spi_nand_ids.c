@@ -1342,7 +1342,13 @@ struct spi_nand_info fmc_spi_nand_flash_table[] = {
 		.driver    = &spi_driver_no_qe,
 	},
 
-	/* GD 1.8v GD5F1GM7UEYIG 1Gbit (on-die ECC 24bit/1K) */
+	/*
+	 * GD 3.3v GD5F1GM7UEYIG 1Gbit. 64 bytes of OOB, not the 128 the chip
+	 * has: the FMC then uses 8bit/1K ECC ("4bit/512"), the layout the
+	 * vendor's own ID table (2.7) gives this chip and its firmware writes.
+	 * With 128 it chose 24bit/1K and read vendor-written pages without
+	 * correction (OpenIPC/firmware#3101).
+	 */
 	{
 		.name      = "GD5F1GM7UEYIG",
 		.id        = {0xc8, 0x91},
@@ -1350,7 +1356,7 @@ struct spi_nand_info fmc_spi_nand_flash_table[] = {
 		.chipsize  = _128M,
 		.erasesize = _128K,
 		.pagesize  = _2K,
-		.oobsize   = _128B,
+		.oobsize   = _64B,
 		.badblock_pos = BBP_FIRST_PAGE,
 		.read      = {
 			&read_std(1, INFINITE, 24), /* 24MHz */
