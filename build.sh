@@ -149,12 +149,20 @@ build_v500() {
 # them on, and trains the 128M DDR3 -- HW-verified on a K662C6S (Hi3516CV613).
 # The DDR-training hang the factory blob was meant to avoid (u-boot#69) does
 # not reproduce with a from-source build.
+#
+# hi3516cv610 00s-qfn128 is an 00S (OTP 0x240107) on 128M DDR3/QFN, not the
+# 512M BGA board of the 00s/00g rows. Its table comes from the factory flash
+# of an H5SVX-50PSD-V2 (defib#148): the 20s table relabelled as an 00S (svb
+# type 3) fails DDR training on it, and this one differs from the 20s table
+# in about 70 DDR controller and PHY timings. The factory tables carry no
+# header; the reginfo file adds the one the GSL skips, to name the table.
 BOOTIMG_TABLE="
 hi3516cv610 10b     Hi3516CV610-DMEB_4L_DDR2_1333M_64MB_16bit-A7_950M_QFN.bin        arm   image_tool             -
 hi3516cv610 20s     Hi3516CV610-DMEB_4L_DDR3_2133M_128MB_16bit-A7_950M_QFN.bin       arm   image_tool             gsl
 hi3516cv610 20g     Hi3516CV610-DMEB_4L_DDR3_2133M_128MB_16bit-A7_950M_QFN.bin       arm   image_tool             gsl
 hi3516cv610 00s     Hi3516CV610-DMEB_4L_DDR3_2133M_512MB_16bit-A7_950M_BGA.bin       arm   image_tool             -
 hi3516cv610 00g     Hi3516CV610-DMEB_4L_DDR3_2133M_512MB_16bit-A7_950M_BGA.bin       arm   image_tool             -
+hi3516cv610 00s-qfn128 Hi3516CV610-H5SVX-50PSD-V2_00S_DDR3_128MB_16bit-A7_QFN.bin arm   image_tool             gsl
 hi3516cv608 -       Hi3516CV608-DMEB_4L_DDR2_1333M_64MB_16bit-A7_950M_QFN.bin        arm   image_tool             -
 hi3519dv500 dmeb    Hi3519DV500-DMEB_6L_T_DDR4_2666M-2GB_16bitx2-A55_1G.bin          arm64 image_tool_hi3519dv500 gsl_hi3519dv500
 hi3519dv500 dmebpro Hi3519DV500-DMEBPRO_4L_flyby_DDR4_2666M-2GB_16bitx2-A55_1G.bin   arm64 image_tool_hi3519dv500 gsl_hi3519dv500
