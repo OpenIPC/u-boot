@@ -295,7 +295,7 @@ build_second_stage() {
 # The cameras that also boot from SPI NAND: <soc>-nand builds
 # u-boot-<soc>-nand.bin (the NT98633 is SPI NAND only, as nt98633)
 NAND_SOCS="nt98560 nt98562 nt98566 nt98525"
-SECOND_STAGE_BOARDS="nt98566-reolink-566sd664m5mp"
+SECOND_STAGE_BOARDS=""
 ALL_SOCS="nt98560 nt98561 nt98562 nt98566 nt98520 nt98522 nt98523 nt98525 nt98528 nt98529 nt98532 nt98533 nt98321 nt98323 nt98331 nt98332 nt98332-a64 nt98633"
 for soc in ${NAND_SOCS}; do
     ALL_SOCS="${ALL_SOCS} ${soc}-nand"
