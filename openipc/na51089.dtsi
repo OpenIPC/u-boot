@@ -456,6 +456,7 @@
 		compatible = "nvt,kdrv_md";
 		reg = <0xf0c10000 0x150>;
 		interrupts = <0x00 0x2e 0x04>;
+		clock-frequency = <0xe4e1c00>;
 	};
 
 	dis@f0c50000 {
