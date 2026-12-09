@@ -40,6 +40,7 @@ build:
     - { soc: nt98562, target: nt98562-nand, image: nand, limit_kb: 2816 }
     - { soc: nt98566, target: nt98566-nand, image: nand, limit_kb: 2816 }
     - { soc: nt98525, target: nt98525-nand, image: nand, limit_kb: 2816 }
+    - { soc: nt98566, target: nt98566-reolink-db-566128m5mp-p, image: reolink-db-566128m5mp-p, limit_kb: 2816 }
     # A second stage, which the Reolink U-Boot loads from the board's uboot2 partition
     - { soc: nt98566, target: nt98566-reolink-566sd664m5mp, image: reolink-566sd664m5mp, limit_kb: 2304, second_stage: true }
 
@@ -245,6 +246,16 @@ owners:
       - openipc/nand_config
       - openipc/nvt-image.py
       - board/novatek/na51055/
+  nt98566-reolink-db-566128m5mp-p:
+    board: novatek/na51089
+    paths:
+      - openipc/nt98566_config
+      - openipc/nt98566.dts
+      - openipc/nt98566-reolink-db-566128m5mp-p_config
+      - openipc/nt98566-reolink-db-566128m5mp-p.dts
+      - openipc/nand_config
+      - openipc/nvt-image.py
+      - board/novatek/na51089/
   nt98566-reolink-566sd664m5mp:
     board: novatek/na51089
     paths:
