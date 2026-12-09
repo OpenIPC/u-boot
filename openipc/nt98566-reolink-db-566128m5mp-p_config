@@ -1,0 +1,3 @@
+# Reolink DB_566128M5MP_P, sold as the Reolink Video Doorbell PoE (D340P)
+# The 2560x1920 encoder needs the rest of the DDR as media pool
+CONFIG_NVT_OSMEM="52M"
