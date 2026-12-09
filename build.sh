@@ -267,40 +267,13 @@ build_soc() {
     esac
 }
 
-# A board that keeps its vendor loader and U-Boot runs this one as a second
-# stage (NVT_SECOND_STAGE): the vendor U-Boot loads it as a legacy uImage from
-# its kernel partition. The target <soc>-<board> builds the SoC's NAND
-# configuration with openipc/<soc>-<board>_config on top and packs it, at
-# CONFIG_SYS_TEXT_BASE, into output/u-boot-<soc>-<board>.bin. No loader or
-# device tree is built; the board keeps its own.
-build_second_stage() {
-    soc=$1
-    board=$2
-    builddir=${BOOT_SRCDIR}/output/build-${soc}-${board}
-    make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
-
-    rm -rf "${builddir}"
-    mkconfig "${builddir}" openipc/openipc_config openipc/${soc}_config \
-        openipc/nand_config openipc/${soc}-${board}_config && \
-    make ${make_opts} olddefconfig </dev/null >/dev/null && \
-    make ${make_opts} </dev/null || return 1
-
-    text=$(sed -n 's/^CONFIG_SYS_TEXT_BASE=//p' "${builddir}/.config")
-    "${builddir}/tools/mkimage" -A arm -O linux -T kernel -C none \
-        -a "${text}" -e "${text}" -n "OpenIPC U-Boot ${board}" \
-        -d "${builddir}/u-boot.bin" "output/u-boot-${soc}-${board}.bin" \
-        >/dev/null
-}
-
 # The cameras that also boot from SPI NAND: <soc>-nand builds
 # u-boot-<soc>-nand.bin (the NT98633 is SPI NAND only, as nt98633)
 NAND_SOCS="nt98560 nt98562 nt98566 nt98525"
-SECOND_STAGE_BOARDS=""
 ALL_SOCS="nt98560 nt98561 nt98562 nt98566 nt98520 nt98522 nt98523 nt98525 nt98528 nt98529 nt98532 nt98533 nt98321 nt98323 nt98331 nt98332 nt98332-a64 nt98633"
 for soc in ${NAND_SOCS}; do
     ALL_SOCS="${ALL_SOCS} ${soc}-nand"
 done
-ALL_SOCS="${ALL_SOCS} ${SECOND_STAGE_BOARDS}"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
@@ -309,12 +282,6 @@ rc=0
 for target in ${SOCS}; do
     FLASH=
     soc=${target}
-    case " ${SECOND_STAGE_BOARDS} " in
-        *" ${target} "*)
-            build_second_stage "${target%%-*}" "${target#*-}" ||
-                { echo "build failed for ${target}" >&2; rc=1; }
-            continue ;;
-    esac
     case "${target}" in
         *-nand)
             soc=${target%-nand}
