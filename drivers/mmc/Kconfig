@@ -85,6 +85,14 @@ config MMC_NVT
 	  NT9852x dies, NA51055 and NA51084 (NT98520/522/523/525/528/529),
 	  and of NS02501 (NT98532/533), 4-bit, PIO through its FIFO.
 
+config MMC_NVT_SDIO2
+	bool "Novatek NA51089 SD card on SDIO2"
+	depends on MMC_NVT && NVT_NA51089
+	help
+	  For a board with its card slot on the NA51089's second SD host,
+	  on DSI_GPIO 2-7. The driver then uses that host in place of
+	  SDIO1.
+
 config ARM_PL180_MMCI
 	bool "ARM AMBA Multimedia Card Interface and compatible support"
 	help
