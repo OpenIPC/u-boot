@@ -68,19 +68,7 @@
 #endif
 #endif
 
-#ifdef CONFIG_NVT_SECOND_STAGE
-/*
- * Started by the board's U-Boot from its kernel partition, so this U-Boot
- * must not write the board's loader, tree or U-Boot. ubwrite names the
- * partition, so nand refuses a file larger than it and skipping a bad block
- * cannot carry the write past its end.
- */
-#define OPENIPC_UBWRITE			"nand erase.part " CONFIG_NVT_SECOND_STAGE_PART "; nand write ${baseaddr} " CONFIG_NVT_SECOND_STAGE_PART " ${filesize}"
-#define OPENIPC_UBFILE			"u-boot-" CONFIG_PRODUCT_SOC "-" CONFIG_NVT_SECOND_STAGE_BOARD ".bin"
-#define OPENIPC_NAND_MTDPARTS		CONFIG_NVT_SECOND_STAGE_MTDPARTS
-#define OPENIPC_UBI_MTD			"ubi,2048"
-#define CONFIG_SYS_MAX_NAND_DEVICE	1
-#elif defined(CONFIG_ENV_IS_IN_NAND) && !defined(CONFIG_NVT_NA511XX)
+#if defined(CONFIG_ENV_IS_IN_NAND) && !defined(CONFIG_NVT_NA511XX)
 /*
  * The NA51089 / NT9852x cameras on SPI NAND (openipc/nvt-nand.dtsi): the
  * loader 0, the tree 0x40000 and its copy 0x80000, U-Boot 0xC0000; the

@@ -145,19 +145,12 @@
  */
 #define SFC "spi_nand.0"
 
-#ifndef OPENIPC_UBFILE
-#define OPENIPC_UBFILE "u-boot-" CONFIG_PRODUCT_SOC "-nand.bin"
-#endif
-#ifndef OPENIPC_UBI_MTD
-#define OPENIPC_UBI_MTD "2,2048"
-#endif
-
-#define CONFIG_BOOTARGS "mem=\\${osmem} console=ttyS0,115200 panic=20 init=/init root=ubi0:rootfs rootfstype=ubifs ubi.mtd=" OPENIPC_UBI_MTD " mtdparts=\\${mtdparts} \\${extras}"
+#define CONFIG_BOOTARGS "mem=\\${osmem} console=ttyS0,115200 panic=20 init=/init root=ubi0:rootfs rootfstype=ubifs ubi.mtd=2,2048 mtdparts=\\${mtdparts} \\${extras}"
 
 #define OPENIPC_LOADKERNEL "ubi part ubi; ubifsmount ubi0:rootfs; ubifsload ${baseaddr} /boot/fitImage || ubifsload ${baseaddr} /boot/uImage"
 #define OPENIPC_ENV_MEDIUM \
 	"fwupd=run ur\0" \
-	"ubfile=" OPENIPC_UBFILE "\0" \
+	"ubfile=u-boot-" CONFIG_PRODUCT_SOC "-nand.bin\0" \
 	"urfile=rootfs.ubifs." CONFIG_PRODUCT_SOC "\0" \
 	"ubwrite=" OPENIPC_UBWRITE "\0" \
 	"urwrite=ubi part ubi; ubi check rootfs && ubi remove rootfs; if ubi create rootfs ${filesize} d; then ubi check rootfs; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; ubi check rootfs_data || ubi create rootfs_data 0 d; ubi write ${baseaddr} rootfs ${filesize}\0" \
