@@ -6,13 +6,14 @@
 # 800 MHz, of 1 Gbit (AHB88N04R-LM, "321_DRAM1_800_1024Gb"), 2 Gbit
 # (AHB80N04R-MH, "321_DRAM1_800_2048Gb") or 4 Gbit (512 MiB). The SDK's
 # DDR3 x16 800 MHz tables (Tools/ConfigRam/321/51068A_DDR3_16_*_800_UBT.ini)
-# differ only in the density fields: the geometry and the refresh
-# timings (reg_022, tRFC + 1 at 400 MHz: 110, 160, 260 ns; reg_012/013
-# with it); speed, ODT, drive and ZQ are the same, and the same as the
-# boards' own loaders. This one uses the 4 Gbit table: its row bits
-# address the largest die, a smaller one ignores those it lacks (U-Boot
-# measures the size by that mirror), and its tRFC (260 ns) is the
-# longest, so no die is refreshed too fast. The second core waits where
+# differ in five values only: reg_022 (tRFC + 1 at 400 MHz: 110, 160,
+# 260 ns), reg_012 / reg_013 (growing with it), mau_reg_010 (byte 1) and
+# mau_reg_00C (1 Gbit apart); what the last two encode (the geometry,
+# refresh) is not documented. Speed, ODT, drive and ZQ are the same, as
+# are the boards' own loaders' values. This one uses the 4 Gbit table:
+# its row bits address the largest die, a smaller one ignores those it
+# lacks (U-Boot measures the size by that mirror), and its tRFC (260 ns)
+# is the longest, so no die is refreshed too fast. The second core waits where
 # the tree's /nvt_memory_cfg/core2entry2 says (openipc/nt98321.dts),
 # below 128 MiB, where every board has DDR.
 BIN_NAME = LD98$(CHIP_SHORT)A

@@ -184,8 +184,9 @@ static void nvt_core2_pen(phys_addr_t *base, phys_size_t *size)
 /*
  * The device tree and initrd go where Linux can reach them: everything
  * past ${osmem} is reserved. On NT98321 also the second core's pen, and
- * the boot logo's buffer, which is inside Linux's share on the 256 and
- * 512 MiB boards (the display stops only at the jump to Linux).
+ * the boot logo's buffer while the display shows it: it is inside Linux's
+ * share on the 256 and 512 MiB boards, and the display stops only at the
+ * jump to Linux.
  */
 void board_lmb_reserve(struct lmb *lmb)
 {
@@ -196,8 +197,9 @@ void board_lmb_reserve(struct lmb *lmb)
 	nvt_core2_pen(&pen, &pen_size);
 	nvt_lmb_reserve_gaps(lmb, pen, pen + pen_size);
 #ifdef CONFIG_NVT_DISP
-	nvt_lmb_reserve_gaps(lmb, nvt_disp_buf(),
-			     nvt_disp_buf() + NVT_DISP_BUF_SIZE);
+	if (nvt_disp_active())
+		nvt_lmb_reserve_gaps(lmb, nvt_disp_buf(),
+				     nvt_disp_buf() + NVT_DISP_BUF_SIZE);
 #endif
 #endif
 	nvt_lmb_reserve_gaps(lmb, NVT_DDR_BASE + nvt_osmem(),
@@ -245,8 +247,8 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	/* Each "mem=auto" argument on the command line: the number */
 	node = fdt_path_offset(blob, "/chosen");
 	cur = node >= 0 ? fdt_getprop(blob, node, "bootargs", &len) : NULL;
-	/* a string, terminated within the property, or left alone */
-	if (!cur || len <= 0 || !memchr(cur, '\0', len))
+	/* one string, its terminator the property's last byte, or left alone */
+	if (!cur || len <= 0 || strnlen(cur, len) != len - 1)
 		return 0;
 	n = snprintf(num, sizeof(num), "mem=0x%lx", osmem);
 	args = malloc(len * 2 + sizeof(num));

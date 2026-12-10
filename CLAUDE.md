@@ -632,10 +632,12 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
 - **NT98321 sizes itself** (`NVT_DDR_PROBE`): one image for the 128, 256
   and 512 MiB boards (one DDR3 x16 die of 1, 2 or 4 Gbit at 800 MHz).
   - The loader uses the SDK's 4 Gbit 800 MHz table. The three tables
-    differ only in geometry and refresh timings (tRFC 110 / 160 / 260 ns:
-    the longest is safe on every die); speed, ODT, drive and ZQ are the
-    same, and the same as the boards' own loaders. A smaller die ignores
-    the row bits it lacks and mirrors.
+    differ in five values: `reg_022` (tRFC 110 / 160 / 260 ns: the
+    longest is safe on every die), `reg_012` / `reg_013` with it, and
+    `mau_reg_010` byte 1 and `mau_reg_00C` (1 Gbit apart), whose fields
+    (geometry, refresh) are not documented. Speed, ODT, drive and ZQ are
+    the same, and the same as the boards' own loaders. A smaller die
+    ignores the row bits it lacks and mirrors.
   - Its layout is the 128 MiB boards' (`openipc/nt98321.dts`): U-Boot at
     `0x06000000` as their loaders put it, the pen at `0x07F80000` (the
     loader places it from `/nvt_memory_cfg/core2entry2`).

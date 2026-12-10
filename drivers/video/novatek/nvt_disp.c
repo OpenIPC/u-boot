@@ -378,6 +378,11 @@ void nvt_disp_stop(void)
 	cur = NULL;
 }
 
+bool nvt_disp_active(void)
+{
+	return cur != NULL;
+}
+
 /*
  * The picture's buffer: the 8 MiB below U-Boot (/nvt_memory_cfg/uboot,
  * 0x1E000000 on NT98323: past ${osmem}, Linux's mem=, in the vendor media
