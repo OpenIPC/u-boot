@@ -7,10 +7,14 @@
 
 #include <common.h>
 #include <env.h>
+#include <env_flags.h>
 #include <fdt_support.h>
 #include <init.h>
 #include <lmb.h>
 #include <malloc.h>
+#include <memalign.h>
+#include <nand.h>
+#include <net.h>
 #include <netdev.h>
 #include <openipc.h>
 #include <phy_interface.h>
@@ -19,6 +23,7 @@
 #include <asm/arch/na51089.h>
 #include <linux/delay.h>
 #include <linux/libfdt.h>
+#include <linux/sizes.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -270,9 +275,72 @@ static void nvt_fdt_init(void)
 	env_set_hex("fdtaddr", (ulong)copy);
 }
 
+#if CONFIG_OPENIPC_VENDOR_MAC_OFFSET
+/* The records read so far are 6 KiB, in a partition of 512 KiB */
+#define VENDOR_MAC_LEN		SZ_16K
+#define VENDOR_MAC_PART		SZ_512K
+#define VENDOR_MAC_TAG		"<TmpMacAddr>"
+
+/*
+ * The factory MAC, from the stock firmware's static parameters
+ * (OPENIPC_VENDOR_MAC_OFFSET). The element's place in the document
+ * differs between boards, so it is looked up by name. The environment
+ * is saved here because the first UBI attach takes these blocks, and
+ * from then on it holds the only copy.
+ */
+static void nvt_vendor_mac(void)
+{
+	struct mtd_info *mtd = get_nand_dev_by_index(0);
+	size_t len = VENDOR_MAC_LEN;
+	u8 mac[ARP_HLEN];
+	char *buf, *s, *end;
+
+	if (env_get("ethaddr") || !mtd)
+		return;
+	buf = malloc_cache_aligned(len + 1);
+	if (!buf)
+		return;
+	if (nand_read_skip_bad(mtd, CONFIG_OPENIPC_VENDOR_MAC_OFFSET, &len,
+			       NULL, VENDOR_MAC_PART, (u_char *)buf))
+		goto none;
+	buf[len] = '\0';
+	if (memcmp(buf, "CSPS", 4))
+		goto none;
+	s = strstr(buf + 4, VENDOR_MAC_TAG);
+	if (!s)
+		goto none;
+	s += strlen(VENDOR_MAC_TAG);
+	end = strchr(s, '<');
+	if (!end)
+		goto none;
+	*end = '\0';
+	if (eth_validate_ethaddr_str(s))
+		goto none;
+	string_to_enetaddr(s, mac);
+	if (!is_valid_ethaddr(mac))
+		goto none;
+	printf("MAC:   %pM, from the factory record\n", mac);
+	if (!env_set("ethaddr", s))
+		env_save();
+	free(buf);
+	return;
+none:
+	printf("MAC:   no factory record at 0x%x\n",
+	       CONFIG_OPENIPC_VENDOR_MAC_OFFSET);
+	free(buf);
+}
+#else
+static void nvt_vendor_mac(void)
+{
+}
+#endif
+
 int misc_init_r(void)
 {
-	int ret = openipc_helper();
+	int ret;
+
+	nvt_vendor_mac();
+	ret = openipc_helper();
 
 	/* After the helper's first saveenv: the address is this boot's */
 	nvt_fdt_init();
