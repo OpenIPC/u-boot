@@ -234,7 +234,11 @@ The T41's `mtdparts=` name `sfc0_nor`.
 - T23/T31: PB24 (UART1 RX) pull-up; T31: GPIO62 low (HiChip SD power).
 - No Ethernet PHY found (`jz_net_initialize()` < 0): T31 GPIO61 (PPS) and
   GPIO48 (Wyze V3) low, T20 the Wyze V2 USB/SD power and card-detect
-  pulse; `extras=nogmac` for the kernel unless set. When the PHY does
+  pulse; on T10-T31 `extras=nogmac` for the kernel unless set, and no
+  network device is registered, so network commands fail at once (the
+  GMAC's DMA reset needs the PHY's clock; `synopGMAC_reset()` gives up
+  after a second instead of hanging). T40/T41 are left out: the vendor
+  U-Boot found their PHY only in `jz_init()`. When the PHY does
   answer, the `nogmac` this code set (marked `nogmac_auto=1`) is dropped:
   the first boot saves its environment, so one missed probe otherwise
   disabled the GMAC for good (OpenIPC/firmware#1885). An unmarked
