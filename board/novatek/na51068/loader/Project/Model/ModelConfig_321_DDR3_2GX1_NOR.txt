@@ -4,7 +4,9 @@
 # (STORAGEEXT NONE): U-Boot recovers from the card instead.
 # The DDR is the NT98321 boards' rather than the SDK EVB's: one 2 Gbit
 # DDR3 die, 16 bits wide, at 800 MHz (256 MiB), as the AHB80N04R-MH's
-# own loader ("321_DRAM1_800_2048Gb_DRAM2_0Gb").
+# own loader ("321_DRAM1_800_2048Gb_DRAM2_0Gb"). Its table,
+# Tools/ConfigRam/321/51068A_DDR3_16_2048_0_800_UBT.ini, is the SDK's as
+# shipped: its mau_reg_418 = 0x0s reads as 0 (the same loader as with 0x0).
 BIN_NAME = LD98$(CHIP_SHORT)A
 BL_UPDATE_FWNAME = FW98$(CHIP_SHORT)A.BIN
 BL_RUN_FWNAME = FW98$(CHIP_SHORT)T.BIN
