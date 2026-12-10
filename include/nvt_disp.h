@@ -25,6 +25,8 @@ int nvt_disp_start(const char *mode, int *width, int *height);
 int nvt_disp_show(phys_addr_t rgb, int width, int height);
 /* Turn the output off: the plane, the timing, HDMI. No-op if it is off. */
 void nvt_disp_stop(void);
+/* Whether the output is on (scanning nvt_disp_buf() out) */
+bool nvt_disp_active(void);
 
 /* HDMI transmitter on LCD310's output (nvt_hdmi.c) */
 int nvt_hdmi_start(unsigned int pixclk_khz, int vic, int aspect);
