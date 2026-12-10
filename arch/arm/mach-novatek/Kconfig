@@ -219,17 +219,17 @@ config NVT_OSMEM
 	  loader tree's /memory (AHB80N04R-MH-V3 0x6e00000 of 256 MiB,
 	  NBD80N32RA-KL-V3 0x9600000 of 1 GiB).
 
-config OPENIPC_VENDOR_MAC_OFFSET
-	hex "Flash offset of the vendor's record with the factory MAC"
+config NVT_REOLINK_SP_OFFSET
+	hex "Flash offset of Reolink's sp partition, for the factory MAC"
 	depends on NVT_NA51089 && ENV_IS_IN_NAND
 	default 0x0
 	help
-	  Where the board's stock firmware keeps its static parameters, in
-	  the format of Reolink's sp partition: "CSPS", then an XML document
-	  with the MAC in its <TmpMacAddr> element. While ethaddr is unset,
-	  U-Boot takes it from there and saves the environment before
-	  anything attaches UBI, which covers this part of the flash in
-	  OpenIPC's layout. 0 for a board without such a record.
+	  Where Reolink's firmware keeps the board's static parameters:
+	  "CSPS", then an XML document with the MAC in its <TmpMacAddr>
+	  element. While ethaddr is unset, U-Boot takes it from there and
+	  saves the environment before anything attaches UBI, which covers
+	  this part of the flash in OpenIPC's layout. 0 for a board without
+	  the partition.
 
 config SYS_SOC
 	default "novatek"
