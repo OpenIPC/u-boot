@@ -151,6 +151,7 @@ struct gmac_netdev_local {
 	int link_stat;
 	int index;
 	int initalized;
+	int intf_settled;	/* the port had a link in its phy_intf */
 };
 
 struct gmac_board_info {
