@@ -217,7 +217,7 @@ int board_eth_init(struct bd_info *bis)
 	int ret = jz_net_initialize(bis);
 
 	if (ret >= 0) {
-#if defined(CONFIG_T20) || defined(CONFIG_T31)
+#if !defined(CONFIG_T40) && !defined(CONFIG_T41)
 		/*
 		 * A PHY that answers means Ethernet, whatever an earlier boot
 		 * decided: one probe that missed it (a cold boot racing the
@@ -226,7 +226,7 @@ int board_eth_init(struct bd_info *bis)
 		 * the GMAC on every boot after (OpenIPC/firmware#1885). Only
 		 * the nogmac this code set, marked nogmac_auto, is dropped: one
 		 * the owner set (the Wi-Fi-only profiles in OpenIPC/builder)
-		 * stays, and only T20 and T31 ever set it.
+		 * stays.
 		 */
 		const char *extras = env_get("extras");
 
@@ -249,10 +249,6 @@ int board_eth_init(struct bd_info *bis)
 	gpio_direction_output(48, 0);
 	udelay(1000);
 	gpio_direction_output(43, 0);
-	if (!env_get("extras")) {
-		env_set("extras", "nogmac");
-		env_set("nogmac_auto", "1");
-	}
 #elif defined(CONFIG_T31)
 	/* PPS */
 	gpio_request(61, "pps_mmc_enable");
@@ -260,6 +256,14 @@ int board_eth_init(struct bd_info *bis)
 	/* Wyze V3 */
 	gpio_request(48, "wyze_mmc_enable");
 	gpio_direction_output(48, 0);
+#endif
+#if !defined(CONFIG_T40) && !defined(CONFIG_T41)
+	/*
+	 * A Wi-Fi camera: "nogmac" leaves the GMAC out of the T10-T31
+	 * kernels (arch/mips/xburst/soc-txx/common/platform.c). The
+	 * T40 and T41 are left out: jz_net_initialize() cannot tell a
+	 * missing PHY there.
+	 */
 	if (!env_get("extras")) {
 		env_set("extras", "nogmac");
 		env_set("nogmac_auto", "1");
