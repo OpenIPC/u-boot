@@ -1086,11 +1086,25 @@ static void gmac_refresh_mdio_intf(void)
 	set_mdio_intf();
 
 	for (i = 0; i < CONFIG_GMAC_NUMS; i++) {
-		if (g_gmac_board_info[i].phy_intf == before[i])
+		enum if_mode now = g_gmac_board_info[i].phy_intf;
+
+		if (now == before[i])
 			continue;
+		/*
+		 * gmac_pinctrl_config() sets pads for RMII and RGMII only, and
+		 * set_mdio_intf() falls back to MII on a value it does not
+		 * know: switching to MII here would drive the MAC as MII over
+		 * pads still set for the boot-time mode.
+		 */
+		if (now != INTERFACE_MODE_RMII && now != INTERFACE_MODE_RGMII) {
+			printf("ETH%d: mdio_intf %s has no pin setup here, "
+			       "keeping %s\n", i, phy_intf_str[now],
+			       phy_intf_str[before[i]]);
+			g_gmac_board_info[i].phy_intf = before[i];
+			continue;
+		}
 		changed = 1;
-		printf("ETH%d: mdio_intf %s\n", i,
-		       phy_intf_str[g_gmac_board_info[i].phy_intf]);
+		printf("ETH%d: mdio_intf %s\n", i, phy_intf_str[now]);
 	}
 	if (changed)
 		gmac_pinctrl_config();
