@@ -682,9 +682,10 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
     threshold between 74.25 and 148.5 MHz is a guess (100 MHz), so
     1280x1024 and 1440x900 on HDMI are the least sure. HDMI reads no EDID
     and its one wait (the pixel clock) is bounded at 100 ms.
-  - The picture is the 8 MiB below U-Boot (`0x1D800000`), past `osmem`,
-    in the media pool, as U-Boot itself is. `board_quiesce_devices()`
-    turns LCD310 and HDMI off before Linux.
+  - The picture is the 8 MiB below U-Boot (`0x1D800000` on NT98323,
+    `0x0D800000` on NT98321), past `osmem`, in the media pool, as U-Boot
+    itself is. `board_quiesce_devices()` turns LCD310 and HDMI off
+    before Linux.
   - `openipc_helper()` gives an environment saved by an older U-Boot
     `showlogo` and `preboot`, without saving (as on `openipc-hisilicon`).
 - **Verified under qemu** (`-M nt98323` / `nt98321`, real loader): two-boot
