@@ -641,7 +641,9 @@ static int gmac_net_adjust_link(struct gmac_netdev_local *ld)
 	if (phy_addr == INVALID_PHY_ADDR)
 		return stat;
 
-	phy_fixup(mii_name, phy_addr, phy_mode);
+	/* A PHY left half set up (e.g. RMII clock mode) passes no frame. */
+	if (phy_fixup(mii_name, phy_addr, phy_mode))
+		return stat;
 
 	if (!phy_detected(mii_name, phy_addr, &phy_id))
 		return stat;
@@ -1068,8 +1070,48 @@ static void gmac_hw_init(void)
 
 #ifdef CFG_NET_PINCTRL
 /*
+ * Pads only RGMII uses. Switching a port from RGMII to RMII hands them
+ * back as they were before U-Boot first set them for RGMII, so that the
+ * result is the same as an RMII setup from the start.
+ */
+static const unsigned long g_rgmii0_only_pads[] = {
+	PHY_ADDR_RGMII0_TXD2, PHY_ADDR_RGMII0_TXD3, PHY_ADDR_RGMII0_RXCK,
+	PHY_ADDR_RGMII0_RXD2, PHY_ADDR_RGMII0_RXD3,
+};
+static u32 g_rgmii0_only_saved[ARRAY_SIZE(g_rgmii0_only_pads)];
+static int g_rgmii0_only_have_saved;
+
+static void gmac_save_rgmii0_only_pads(void)
+{
+	int i;
+
+	if (g_gmac_board_info[0].phy_intf != INTERFACE_MODE_RGMII)
+		return;
+	for (i = 0; i < ARRAY_SIZE(g_rgmii0_only_pads); i++)
+		g_rgmii0_only_saved[i] = readl(g_rgmii0_only_pads[i]);
+	g_rgmii0_only_have_saved = 1;
+}
+
+/* Set the pads for each port's phy_intf; port 0 was in mode0_before. */
+static void gmac_apply_intf(enum if_mode mode0_before)
+{
+	int i;
+
+	gmac_pinctrl_config();
+	if (mode0_before != INTERFACE_MODE_RGMII ||
+	    g_gmac_board_info[0].phy_intf != INTERFACE_MODE_RMII ||
+	    !g_rgmii0_only_have_saved)
+		return;
+	for (i = 0; i < ARRAY_SIZE(g_rgmii0_only_pads); i++)
+		writel(g_rgmii0_only_saved[i], g_rgmii0_only_pads[i]);
+}
+
+/* Whether each port's mode was set by an mdio_intf that was taken. */
+static int g_intf_from_env[CONFIG_GMAC_NUMS];
+
+/*
  * mdio_intf is read once at boot, from the env U-Boot loaded, and picks
- * the pin setup. Read it again before the port is first used, so that a
+ * the pin setup. Read it again until the port has had a link, so that a
  * `setenv mdio_intf rmii` typed at the prompt takes effect without a
  * saveenv: a board loaded into RAM to back up its flash must not write
  * to it (OpenIPC/firmware#3101: an RMII RTL8201F on a hi3519dv500 board,
@@ -1079,6 +1121,7 @@ static void gmac_hw_init(void)
 static void gmac_refresh_mdio_intf(void)
 {
 	enum if_mode before[CONFIG_GMAC_NUMS];
+	int given = env_get("mdio_intf") != NULL;
 	int changed = 0;
 	int i;
 
@@ -1090,59 +1133,74 @@ static void gmac_refresh_mdio_intf(void)
 	for (i = 0; i < CONFIG_GMAC_NUMS; i++) {
 		enum if_mode now = g_gmac_board_info[i].phy_intf;
 
-		if (now == before[i])
-			continue;
 		/*
 		 * gmac_pinctrl_config() sets pads for RMII and RGMII only, and
 		 * set_mdio_intf() falls back to MII on a value it does not
 		 * know: switching to MII here would drive the MAC as MII over
-		 * pads still set for the boot-time mode.
+		 * pads still set for the boot-time mode. Such a value is no
+		 * choice, so it leaves the PHY autodetect free to act.
 		 */
 		if (now != INTERFACE_MODE_RMII && now != INTERFACE_MODE_RGMII) {
-			printf("ETH%d: mdio_intf %s has no pin setup here, "
-			       "keeping %s\n", i, phy_intf_str[now],
-			       phy_intf_str[before[i]]);
+			if (now != before[i])
+				printf("ETH%d: mdio_intf %s has no pin setup here, "
+				       "keeping %s\n", i, phy_intf_str[now],
+				       phy_intf_str[before[i]]);
 			g_gmac_board_info[i].phy_intf = before[i];
+			g_intf_from_env[i] = 0;
 			continue;
 		}
+		g_intf_from_env[i] = given;
+		if (now == before[i])
+			continue;
 		changed = 1;
 		printf("ETH%d: mdio_intf %s\n", i, phy_intf_str[now]);
 	}
 	if (changed)
-		gmac_pinctrl_config();
+		gmac_apply_intf(before[0]);
 }
 
 /*
  * 10/100 PHYs that boards wire as RMII: they have no RGMII. The same list
  * as OpenIPC/u-boot-hi3519v101#4 and the hi3519v101 kernel's higmac, which
- * find the mode this way.
+ * find the mode this way. The KSZ8051's ID is also the KSZ87xx switches',
+ * whose host port can be RGMII; as in Linux's micrel driver, only the PHY
+ * has the extended register set (BMSR_ERCAP). The KSZ8021 and KSZ8031
+ * that share it are RMII parts.
  */
-static int gmac_phy_is_rmii(u32 phy_id)
+static int gmac_phy_is_rmii(const char *devname, unsigned int phyaddr, u32 phy_id)
 {
 	u32 id = phy_id & PHY_ID_MASK;
+	unsigned short bmsr = 0;
 
-	return id == PHY_ID_KSZ8051 || id == PHY_ID_KSZ8081 ||
-	       id == PHY_ID_IP101A || id == PHY_ID_RTL8201F;
+	if (id == PHY_ID_KSZ8051)
+		return !miiphy_read(devname, phyaddr, MII_BMSR, &bmsr) &&
+		       (bmsr & BMSR_ERCAP);
+	return id == PHY_ID_KSZ8081 || id == PHY_ID_IP101A ||
+	       id == PHY_ID_RTL8201F;
 }
 
 /*
  * A board built for the reference board's RGMII PHY may carry one of these
  * instead (OpenIPC/firmware#3101: an RTL8201F on RMII, at the same address).
  * The link then comes up and no frame gets through. Once the PHY's ID is
- * read, switch such a port to RMII, unless mdio_intf says otherwise. Only
- * RAM state changes; nothing is saved.
+ * read, switch such a port to RMII, unless an mdio_intf says otherwise.
+ * Only RAM state changes; nothing is saved.
  */
-static enum if_mode gmac_autodetect_intf(struct gmac_netdev_local *ld,
-					 enum if_mode phy_intf, u32 phy_id)
+static void gmac_autodetect_intf(struct gmac_netdev_local *ld,
+				 const char *devname, unsigned int phyaddr)
 {
-	if (phy_intf != INTERFACE_MODE_RGMII || env_get("mdio_intf") ||
-	    !gmac_phy_is_rmii(phy_id))
-		return phy_intf;
+	u32 phy_id = 0;
+
+	if (g_gmac_board_info[ld->index].phy_intf != INTERFACE_MODE_RGMII ||
+	    g_intf_from_env[ld->index] ||
+	    !phy_detected(devname, phyaddr, &phy_id) ||
+	    !gmac_phy_is_rmii(devname, phyaddr, phy_id))
+		return;
 
 	printf("ETH%d: PHY %08x is RMII, using rmii\n", ld->index, phy_id);
 	g_gmac_board_info[ld->index].phy_intf = INTERFACE_MODE_RMII;
-	gmac_pinctrl_config();
-	return INTERFACE_MODE_RMII;
+	gmac_apply_intf(ld->index == 0 ? INTERFACE_MODE_RGMII :
+			g_gmac_board_info[0].phy_intf);
 }
 #endif
 
@@ -1155,32 +1213,30 @@ static int gmac_init(struct eth_device *dev, struct bd_info *bd)
 	u32 phy_id = 0;
 	int ret;
 
+	/*
+	 * The mode stays open until the port has had a link: a first try
+	 * that failed or was stopped can be followed by a setenv mdio_intf.
+	 */
 #ifdef CFG_NET_PINCTRL
-	if (!ld->initalized)
+	if (!ld->intf_settled)
 		gmac_refresh_mdio_intf();
 #endif
 	phy_addr = g_gmac_board_info[ld->index].phy_addr;
-	phy_intf = g_gmac_board_info[ld->index].phy_intf;
 
 	gmac_hw_init();
+
+#ifdef CFG_NET_PINCTRL
+	if (!ld->intf_settled)
+		gmac_autodetect_intf(ld, mii_devname, phy_addr);
+#endif
+	phy_intf = g_gmac_board_info[ld->index].phy_intf;
 
 	/* init once to save time */
 	if (!ld->initalized) {
 		if (!phy_detected(mii_devname, phy_addr, &phy_id))
 			return -1;
 
-#ifdef CFG_NET_PINCTRL
-		phy_intf = gmac_autodetect_intf(ld, phy_intf, phy_id);
-#endif
 		miiphy_reset(mii_devname, phy_addr);
-
-		if (phy_intf != INTERFACE_MODE_RGMII) {
-			unsigned short val = 0;
-			if (!miiphy_read(mii_devname, phy_addr, MII_CTRL1000, &val)) {
-				val &= ~(PHY_1000BTCR_1000FD | PHY_1000BTCR_1000HD);
-				miiphy_write(mii_devname, phy_addr, MII_CTRL1000, val);
-			}
-		}
 
 		gmac_glb_preinit_dummy(ld);
 
@@ -1198,9 +1254,19 @@ static int gmac_init(struct eth_device *dev, struct bd_info *bd)
 		ld->initalized = 1;
 	}
 
+	/* Also on a retry whose mode changed since the first try. */
+	if (!ld->intf_settled && phy_intf != INTERFACE_MODE_RGMII) {
+		unsigned short val = 0;
+		if (!miiphy_read(mii_devname, phy_addr, MII_CTRL1000, &val)) {
+			val &= ~(PHY_1000BTCR_1000FD | PHY_1000BTCR_1000HD);
+			miiphy_write(mii_devname, phy_addr, MII_CTRL1000, val);
+		}
+	}
+
 	ret = select_current_linked_phy(ld);
 	if (ret)
 		return ret;
+	ld->intf_settled = 1;
 
 	gmac_net_set_mac_address(dev);
 	gmac_desc_enable(ld, RX_OUTCFF_WR_DESC_ENA | RX_CFF_RD_DESC_ENA);
@@ -1273,6 +1339,7 @@ int gmac_initialize(struct bd_info const *bis)
 	parse_module_parameters();
 
 #ifdef CFG_NET_PINCTRL
+	gmac_save_rgmii0_only_pads();
 	/* Configure gmac pinctrl parameters in software */
 	gmac_pinctrl_config();
 #endif
