@@ -59,6 +59,9 @@ build_loader() {
 # FLASH (env, default nor): nand for the SPI NAND image, u-boot-<soc>-nand.bin
 # (openipc/nand_config, openipc/<soc>-nand.dts, a loader with
 # STORAGEINT=NandSpi).
+# BOARD (env): a board with a tree of its own, openipc/<soc>-<board>.dts,
+# and openipc/<soc>-<board>_config on top; the image is named after it,
+# u-boot-<soc>-<board>.bin.
 #   build_nvt <soc> <loader die> <chip> [loader make variables...]
 build_nvt() {
     soc=$1
@@ -66,8 +69,9 @@ build_nvt() {
     chip=$3
     shift 3
     flash=${FLASH:-nor}
-    builddir=${BOOT_SRCDIR}/output/build-${soc}-${flash}
-    loaderdir=${BOOT_SRCDIR}/output/build-${soc}-${flash}-loader
+    image=${BOARD:-${flash}}
+    builddir=${BOOT_SRCDIR}/output/build-${soc}-${image}
+    loaderdir=${BOOT_SRCDIR}/output/build-${soc}-${image}-loader
     # The binary is named after the part (LD98533A for CHIP 533QD)
     part=$(echo "${chip}" | cut -c1-3)
     loader=${loaderdir}/Project/Model/Loader${chip}_Data/Release/LD98${part}A.bin
@@ -81,6 +85,10 @@ build_nvt() {
         configs="${configs} openipc/nand_config"
         image_opts="${image_opts} --nand"
         set -- "$@" STORAGEINT=NandSpi
+    fi
+    if [ -n "${BOARD}" ]; then
+        dts=openipc/${soc}-${BOARD}.dts
+        configs="${configs} openipc/${soc}-${BOARD}_config"
     fi
 
     rm -rf "${builddir}"
@@ -97,13 +105,13 @@ build_nvt() {
     # The recovery set, for a board whose flash has no valid loader
     # (openipc/nvt-image.py, CLAUDE.md): what the ROM takes by TFTP or
     # serial, under the names the ROM and the loaders use
-    recovery=output/recovery-${soc}-${flash}
+    recovery=output/recovery-${soc}-${image}
     rm -rf "${recovery}"
     mkdir -p "${recovery}"
     python3 openipc/nvt-image.py ${image_opts} \
         --pack "${recovery}/FW98${part}T.BIN" "${loader}" \
         "${builddir}/${soc}.dtb" "${builddir}/u-boot.bin" "${text}" \
-        "output/u-boot-${soc}-${flash}.bin" || return 1
+        "output/u-boot-${soc}-${image}.bin" || return 1
     # (build_loader sets loaderdir)
     base=${loaderdir}
     build_loader "${base}-eth" "${die}" CHIP="${chip}" "$@" \
@@ -297,11 +305,14 @@ build_second_stage() {
 # u-boot-<soc>-nand.bin (the NT98633 is SPI NAND only, as nt98633)
 NAND_SOCS="nt98560 nt98562 nt98566 nt98525"
 SECOND_STAGE_BOARDS="nt98566-reolink-566sd664m5mp"
+# Boards on SPI NAND with a tree of their own: <soc>-<board> builds
+# u-boot-<soc>-<board>.bin
+NAND_BOARDS="nt98566-reolink-db-566128m5mp-p"
 ALL_SOCS="nt98560 nt98561 nt98562 nt98566 nt98520 nt98522 nt98523 nt98525 nt98528 nt98529 nt98532 nt98533 nt98321 nt98323 nt98331 nt98332 nt98332-a64 nt98633"
 for soc in ${NAND_SOCS}; do
     ALL_SOCS="${ALL_SOCS} ${soc}-nand"
 done
-ALL_SOCS="${ALL_SOCS} ${SECOND_STAGE_BOARDS}"
+ALL_SOCS="${ALL_SOCS} ${SECOND_STAGE_BOARDS} ${NAND_BOARDS}"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
@@ -309,10 +320,19 @@ SOCS="$@"
 rc=0
 for target in ${SOCS}; do
     FLASH=
+    BOARD=
     soc=${target}
     case " ${SECOND_STAGE_BOARDS} " in
         *" ${target} "*)
             build_second_stage "${target%%-*}" "${target#*-}" ||
+                { echo "build failed for ${target}" >&2; rc=1; }
+            continue ;;
+    esac
+    case " ${NAND_BOARDS} " in
+        *" ${target} "*)
+            FLASH=nand
+            BOARD=${target#*-}
+            build_soc "${target%%-*}" ||
                 { echo "build failed for ${target}" >&2; rc=1; }
             continue ;;
     esac

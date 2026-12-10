@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Reolink DB_566128M5MP_P (Video Doorbell PoE) on SPI NAND: the NT98566
+ * tree with the board's wiring. The values are the ones in the tree the
+ * board's own loader carries, except where a comment says otherwise.
+ */
+/include/ "nt98566.dts"
+
+/* Ethernet on the PHY inside the SoC */
+&{/eth@f02b0000} {
+	emb-phy-driving = <0x1>;
+};
+
+&{/top@f0010000/eth} {
+	pinmux = <0x2>;
+};
+
+/* All three buses at 100 kHz, with the controller's own bus recovery */
+&{/i2c@f0220000} {
+	clock-frequency = <100000>;
+	auto_rst = <0x1>;
+	auto_busclear = <0x1>;
+};
+
+&{/i2c2@f0350000} {
+	clock-frequency = <100000>;
+	auto_rst = <0x1>;
+	auto_busclear = <0x1>;
+};
+
+&{/i2c3@f03a0000} {
+	clock-frequency = <100000>;
+	auto_rst = <0x1>;
+	auto_busclear = <0x1>;
+};
+
+&{/top@f0010000/i2c} {
+	pinmux = <0x100>;
+};
+
+/* The microSD slot is on the second controller, card detect on GPIO 171 */
+&{/mmc@f0420000} {
+	/delete-property/ card_power_gpio;
+	driving = <0x19 0xf 0xf 0x19 0xf 0xf 0x19 0xf 0xf 0x19 0xf 0xf>;
+	status = "disabled";
+};
+
+&{/mmc@f0500000} {
+	/delete-property/ status;
+	cd_gpio = <0xab 0x0 0x1>;
+	driving = <0xa 0x6 0x6 0xf 0x6 0x6 0xf 0x6 0x6 0xf 0x6 0x6>;
+};
+
+&{/top@f0010000/sdio} {
+	pinmux = <0x0>;
+};
+
+&{/top@f0010000/sdio2} {
+	pinmux = <0x21>;
+};
+
+&{/top@f0010000/lcd} {
+	pinmux = <0x0>;
+};
+
+/*
+ * UART 1 is the console. UART 3 on DSI_GPIO 0 (TX) and 1 (RX) goes to the
+ * TH14 voice processor the microphones are wired to. The board's own tree
+ * has 0x1 here and DSI_GPIO 0 as a GPIO driven high, and its application
+ * switches the two pins to UART 3 when it starts.
+ */
+&{/top@f0010000/uart} {
+	pinmux = <0x21>;
+};
+
+/*
+ * The TH14 sends the microphones over I2S on C_GPIO 12 (bit clock), 13
+ * (frame sync) and 15 (data), and it is the clock master. A capture that
+ * runs as I2S slave with these pins left as GPIOs gets no bit clock and
+ * cannot be stopped. The board's own tree has 0x0 here and its application
+ * selects the pins when it starts. The setting also takes C_GPIO 14, the
+ * reset key. Requesting that GPIO in Linux returns the pin to GPIO mode
+ * and leaves the other three on I2S.
+ */
+&{/top@f0010000/audio} {
+	pinmux = <0x2>;
+};
+
+&{/pll_preset@0/pll12} {
+	pll_config = <0xc 0x17d78400 0x1>;
+};
+
+/*
+ * Pins the board's tree sets at boot. D_GPIO 4 is the TH14 reset, held
+ * released. D_GPIO 5 is the power of the Wi-Fi module, which this PoE
+ * board does not have. C_GPIO 16 is the interrupt line of the chime radio,
+ * which holds it low between replies, so it stays an input.
+ */
+&{/top@f0010000} {
+	cgpio11 {
+		gpio_config = <0xb 0x1>;
+		pad_config = <0x80000000 0x200 0x16 0x1>;
+	};
+
+	cgpio13 {
+		pad_config = <0x80000008 0x100 0x1a 0x1>;
+	};
+
+	cgpio16 {
+		pad_config = <0x80000014 0x100 0x20 0x1>;
+	};
+
+	dgpio4 {
+		gpio_config = <0x84 0x1>;
+	};
+
+	dgpio5 {
+		gpio_config = <0x85 0x0>;
+	};
+};
+
+/include/ "nvt-nand.dtsi"
