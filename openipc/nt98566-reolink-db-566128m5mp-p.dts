@@ -80,7 +80,8 @@
 /*
  * Pins the board's tree sets at boot. D_GPIO 4 is the TH14 reset, held
  * released. D_GPIO 5 is the power of the Wi-Fi module, which this PoE
- * board does not have.
+ * board does not have. C_GPIO 16 is the interrupt line of the chime radio,
+ * which holds it low between replies, so it stays an input.
  */
 &{/top@f0010000} {
 	cgpio11 {
@@ -93,7 +94,6 @@
 	};
 
 	cgpio16 {
-		gpio_config = <0x10 0x1>;
 		pad_config = <0x80000014 0x100 0x20 0x1>;
 	};
 
