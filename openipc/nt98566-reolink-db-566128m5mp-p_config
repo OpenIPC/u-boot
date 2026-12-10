@@ -3,3 +3,5 @@
 CONFIG_NVT_OSMEM="52M"
 # The microSD slot is on the second SD host
 CONFIG_MMC_NVT_SDIO2=y
+# Reolink keeps the factory MAC in its sp partition
+CONFIG_NVT_REOLINK_SP_OFFSET=0x4400000
