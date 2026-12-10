@@ -14,6 +14,8 @@
 #include <mmc.h>
 #include <netdev.h>
 #include <openipc.h>
+#include <nvt_disp.h>
+#include <linux/sizes.h>
 #include <phy_interface.h>
 #include <sdhci.h>
 #include <asm/global_data.h>
@@ -51,9 +53,33 @@ static void nvt_fdt_init(void)
 	env_set_hex("fdtaddr", (ulong)copy);
 }
 
+#ifdef CONFIG_NVT_DDR_PROBE
+/*
+ * ${osmem} "auto" (the default): the boards' own trees' split for the
+ * measured DDR, 128 MiB 0x5000000 (AHB88N04R-LM), 256 MiB 0x65C9000
+ * (AHB80N04R-MH), 512 MiB 0xA000000 (the SDK board's 160 MiB). Resolved
+ * where it is used, so the environment keeps "auto".
+ */
+static ulong nvt_osmem_auto(void)
+{
+	if (gd->ram_size <= SZ_128M)
+		return 0x05000000;
+	if (gd->ram_size <= SZ_256M)
+		return 0x065C9000;
+	return 0x0A000000;
+}
+#endif
+
+static ulong nvt_osmem(void);
+
 int misc_init_r(void)
 {
 	int ret = openipc_helper();
+
+	if (IS_ENABLED(CONFIG_NVT_DDR_PROBE))
+		printf("osmem: %s, Linux 0x%lx, media 0x%lx\n",
+		       env_get("osmem") ?: "auto", nvt_osmem(),
+		       gd->ram_size - nvt_osmem());
 
 	/* After the helper's first saveenv: the address is this boot's */
 	nvt_fdt_init();
@@ -62,8 +88,8 @@ int misc_init_r(void)
 
 /*
  * U-Boot relocates to the top of the loader's region for it
- * (/nvt_memory_cfg/uboot), as on NA51089: clear of core2entry2 at the
- * top of the DDR, where the second core waits for Linux.
+ * (/nvt_memory_cfg/uboot), as on NA51089: clear of core2entry2 right
+ * above it, where the second core waits for Linux.
  */
 ulong board_get_usable_ram_top(ulong total_size)
 {
@@ -73,24 +99,28 @@ ulong board_get_usable_ram_top(ulong total_size)
 /* What Linux gets of the DDR (mem=); the vendor media modules get the rest */
 static ulong nvt_osmem(void)
 {
+	const char *v = env_get("osmem");
 	char *end;
-	ulong osmem = ustrtoul(env_get("osmem") ?: "", &end, 0);
+	ulong osmem;
 
+#ifdef CONFIG_NVT_DDR_PROBE
+	if (!v || !strcmp(v, "auto"))
+		return nvt_osmem_auto();
+#endif
+	osmem = ustrtoul(v ?: "", &end, 0);
 	if (!osmem || osmem > gd->ram_size)
 		osmem = gd->ram_size;
 	return osmem;
 }
 
 /*
- * The device tree and initrd go where Linux can reach them: everything
- * past ${osmem} is reserved. lmb refuses a reservation that overlaps one
- * it has (U-Boot's own, up to the end of DDR), so only the gaps are.
+ * Reserve what of [lo, hi) is not reserved yet: lmb refuses a reservation
+ * that overlaps one it has (U-Boot's own, up to the end of its region).
  */
-void board_lmb_reserve(struct lmb *lmb)
+static void nvt_lmb_reserve_gaps(struct lmb *lmb, phys_addr_t lo,
+				 phys_addr_t hi)
 {
 	struct lmb_property rsv[8];
-	phys_addr_t lo = NVT_DDR_BASE + nvt_osmem();
-	phys_addr_t hi = NVT_DDR_BASE + gd->ram_size;
 	unsigned long i, n = min_t(unsigned long, lmb->reserved.cnt,
 				   ARRAY_SIZE(rsv));
 
@@ -110,6 +140,122 @@ void board_lmb_reserve(struct lmb *lmb)
 		lmb_reserve(lmb, lo, hi - lo);
 }
 
+#ifdef CONFIG_NVT_DDR_PROBE
+/*
+ * Where the second core waits for Linux: the loader's tree's
+ * /nvt_memory_cfg/core2entry2 (the loader copied its code there), or the
+ * NT98321 layout's 0x07F80000 + 512 KiB without that tree.
+ */
+static void nvt_core2_pen(phys_addr_t *base, phys_size_t *size)
+{
+	const void *fdt = nvt_loader_fdt();
+	const fdt32_t *reg = NULL;
+	int node, len;
+
+	*base = NVT_DDR_BASE + 0x07F80000;
+	*size = 0x80000;
+	node = fdt ? fdt_path_offset(fdt, "/nvt_memory_cfg/core2entry2") : -1;
+	if (node >= 0)
+		reg = fdt_getprop(fdt, node, "reg", &len);
+	if (reg && len == 8) {
+		*base = fdt32_to_cpu(reg[0]);
+		*size = fdt32_to_cpu(reg[1]);
+	}
+}
+#endif
+
+/*
+ * The device tree and initrd go where Linux can reach them: everything
+ * past ${osmem} is reserved. On NT98321 also the second core's pen, and
+ * the boot logo's buffer, which is inside Linux's share on the 256 and
+ * 512 MiB boards (the display stops only at the jump to Linux).
+ */
+void board_lmb_reserve(struct lmb *lmb)
+{
+#ifdef CONFIG_NVT_DDR_PROBE
+	phys_addr_t pen;
+	phys_size_t pen_size;
+
+	nvt_core2_pen(&pen, &pen_size);
+	nvt_lmb_reserve_gaps(lmb, pen, pen + pen_size);
+#ifdef CONFIG_NVT_DISP
+	nvt_lmb_reserve_gaps(lmb, nvt_disp_buf(),
+			     nvt_disp_buf() + NVT_DISP_BUF_SIZE);
+#endif
+#endif
+	nvt_lmb_reserve_gaps(lmb, NVT_DDR_BASE + nvt_osmem(),
+			     NVT_DDR_BASE + gd->ram_size);
+}
+
+#ifdef CONFIG_NVT_DDR_PROBE
+/*
+ * NT98321: what the measured DDR and ${osmem} "auto" change in the tree
+ * for Linux, after the generic fixups (fdt_chosen() has written the
+ * expanded bootargs to /chosen by now).
+ */
+static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
+{
+	const char *cur, *p, *tok;
+	phys_addr_t pen;
+	phys_size_t pen_size;
+	char *args, *q, num[16];
+	int node, len, ret, n;
+
+	/* The DDR map nvtmem reads: the measured size */
+	node = fdt_path_offset(blob, "/ddr_chip_mapping");
+	if (node >= 0) {
+		fdt32_t map[4] = { 0, 0, cpu_to_fdt32(NVT_DDR_BASE),
+				   cpu_to_fdt32(gd->ram_size) };
+
+		ret = fdt_setprop(blob, node, "mapping", map, sizeof(map));
+		if (ret)
+			return ret;
+	}
+
+	/*
+	 * The second core waits below 128 MiB on every board: keep Linux off
+	 * it where its share covers it (the 512 MiB split, or a large
+	 * ${osmem}) until it releases the core. Where the loader put it,
+	 * whichever tree Linux gets.
+	 */
+	nvt_core2_pen(&pen, &pen_size);
+	if (pen < NVT_DDR_BASE + osmem) {
+		ret = fdt_add_mem_rsv(blob, pen, pen_size);
+		if (ret)
+			return ret;
+	}
+
+	/* Each "mem=auto" argument on the command line: the number */
+	node = fdt_path_offset(blob, "/chosen");
+	cur = node >= 0 ? fdt_getprop(blob, node, "bootargs", &len) : NULL;
+	if (!cur)
+		return 0;
+	n = snprintf(num, sizeof(num), "mem=0x%lx", osmem);
+	args = malloc(len * 2 + sizeof(num));
+	if (!args)
+		return -FDT_ERR_NOSPACE;
+	for (p = cur, q = args; *p; ) {
+		tok = p;
+		while (*p && *p != ' ')
+			p++;
+		if (p - tok == 8 && !strncmp(tok, "mem=auto", 8)) {
+			memcpy(q, num, n);
+			q += n;
+		} else {
+			memcpy(q, tok, p - tok);
+			q += p - tok;
+		}
+		while (*p == ' ')
+			*q++ = *p++;
+	}
+	*q = '\0';
+	ret = strcmp(args, cur) ?
+	      fdt_setprop_string(blob, node, "bootargs", args) : 0;
+	free(args);
+	return ret;
+}
+#endif
+
 /*
  * As the vendor U-Boot's nvt_boot: Linux gets the first ${osmem} of the
  * DDR, and the media pool of the vendor modules (/hdal-memory/media) the
@@ -126,11 +272,17 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 		return ret;
 
 	node = fdt_path_offset(blob, "/hdal-memory/media");
-	if (node < 0)
-		return 0;
-	media[0] = cpu_to_fdt32(NVT_DDR_BASE + osmem);
-	media[1] = cpu_to_fdt32(gd->ram_size - osmem);
-	return fdt_setprop(blob, node, "reg", media, sizeof(media));
+	if (node >= 0) {
+		media[0] = cpu_to_fdt32(NVT_DDR_BASE + osmem);
+		media[1] = cpu_to_fdt32(gd->ram_size - osmem);
+		ret = fdt_setprop(blob, node, "reg", media, sizeof(media));
+		if (ret)
+			return ret;
+	}
+#ifdef CONFIG_NVT_DDR_PROBE
+	ret = nvt_fdt_ddr_probe(blob, osmem);
+#endif
+	return ret;
 }
 
 static u32 nvt_fdt_u32(const void *fdt, const char *path, const char *prop,

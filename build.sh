@@ -255,11 +255,12 @@ build_soc() {
             build_nvr "${soc}" nand "0x40000 0xc0000 0x1a0000" ;;
         # NA51068: the SDK's NAND models with the SPI NOR, its own DDR
         # profile each (board/novatek/na51068/loader/Project/Model):
-        # NT98321 one 2 Gb DDR3 die at 800 MHz, 256 MiB, as Xiongmai's
-        # AHB80N04R-MH; NT98323 one 4 Gb DDR4 die at 1200 MHz, as the
-        # SDK's cfg_98323_DDR4_4GX1_NOR_EVB.
+        # NT98321 one DDR3 die of 1, 2 or 4 Gb at 800 MHz, set up for
+        # the largest and measured by U-Boot (128, 256 or 512 MiB);
+        # NT98323 one 4 Gb DDR4 die at 1200 MHz, as the SDK's
+        # cfg_98323_DDR4_4GX1_NOR_EVB.
         nt98321)
-            build_nvt "${soc}" na51068 321 MODEL=321_DDR3_2GX1_NOR ;;
+            build_nvt "${soc}" na51068 321 MODEL=321_DDR3_X16_NOR ;;
         nt98323)
             build_nvt "${soc}" na51068 323 MODEL=323_DDR4_4GX1_NOR_EVB ;;
         *)

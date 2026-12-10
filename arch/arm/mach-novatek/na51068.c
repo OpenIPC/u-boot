@@ -130,7 +130,16 @@ const void *nvt_loader_fdt(void)
 
 /*
  * The DDR is on the board: its size is what the loader's device tree
- * says (/nvt_memory_cfg/dram), which its DDR set-up was built for
+ * says (/nvt_memory_cfg/dram), which its DDR set-up was built for; or,
+ * with NVT_DDR_PROBE (NT98321), what get_ram_size() measures. The NT98321
+ * loader sets the controller up for a 4 Gbit die; a 1 or 2 Gbit one
+ * ignores the row bits it lacks, so the rest of the 512 MiB mirrors it,
+ * which get_ram_size() tells (as it tells memory that is not there). It
+ * probes from 0xB00000 (/nvt_memory_cfg/linuxtmp, free by now): neither
+ * that base nor its power-of-two steps, nor their mirrors on a smaller
+ * die, land on the second core's trampoline at 0, the tree at 0x80000,
+ * SHMINFO at 0xA00000, U-Boot's early stack below 0x06000000, U-Boot at
+ * 0x06000000 or the core's pen.
  */
 int dram_init(void)
 {
@@ -139,6 +148,11 @@ int dram_init(void)
 	int node, len;
 
 	gd->ram_size = PHYS_SDRAM_1_SIZE;
+	if (IS_ENABLED(CONFIG_NVT_DDR_PROBE)) {
+		gd->ram_size = get_ram_size((long *)(NVT_DDR_BASE + 0xB00000),
+					    CONFIG_NVT_DDR_SIZE);
+		return 0;
+	}
 	if (fdt) {
 		node = fdt_path_offset(fdt, "/nvt_memory_cfg/dram");
 		if (node >= 0)
