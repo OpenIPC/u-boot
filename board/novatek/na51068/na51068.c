@@ -63,7 +63,7 @@ int misc_init_r(void)
 /*
  * U-Boot relocates to the top of the loader's region for it
  * (/nvt_memory_cfg/uboot), as on NA51089: clear of core2entry2 at the
- * top of the 512 MiB, where the second core waits for Linux.
+ * top of the DDR, where the second core waits for Linux.
  */
 ulong board_get_usable_ram_top(ulong total_size)
 {

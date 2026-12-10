@@ -2,6 +2,9 @@
 # OpenIPC: 321_DDR3_4Gx1_NAND_SYS with the U-Boot on the SPI NOR
 # (STORAGEINT SpiFlash), and no update from an SD card at boot
 # (STORAGEEXT NONE): U-Boot recovers from the card instead.
+# The DDR is the NT98321 boards' rather than the SDK EVB's: one 2 Gbit
+# DDR3 die, 16 bits wide, at 800 MHz (256 MiB), as the AHB80N04R-MH's
+# own loader ("321_DRAM1_800_2048Gb_DRAM2_0Gb").
 BIN_NAME = LD98$(CHIP_SHORT)A
 BL_UPDATE_FWNAME = FW98$(CHIP_SHORT)A.BIN
 BL_RUN_FWNAME = FW98$(CHIP_SHORT)T.BIN
@@ -27,14 +30,14 @@ CHIP = 321
 # 1200
 # 1333 (DDR4 only)
 # 1600 (DDR4 only)
-DRAM1_CLK = 1066
+DRAM1_CLK = 800
 
 # [SDRAM_SIZE] : DRAM Size (unit: Giga bit)
 # 1024
 # 2048
 # 4096
 # 8192
-SDRAM_SIZE = 4096
+SDRAM_SIZE = 2048
 
 # [SDRAM2_SIZE] : DRAM2 Size (unit: Giga bit)
 # 0
