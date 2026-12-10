@@ -73,6 +73,19 @@
 	pinmux = <0x21>;
 };
 
+/*
+ * The TH14 sends the microphones over I2S on C_GPIO 12 (bit clock), 13
+ * (frame sync) and 15 (data), and it is the clock master. A capture that
+ * runs as I2S slave with these pins left as GPIOs gets no bit clock and
+ * cannot be stopped. The board's own tree has 0x0 here and its application
+ * selects the pins when it starts. The setting also takes C_GPIO 14, the
+ * reset key. Requesting that GPIO in Linux returns the pin to GPIO mode
+ * and leaves the other three on I2S.
+ */
+&{/top@f0010000/audio} {
+	pinmux = <0x2>;
+};
+
 &{/pll_preset@0/pll12} {
 	pll_config = <0xc 0x17d78400 0x1>;
 };
