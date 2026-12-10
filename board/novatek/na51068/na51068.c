@@ -114,9 +114,10 @@ static ulong nvt_osmem(void)
 
 #ifdef CONFIG_NVT_DDR_PROBE
 	if (!v || !strcmp(v, "auto"))
-		return nvt_osmem_auto();
+		osmem = nvt_osmem_auto();
+	else
 #endif
-	osmem = ustrtoul(v ?: "", &end, 0);
+		osmem = ustrtoul(v ?: "", &end, 0);
 	if (!osmem || osmem > gd->ram_size)
 		osmem = gd->ram_size;
 	return osmem;

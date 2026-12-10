@@ -12,6 +12,8 @@
 #include <asm/arch/na51068.h>
 #include <linux/delay.h>
 #include <linux/libfdt.h>
+#include <linux/errno.h>
+#include <linux/sizes.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -149,8 +151,24 @@ int dram_init(void)
 
 	gd->ram_size = PHYS_SDRAM_1_SIZE;
 	if (IS_ENABLED(CONFIG_NVT_DDR_PROBE)) {
-		gd->ram_size = get_ram_size((long *)(NVT_DDR_BASE + 0xB00000),
-					    CONFIG_NVT_DDR_SIZE);
+		long size = get_ram_size((long *)(NVT_DDR_BASE + 0xB00000),
+					 CONFIG_NVT_DDR_SIZE);
+
+		/*
+		 * 128, 256 or 512 MiB: anything else is not a whole die that
+		 * the layout (U-Boot and the pen below 128 MiB) can serve.
+		 * More than one size: the largest supported below it.
+		 */
+		if (size < SZ_128M) {
+			printf("DRAM:  measured %ld MiB, below 128 MiB\n",
+			       size >> 20);
+			return -EINVAL;
+		}
+		gd->ram_size = size >= SZ_512M ? SZ_512M :
+			       size >= SZ_256M ? SZ_256M : SZ_128M;
+		if (gd->ram_size != size)
+			printf("DRAM:  measured %ld MiB, using %lu MiB\n",
+			       size >> 20, (ulong)gd->ram_size >> 20);
 		return 0;
 	}
 	if (fdt) {
