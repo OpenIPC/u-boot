@@ -1064,14 +1064,54 @@ static void gmac_hw_init(void)
 	}
 }
 
+#ifdef CFG_NET_PINCTRL
+/*
+ * mdio_intf is read once at boot, from the env U-Boot loaded, and picks
+ * the pin setup. Read it again before the port is first used, so that a
+ * `setenv mdio_intf rmii` typed at the prompt takes effect without a
+ * saveenv: a board loaded into RAM to back up its flash must not write
+ * to it (OpenIPC/firmware#3101: an RMII RTL8201F on a hi3519dv500 board,
+ * behind a U-Boot built for the reference board's RGMII PHY). Without
+ * mdio_intf in the env nothing changes.
+ */
+static void gmac_refresh_mdio_intf(void)
+{
+	enum if_mode before[CONFIG_GMAC_NUMS];
+	int changed = 0;
+	int i;
+
+	for (i = 0; i < CONFIG_GMAC_NUMS; i++)
+		before[i] = g_gmac_board_info[i].phy_intf;
+
+	set_mdio_intf();
+
+	for (i = 0; i < CONFIG_GMAC_NUMS; i++) {
+		if (g_gmac_board_info[i].phy_intf == before[i])
+			continue;
+		changed = 1;
+		printf("ETH%d: mdio_intf %s\n", i,
+		       phy_intf_str[g_gmac_board_info[i].phy_intf]);
+	}
+	if (changed)
+		gmac_pinctrl_config();
+}
+#endif
+
 static int gmac_init(struct eth_device *dev, struct bd_info *bd)
 {
 	struct gmac_netdev_local *ld = (struct gmac_netdev_local *)dev->priv;
 	char *mii_devname = g_gmac_board_info[ld->index].mii_name;
-	int phy_addr = g_gmac_board_info[ld->index].phy_addr;
-	enum if_mode phy_intf = g_gmac_board_info[ld->index].phy_intf;
+	int phy_addr;
+	enum if_mode phy_intf;
 	u32 phy_id = 0;
 	int ret;
+
+#ifdef CFG_NET_PINCTRL
+	if (!ld->initalized)
+		gmac_refresh_mdio_intf();
+#endif
+	phy_addr = g_gmac_board_info[ld->index].phy_addr;
+	phy_intf = g_gmac_board_info[ld->index].phy_intf;
 
 	gmac_hw_init();
 
