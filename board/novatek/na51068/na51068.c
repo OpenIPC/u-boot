@@ -123,6 +123,12 @@ static ulong nvt_osmem(void)
 	return osmem;
 }
 
+#if IS_ENABLED(CONFIG_LMB_USE_MAX_REGIONS)
+#define NVT_LMB_RESERVED	CONFIG_LMB_MAX_REGIONS
+#else
+#define NVT_LMB_RESERVED	CONFIG_LMB_RESERVED_REGIONS
+#endif
+
 /*
  * Reserve what of [lo, hi) is not reserved yet: lmb refuses a reservation
  * that overlaps one it has (U-Boot's own, up to the end of its region).
@@ -130,7 +136,7 @@ static ulong nvt_osmem(void)
 static void nvt_lmb_reserve_gaps(struct lmb *lmb, phys_addr_t lo,
 				 phys_addr_t hi)
 {
-	struct lmb_property rsv[CONFIG_LMB_MAX_REGIONS];
+	struct lmb_property rsv[NVT_LMB_RESERVED];
 	unsigned long i, n = min_t(unsigned long, lmb->reserved.cnt,
 				   ARRAY_SIZE(rsv));
 
