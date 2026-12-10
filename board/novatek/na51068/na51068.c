@@ -54,55 +54,31 @@ static void nvt_fdt_init(void)
 
 #ifdef CONFIG_NVT_DDR_PROBE
 /*
- * ${osmem} for the measured DDR, as the boards' own trees split it:
- * 128 MiB 0x5000000 (AHB88N04R-LM), 256 MiB 0x65C9000 (AHB80N04R-MH),
- * 512 MiB 0xA000000 (the SDK board's 160 MiB).
+ * ${osmem} "auto" (the default): the boards' own trees' split for the
+ * measured DDR, 128 MiB 0x5000000 (AHB88N04R-LM), 256 MiB 0x65C9000
+ * (AHB80N04R-MH), 512 MiB 0xA000000 (the SDK board's 160 MiB). Resolved
+ * where it is used, so the environment keeps "auto".
  */
-static ulong nvt_osmem_for(ulong size)
+static ulong nvt_osmem_auto(void)
 {
-	if (size <= SZ_128M)
+	if (gd->ram_size <= SZ_128M)
 		return 0x05000000;
-	if (size <= SZ_256M)
+	if (gd->ram_size <= SZ_256M)
 		return 0x065C9000;
 	return 0x0A000000;
 }
-
-/*
- * "auto", the default, becomes the split for this board's DDR, before
- * anything boots (recovery included). So does one of the other sizes'
- * defaults: an environment saved by an image built for one size (the
- * 256 MiB one saved 0x65c9000) on a board of another. Any other value
- * is the user's and is kept. Posted, not saved.
- */
-static void nvt_osmem_auto(void)
-{
-	const ulong defaults[] = { 0x05000000, 0x065C9000, 0x0A000000 };
-	const char *v = env_get("osmem");
-	ulong want = nvt_osmem_for(gd->ram_size);
-	ulong cur = v ? ustrtoul(v, NULL, 0) : 0;
-	char buf[16];
-	int i;
-
-	if (v && strcmp(v, "auto")) {
-		for (i = 0; i < ARRAY_SIZE(defaults); i++)
-			if (cur == defaults[i] && cur != want)
-				break;
-		if (i == ARRAY_SIZE(defaults))
-			return;
-	}
-	snprintf(buf, sizeof(buf), "0x%lx", want);
-	env_set("osmem", buf);
-}
-#else
-static inline void nvt_osmem_auto(void) {}
 #endif
+
+static ulong nvt_osmem(void);
 
 int misc_init_r(void)
 {
-	int ret;
+	int ret = openipc_helper();
 
-	nvt_osmem_auto();
-	ret = openipc_helper();
+	if (IS_ENABLED(CONFIG_NVT_DDR_PROBE))
+		printf("osmem: %s, Linux 0x%lx, media 0x%lx\n",
+		       env_get("osmem") ?: "auto", nvt_osmem(),
+		       gd->ram_size - nvt_osmem());
 
 	/* After the helper's first saveenv: the address is this boot's */
 	nvt_fdt_init();
@@ -122,9 +98,15 @@ ulong board_get_usable_ram_top(ulong total_size)
 /* What Linux gets of the DDR (mem=); the vendor media modules get the rest */
 static ulong nvt_osmem(void)
 {
+	const char *v = env_get("osmem");
 	char *end;
-	ulong osmem = ustrtoul(env_get("osmem") ?: "", &end, 0);
+	ulong osmem;
 
+#ifdef CONFIG_NVT_DDR_PROBE
+	if (!v || !strcmp(v, "auto"))
+		return nvt_osmem_auto();
+#endif
+	osmem = ustrtoul(v ?: "", &end, 0);
 	if (!osmem || osmem > gd->ram_size)
 		osmem = gd->ram_size;
 	return osmem;
@@ -159,6 +141,61 @@ void board_lmb_reserve(struct lmb *lmb)
 		lmb_reserve(lmb, lo, hi - lo);
 }
 
+#ifdef CONFIG_NVT_DDR_PROBE
+/*
+ * NT98321: what the measured DDR and ${osmem} "auto" change in the tree
+ * for Linux, after the generic fixups (fdt_chosen() has written the
+ * expanded bootargs to /chosen by now).
+ */
+static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
+{
+	char *args, *p, num[16];
+	const fdt32_t *reg;
+	const char *cur;
+	int node, len, ret;
+
+	/* The DDR map nvtmem reads: the measured size */
+	node = fdt_path_offset(blob, "/ddr_chip_mapping");
+	if (node >= 0) {
+		fdt32_t map[4] = { 0, 0, cpu_to_fdt32(NVT_DDR_BASE),
+				   cpu_to_fdt32(gd->ram_size) };
+
+		ret = fdt_setprop(blob, node, "mapping", map, sizeof(map));
+		if (ret)
+			return ret;
+	}
+
+	/*
+	 * The second core waits at /nvt_memory_cfg/core2entry2, below 128 MiB
+	 * on every board: keep Linux off it where its share covers it (the
+	 * 512 MiB split, or a large ${osmem}) until it releases the core.
+	 */
+	node = fdt_path_offset(blob, "/nvt_memory_cfg/core2entry2");
+	reg = node >= 0 ? fdt_getprop(blob, node, "reg", &len) : NULL;
+	if (reg && len == 8 && fdt32_to_cpu(reg[0]) < NVT_DDR_BASE + osmem) {
+		ret = fdt_add_mem_rsv(blob, fdt32_to_cpu(reg[0]),
+				      fdt32_to_cpu(reg[1]));
+		if (ret)
+			return ret;
+	}
+
+	/* "mem=auto" from ${osmem} on the command line: the number */
+	node = fdt_path_offset(blob, "/chosen");
+	cur = node >= 0 ? fdt_getprop(blob, node, "bootargs", &len) : NULL;
+	if (!cur || !strstr(cur, "mem=auto"))
+		return 0;
+	snprintf(num, sizeof(num), "0x%lx", osmem);
+	args = malloc(len + sizeof(num));
+	if (!args)
+		return -FDT_ERR_NOSPACE;
+	p = strstr(cur, "mem=auto");
+	sprintf(args, "%.*smem=%s%s", (int)(p - cur), cur, num, p + 8);
+	ret = fdt_setprop_string(blob, node, "bootargs", args);
+	free(args);
+	return ret;
+}
+#endif
+
 /*
  * As the vendor U-Boot's nvt_boot: Linux gets the first ${osmem} of the
  * DDR, and the media pool of the vendor modules (/hdal-memory/media) the
@@ -175,21 +212,16 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 		return ret;
 
 	node = fdt_path_offset(blob, "/hdal-memory/media");
-	if (node < 0)
-		return 0;
-	media[0] = cpu_to_fdt32(NVT_DDR_BASE + osmem);
-	media[1] = cpu_to_fdt32(gd->ram_size - osmem);
-	ret = fdt_setprop(blob, node, "reg", media, sizeof(media));
-	if (ret || !IS_ENABLED(CONFIG_NVT_DDR_PROBE))
-		return ret;
-	/* The DDR map nvtmem reads: the measured size */
-	node = fdt_path_offset(blob, "/ddr_chip_mapping");
 	if (node >= 0) {
-		fdt32_t map[4] = { 0, 0, cpu_to_fdt32(NVT_DDR_BASE),
-				   cpu_to_fdt32(gd->ram_size) };
-
-		ret = fdt_setprop(blob, node, "mapping", map, sizeof(map));
+		media[0] = cpu_to_fdt32(NVT_DDR_BASE + osmem);
+		media[1] = cpu_to_fdt32(gd->ram_size - osmem);
+		ret = fdt_setprop(blob, node, "reg", media, sizeof(media));
+		if (ret)
+			return ret;
 	}
+#ifdef CONFIG_NVT_DDR_PROBE
+	ret = nvt_fdt_ddr_probe(blob, osmem);
+#endif
 	return ret;
 }
 

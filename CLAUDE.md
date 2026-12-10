@@ -639,12 +639,17 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
   - Its layout is the 128 MiB boards' (`openipc/nt98321.dts`): U-Boot at
     `0x06000000` as their loaders put it, the pen at `0x07F80000`
     (`CORE2_SDRAM_SIZE`, a loader make variable OpenIPC added).
-  - U-Boot measures the DDR (`get_ram_size()`, up to `NVT_DDR_SIZE`),
-    posts `${osmem}` from `auto` (128 MiB: `0x5000000`, 256 MiB:
-    `0x65C9000`, 512 MiB: `0xA000000`) before anything boots, and
-    rewrites `/memory`, `/hdal-memory/media` and `/ddr_chip_mapping`.
-    Another size's default in a saved environment (the 256 MiB image of
-    #314 saved `0x65c9000`) is replaced too; any other value is kept.
+  - U-Boot measures the DDR (`get_ram_size()` from `0xB00000`, clear of
+    the trampoline, the tree, SHMINFO, U-Boot and the pen, up to
+    `NVT_DDR_SIZE`). `${osmem}` defaults to `auto` and stays so in the
+    environment: it is resolved where it is used (128 MiB: `0x5000000`,
+    256 MiB: `0x65C9000`, 512 MiB: `0xA000000`): `/memory`,
+    `/hdal-memory/media`, the lmb reservations and `mem=auto` in
+    `/chosen/bootargs`. `/ddr_chip_mapping` follows the size, and the pen
+    gets a `/memreserve/` where Linux's share covers it (512 MiB).
+  - A saved number is kept: #314's 256 MiB image saved `0x65c9000`, its
+    board's `auto` value anyway; `setenv osmem auto; saveenv` (or `env
+    default osmem`) goes back to the default.
   - Not seen on silicon: qemu-bench leaves the RAM above `-m` unmapped,
     so neither DDR training with the 4 Gbit geometry on a 1 or 2 Gbit die
     nor the real mirror is shown by it.

@@ -206,8 +206,9 @@ config NVT_DDR_PROBE
 	  The DDR's size is measured at boot (get_ram_size(), up to
 	  NVT_DDR_SIZE) rather than read from the loader's tree: the loader
 	  sets the controller up for the largest die and the boards' smaller
-	  ones mirror it. ${osmem} "auto" (the default) then becomes the
-	  split for the measured size (board/novatek/na51068/na51068.c).
+	  ones mirror it. ${osmem} "auto" (the default) is the split for the
+	  measured size, resolved where it is used: the tree for Linux and
+	  its /chosen "mem=" (board/novatek/na51068/na51068.c).
 
 config NVT_OSMEM
 	string "Linux's share of the DDR (mem=)"
