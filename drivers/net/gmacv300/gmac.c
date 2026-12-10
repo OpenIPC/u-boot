@@ -421,6 +421,8 @@ _error_alloc_rx_fq:
 #define PHY_ID_KSZ9031		0x00221620
 #define PHY_ID_RTL8201		0x001c1100
 #define PHY_ID_RTL8211F		0x001cc910
+#define PHY_ID_RTL8201F		0x001cc810
+#define PHY_ID_IP101A		0x02430c50	/* IC Plus IP101A/IP101G */
 #define PHY_ID_MASK		0xFFFFFFF0
 
 /* MMD: MDIO Manageable Device */
@@ -1109,6 +1111,39 @@ static void gmac_refresh_mdio_intf(void)
 	if (changed)
 		gmac_pinctrl_config();
 }
+
+/*
+ * 10/100 PHYs that boards wire as RMII: they have no RGMII. The same list
+ * as OpenIPC/u-boot-hi3519v101#4 and the hi3519v101 kernel's higmac, which
+ * find the mode this way.
+ */
+static int gmac_phy_is_rmii(u32 phy_id)
+{
+	u32 id = phy_id & PHY_ID_MASK;
+
+	return id == PHY_ID_KSZ8051 || id == PHY_ID_KSZ8081 ||
+	       id == PHY_ID_IP101A || id == PHY_ID_RTL8201F;
+}
+
+/*
+ * A board built for the reference board's RGMII PHY may carry one of these
+ * instead (OpenIPC/firmware#3101: an RTL8201F on RMII, at the same address).
+ * The link then comes up and no frame gets through. Once the PHY's ID is
+ * read, switch such a port to RMII, unless mdio_intf says otherwise. Only
+ * RAM state changes; nothing is saved.
+ */
+static enum if_mode gmac_autodetect_intf(struct gmac_netdev_local *ld,
+					 enum if_mode phy_intf, u32 phy_id)
+{
+	if (phy_intf != INTERFACE_MODE_RGMII || env_get("mdio_intf") ||
+	    !gmac_phy_is_rmii(phy_id))
+		return phy_intf;
+
+	printf("ETH%d: PHY %08x is RMII, using rmii\n", ld->index, phy_id);
+	g_gmac_board_info[ld->index].phy_intf = INTERFACE_MODE_RMII;
+	gmac_pinctrl_config();
+	return INTERFACE_MODE_RMII;
+}
 #endif
 
 static int gmac_init(struct eth_device *dev, struct bd_info *bd)
@@ -1134,6 +1169,9 @@ static int gmac_init(struct eth_device *dev, struct bd_info *bd)
 		if (!phy_detected(mii_devname, phy_addr, &phy_id))
 			return -1;
 
+#ifdef CFG_NET_PINCTRL
+		phy_intf = gmac_autodetect_intf(ld, phy_intf, phy_id);
+#endif
 		miiphy_reset(mii_devname, phy_addr);
 
 		if (phy_intf != INTERFACE_MODE_RGMII) {
