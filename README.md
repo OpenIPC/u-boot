@@ -180,7 +180,7 @@ swapped back.
 | `nt98529` | 2x Cortex-A9 | 2x 512 MiB DDR3, external | NOR | NA51084, 1.2 GHz |
 | `nt98532` | 2x Cortex-A32 | 256 MiB | NOR | NS02501 (532BD package) |
 | `nt98533` | 2x Cortex-A32 | 256 MiB | NOR | NS02501 (533QD package) |
-| `nt98321` | 2x Cortex-A9 | 256 MiB DDR3, external | NOR | NA51068, DVR (built for the AHB80N04R-MH) |
+| `nt98321` | 2x Cortex-A9 | 128, 256 or 512 MiB DDR3, external, measured at boot | NOR | NA51068, DVR (AHB88N04R-LM, AHB80N04R-MH) |
 | `nt98323` | 2x Cortex-A9 | 512 MiB DDR4, external | NOR | NA51068, DVR/NVR |
 | `nt98331` | 2x Cortex-A53, run in AArch32 | 256 MiB | NOR | NA51103, Xiongmai DVR/NVR: loader and U-Boot |
 | `nt98332` | 2x Cortex-A53, run in AArch32 | 1 GiB | NOR | NA51103, Xiongmai DVR/NVR: loader and U-Boot |
@@ -201,10 +201,13 @@ swapped back.
   NT98520, NT98525, NT98528/529, NT98323), the loader is built for the
   SDK board's DDR: 4 Gbit DDR3 dies at 933 MHz (1066 MHz on NT98528/529),
   two of them on NT98525/528/529; one 4 Gbit DDR4 die at 1200 MHz on
-  NT98323. NT98321 is built for the AHB80N04R-MH, as its own loader is: one
-  2 Gbit DDR3 die at 800 MHz, 256 MiB, with U-Boot at `0x0E000000`; a
-  128 MiB board such as the AHB88N04R-LM does not boot it. A board with
-  other DDR needs its own loader build.
+  NT98323. The NT98321 image sizes itself: its loader sets the DDR up for
+  a 4 Gbit DDR3 x16 die at 800 MHz, and U-Boot measures what is fitted,
+  1, 2 or 4 Gbit (128, 256 or 512 MiB, as on the AHB88N04R-LM and the
+  AHB80N04R-MH), then splits it between Linux and the media pool
+  (`osmem=auto`). Checked under QEMU only: a real board is yet to
+  confirm the DDR training and the size. A board with other DDR needs
+  its own loader build.
 - **NA51103 in AArch32** (NT98331, NT98332, the Xiongmai boards). The
   image is the board's loader, with its device tree, and U-Boot, from
   offset 0 to `0x2F000`; it stops short of the 1 KiB HWID block Xiongmai
