@@ -120,8 +120,10 @@ config TARGET_NT98321
 	bool "NT98321"
 	select NVT_NA51068
 	help
-	  NA51068 (DVR/NVR, two Cortex-A9s) with external DDR3, 512 MiB on
-	  the SDK's board, booting from SPI NOR.
+	  NA51068 (DVR/NVR, two Cortex-A9s) with external DDR3, booting from
+	  SPI NOR: one 2 Gbit die, 256 MiB, as Xiongmai's AHB80N04R-MH (its
+	  loader "321_DRAM1_800_2048Gb", its tree's /nvt_memory_cfg/dram).
+	  The SDK's EVB has 512 MiB and needs a loader built for it.
 
 config TARGET_NT98323
 	bool "NT98323"
@@ -182,6 +184,7 @@ config NVT_DDR_SIZE
 	default 0x80000000 if TARGET_NT98633
 	default 0x10000000 if TARGET_NT98331
 	default 0x40000000 if NVT_NA51103
+	default 0x10000000 if TARGET_NT98321
 	default 0x20000000 if TARGET_NT98560 || NVT_NA51068
 	default 0x08000000 if TARGET_NT98566
 	default 0x20000000 if TARGET_NT98520 || TARGET_NT98525
@@ -202,7 +205,7 @@ config NVT_OSMEM
 	default "0x6e00000" if TARGET_NT98331
 	default "0x9600000" if TARGET_NT98332
 	default "0x15e00000" if NVT_NA51103
-	default "160M" if TARGET_NT98321
+	default "0x65c9000" if TARGET_NT98321
 	default "192M" if TARGET_NT98323
 	default "256M" if NVT_DDR_SIZE >= 0x20000000
 	default "64M" if TARGET_NT98523

@@ -611,7 +611,8 @@ nothing yet.
 
 The NT9832x SDK v1.02.024's die: NT98321 (DDR3) and NT98323 (DDR4), two
 Cortex-A9s (MPCore at `0xF9C00000`), Faraday-heritage peripherals,
-external DDR (512 MiB or more on every SDK board). `TARGET_NT98321`,
+external DDR (512 MiB or more on every SDK board; 256 MiB on the NT98321
+boards, Xiongmai's AHB80N04R-MH). `TARGET_NT98321`,
 `TARGET_NT98323`, `NVT_NA51068`; `board/novatek/na51068`,
 `arch/arm/mach-novatek/na51068.c`, `include/mach/na51068.h`,
 `openipc/na51068.dtsi` (the SDK's `cfg_98323_DDR4_4GX1_NOR_EVB` tree with
@@ -623,10 +624,15 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
   SRAM `0xFE080000` and then from DDR `0x100000`; its mask ROM has no
   routines, its LZMA decoder is `lzma_inflate()` of its own `Compress.a`
   (OpenIPC hooks algorithm 11 to it). Models `323_DDR4_4GX1_NOR_EVB` and
-  `321_DDR3_4GX1_NOR_EVB` (SpiFlash, `STORAGEEXT NONE`: with the SD
-  update code the image is over 64 KiB). The tree goes to `0x80000`,
-  SHMINFO `0xA00000`, U-Boot `0x1E000000` (the SDK's), the second core's
-  pen `0x1FF80000` (HEADINFO BinCtrl SMP).
+  `321_DDR3_2GX1_NOR` (SpiFlash, `STORAGEEXT NONE`: with the SD
+  update code the image is over 64 KiB; the 321 one has the
+  AHB80N04R-MH's DDR, one 2 Gbit DDR3 die at 800 MHz, as its own loader
+  "321_DRAM1_800_2048Gb"). The tree goes to `0x80000`, SHMINFO
+  `0xA00000`, U-Boot to the top below the second core's pen (HEADINFO
+  BinCtrl SMP): `0x1E000000` / `0x1FF80000` on NT98323 (the SDK's),
+  `0x0E000000` / `0x0FF80000` on NT98321. `NVT_UBOOT_BASE` is
+  `CONFIG_SYS_TEXT_BASE`, the tree's `/nvt_memory_cfg/uboot`. The
+  AHB88N04R-LM (128 MiB, one 1 Gbit die) needs a loader of its own.
 - **The loader jumps with its MMU on**, page tables in its DDR region:
   `SKIP_LOWLEVEL_INIT_ONLY` (not `SKIP_LOWLEVEL_INIT`) so that
   `cpu_init_cp15` turns it off; else writes to `0x100000+` hang.
@@ -644,7 +650,8 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
   `eth_init` moves on to the next without link.
 - **SD:** a standard SDHCI at `0xFA600000`, mainline `sdhci.c` non-DM
   (`add_sdhci`).
-- **Kernel:** `osmem` 192M (323) / 160M (321) as the SDK boards;
+- **Kernel:** `osmem` 192M (323) as the SDK board, `0x65c9000` (321)
+  as the AHB80N04R-MH's tree (the media pool 0x9A37000 above it);
   `CONFIG_SYS_BOOTMAPSZ` 128 MiB: the SDK's kernel 4.9 hangs silently
   with the tree and initrd just below 192 MiB.
 - **NAND:** the qemu machine picks NAND for a 128/256 MiB image; NT98321
@@ -675,9 +682,10 @@ the OpenIPC `/nor` chain; `nt98321.dts` changes what the 321 EVB does).
     threshold between 74.25 and 148.5 MHz is a guess (100 MHz), so
     1280x1024 and 1440x900 on HDMI are the least sure. HDMI reads no EDID
     and its one wait (the pixel clock) is bounded at 100 ms.
-  - The picture is the 8 MiB below U-Boot (`0x1D800000`), past `osmem`,
-    in the media pool, as U-Boot itself is. `board_quiesce_devices()`
-    turns LCD310 and HDMI off before Linux.
+  - The picture is the 8 MiB below U-Boot (`0x1D800000` on NT98323,
+    `0x0D800000` on NT98321), past `osmem`, in the media pool, as U-Boot
+    itself is. `board_quiesce_devices()` turns LCD310 and HDMI off
+    before Linux.
   - `openipc_helper()` gives an environment saved by an older U-Boot
     `showlogo` and `preboot`, without saving (as on `openipc-hisilicon`).
 - **Verified under qemu** (`-M nt98323` / `nt98321`, real loader): two-boot

@@ -4,23 +4,49 @@
 /include/ "na51068.dtsi"
 
 /*
- * What the SDK's NT98321 EVB (cfg_98321_DDR3_4GX1_NAND_EVB, one 4 Gb DDR3
- * die, 512 MiB) changes, but for its NAND: Linux gets 160 MiB, and the
- * audio input's first SSP port is enabled. The flash is OpenIPC's NOR.
+ * What the SDK's NT98321 EVB (cfg_98321_DDR3_4GX1_NAND_EVB) changes, but
+ * for its NAND and its DDR: the audio input's first SSP port is enabled.
+ * The flash is OpenIPC's NOR. The DDR is the NT98321 boards' (Xiongmai's
+ * AHB80N04R-MH): one 2 Gbit DDR3 die, 256 MiB, laid out as that board's
+ * own loader tree has it, but for U-Boot, which runs at the top below the
+ * second core's pen (as on the NT98331) rather than at 0x6000000: Linux
+ * 0x65C9000, the media pool the rest (U-Boot moves the split to ${osmem}).
  */
 / {
+	nvt_memory_cfg {
+		dram {
+			reg = <0x00 0x10000000>;
+		};
+
+		linuxtmp {
+			reg = <0xb00000 0xd500000>;
+		};
+
+		uboot {
+			reg = <0xe000000 0x1f80000>;
+		};
+
+		core2entry2 {
+			reg = <0xff80000 0x80000>;
+		};
+	};
+
 	audio_in_part {
 		ssp = <0x01 0x01 0x10 0x10 0x1f40 0xbb8000 0x1f4000 0x00 0xffffffff 0x06 0x00 0x01 0x10 0x1f40 0xbb8000 0x2ee000 0x01 0xffffffff 0xffffffff 0x00 0x01 0x10 0x1f40 0xbb8000 0x7d000 0x01 0xffffffff 0xffffffff 0x00 0x01 0x10 0x1f40 0xbb8000 0x7d000 0x01 0xffffffff>;
 	};
 
 	memory {
-		reg = <0x00 0xa000000>;
+		reg = <0x00 0x65c9000>;
 	};
 
 	hdal-memory {
 		media {
-			reg = <0xa000000 0x16000000>;
+			reg = <0x65c9000 0x9a37000>;
 		};
+	};
+
+	ddr_chip_mapping {
+		mapping = <0x00 0x00 0x00 0x10000000>;
 	};
 
 	nvt_info {
