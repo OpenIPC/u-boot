@@ -130,7 +130,7 @@ static ulong nvt_osmem(void)
 static void nvt_lmb_reserve_gaps(struct lmb *lmb, phys_addr_t lo,
 				 phys_addr_t hi)
 {
-	struct lmb_property rsv[8];
+	struct lmb_property rsv[CONFIG_LMB_MAX_REGIONS];
 	unsigned long i, n = min_t(unsigned long, lmb->reserved.cnt,
 				   ARRAY_SIZE(rsv));
 
@@ -169,9 +169,14 @@ static void nvt_core2_pen_init(void)
 	node = fdt ? fdt_path_offset(fdt, "/nvt_memory_cfg/core2entry2") : -1;
 	if (node >= 0)
 		reg = fdt_getprop(fdt, node, "reg", &len);
+	/*
+	 * The loader copies its fixed-size code there whatever the size says:
+	 * never protect less than the layout's 512 KiB
+	 */
 	if (reg && len == 8) {
 		nvt_pen_base = fdt32_to_cpu(reg[0]);
-		nvt_pen_size = fdt32_to_cpu(reg[1]);
+		nvt_pen_size = max_t(phys_size_t, fdt32_to_cpu(reg[1]),
+				     0x80000);
 	}
 }
 
@@ -240,9 +245,19 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	 */
 	nvt_core2_pen(&pen, &pen_size);
 	if (pen < NVT_DDR_BASE + osmem) {
-		ret = fdt_add_mem_rsv(blob, pen, pen_size);
-		if (ret)
-			return ret;
+		u64 addr, size;
+		int i;
+
+		/* once: "fdt boardsetup" may run this again on the same tree */
+		for (i = 0; i < fdt_num_mem_rsv(blob); i++)
+			if (!fdt_get_mem_rsv(blob, i, &addr, &size) &&
+			    addr <= pen && addr + size >= pen + pen_size)
+				break;
+		if (i == fdt_num_mem_rsv(blob)) {
+			ret = fdt_add_mem_rsv(blob, pen, pen_size);
+			if (ret)
+				return ret;
+		}
 	}
 
 	/*
