@@ -687,7 +687,7 @@ _THUMB2 static UINT32 bl_boot_bind_uboot(void)
 		UINT32 code2EntryCodelen = _load_core2_entry_program_end_base - _load_core2_entry_program_start_base;
 		UINT32 core2_entry1_addr = 0x00000000;
 		//UINT32 core2_entry2_addr = 0x1FFC0000;
-		UINT32 core2_entry2_addr = (_SDRAM_SIZE_ / 8) * 1024 * 1024 - ALIGN_CEIL(code2EntryCodelen, 0x10000);
+		UINT32 core2_entry2_addr = (_CORE2_SDRAM_SIZE_ / 8) * 1024 * 1024 - ALIGN_CEIL(code2EntryCodelen, 0x10000);
 		// copy core2 jump code to dram 0x0
 		utl_memcpy((void *)core2_entry1_addr, _load_core2_jump_program_start_base, code2JumpCodelen);
 		CPUflushWriteCache(core2_entry1_addr, code2JumpCodelen);;

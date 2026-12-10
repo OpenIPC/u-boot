@@ -2,13 +2,18 @@
 # OpenIPC: 321_DDR3_4Gx1_NAND_SYS with the U-Boot on the SPI NOR
 # (STORAGEINT SpiFlash), and no update from an SD card at boot
 # (STORAGEEXT NONE): U-Boot recovers from the card instead.
-# The DDR is the NT98321 boards' rather than the SDK EVB's: one 2 Gbit
-# DDR3 die, 16 bits wide, at 800 MHz (256 MiB), as the AHB80N04R-MH's
-# own loader ("321_DRAM1_800_2048Gb_DRAM2_0Gb"). Its table,
-# Tools/ConfigRam/321/51068A_DDR3_16_2048_0_800_UBT.ini, is kept byte for
-# byte as the SDK ships it, mau_reg_418 = 0x0s included. A loader built
-# with 0x0 there differs from this one only in the bytes that any two
-# builds of the same source differ in (build time, header checksum).
+# The DDR is the NT98321 boards': one DDR3 die, 16 bits wide, at
+# 800 MHz, of 1 Gbit (AHB88N04R-LM, "321_DRAM1_800_1024Gb"), 2 Gbit
+# (AHB80N04R-MH, "321_DRAM1_800_2048Gb") or 4 Gbit (512 MiB). The SDK's
+# DDR3 x16 800 MHz tables (Tools/ConfigRam/321/51068A_DDR3_16_*_800_UBT.ini)
+# differ only in the density fields: the geometry and the refresh
+# timings (reg_022, tRFC + 1 at 400 MHz: 110, 160, 260 ns; reg_012/013
+# with it); speed, ODT, drive and ZQ are the same, and the same as the
+# boards' own loaders. This one uses the 4 Gbit table: its row bits
+# address the largest die, a smaller one ignores those it lacks (U-Boot
+# measures the size by that mirror), and its tRFC (260 ns) is the
+# longest, so no die is refreshed too fast. The second core waits below
+# 128 MiB (CORE2_SDRAM_SIZE), where every board has DDR.
 BIN_NAME = LD98$(CHIP_SHORT)A
 BL_UPDATE_FWNAME = FW98$(CHIP_SHORT)A.BIN
 BL_RUN_FWNAME = FW98$(CHIP_SHORT)T.BIN
@@ -41,7 +46,11 @@ DRAM1_CLK = 800
 # 2048
 # 4096
 # 8192
-SDRAM_SIZE = 2048
+SDRAM_SIZE = 4096
+
+# [CORE2_SDRAM_SIZE] : OpenIPC: the DRAM size (Giga bit) the second core's
+# entry is placed for (its top), if not SDRAM_SIZE
+CORE2_SDRAM_SIZE = 1024
 
 # [SDRAM2_SIZE] : DRAM2 Size (unit: Giga bit)
 # 0
