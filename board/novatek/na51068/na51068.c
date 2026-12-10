@@ -219,7 +219,7 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	phys_addr_t pen;
 	phys_size_t pen_size;
 	char *args, *q, num[16];
-	int node, len, ret, n;
+	int node, len, ret, n, pass, hits;
 
 	/* The DDR map nvtmem reads: the measured size */
 	node = fdt_path_offset(blob, "/ddr_chip_mapping");
@@ -255,25 +255,40 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	if (!cur || len <= 0 || strnlen(cur, len) != len - 1)
 		return 0;
 	n = snprintf(num, sizeof(num), "mem=0x%lx", osmem);
-	args = malloc(len * 2 + sizeof(num));
-	if (!args)
-		return -FDT_ERR_NOSPACE;
-	for (p = cur, q = args; *p; ) {
-		tok = p;
-		while (*p && !isspace(*p))
-			p++;
-		if ((p - tok == 8 && !strncmp(tok, "mem=auto", 8)) ||
-		    (p - tok == 4 && !strncmp(tok, "mem=", 4))) {
-			memcpy(q, num, n);
-			q += n;
-		} else {
-			memcpy(q, tok, p - tok);
-			q += p - tok;
+	/* two passes: count the arguments to replace, then write */
+	args = NULL;
+	for (pass = 0; pass < 2; pass++) {
+		for (p = cur, q = args, hits = 0; *p; ) {
+			tok = p;
+			while (*p && !isspace(*p))
+				p++;
+			if ((p - tok == 8 && !strncmp(tok, "mem=auto", 8)) ||
+			    (p - tok == 4 && !strncmp(tok, "mem=", 4))) {
+				hits++;
+				if (q) {
+					memcpy(q, num, n);
+					q += n;
+				}
+			} else if (q) {
+				memcpy(q, tok, p - tok);
+				q += p - tok;
+			}
+			while (*p && isspace(*p)) {
+				if (q)
+					*q++ = *p;
+				p++;
+			}
 		}
-		while (*p && isspace(*p))
-			*q++ = *p++;
+		if (q) {
+			*q = '\0';
+		} else {
+			if (!hits)
+				return 0;
+			args = malloc(len + hits * n);
+			if (!args)
+				return -FDT_ERR_NOSPACE;
+		}
 	}
-	*q = '\0';
 	ret = strcmp(args, cur) ?
 	      fdt_setprop_string(blob, node, "bootargs", args) : 0;
 	free(args);
