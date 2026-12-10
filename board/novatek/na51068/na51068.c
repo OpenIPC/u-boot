@@ -173,7 +173,7 @@ static void nvt_core2_pen_init(void)
 	 * The loader copies its fixed-size code there whatever the size says:
 	 * never protect less than the layout's 512 KiB
 	 */
-	if (reg && len == 8) {
+	if (reg && len >= 8) {	/* the first entry, as the loader reads it */
 		nvt_pen_base = fdt32_to_cpu(reg[0]);
 		nvt_pen_size = max_t(phys_size_t, fdt32_to_cpu(reg[1]),
 				     0x80000);
@@ -225,6 +225,7 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	phys_size_t pen_size;
 	char *args, *q, num[16];
 	int node, len, ret, n, pass, hits;
+	bool bare;
 
 	/* The DDR map nvtmem reads: the measured size */
 	node = fdt_path_offset(blob, "/ddr_chip_mapping");
@@ -269,6 +270,7 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	/* one string, its terminator the property's last byte, or left alone */
 	if (!cur || len <= 0 || strnlen(cur, len) != len - 1)
 		return 0;
+	bare = !env_get("osmem");
 	n = snprintf(num, sizeof(num), "mem=0x%lx", osmem);
 	/* two passes: count the arguments to replace, then write */
 	args = NULL;
@@ -278,7 +280,7 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 			while (*p && !isspace(*p))
 				p++;
 			if ((p - tok == 8 && !strncmp(tok, "mem=auto", 8)) ||
-			    (p - tok == 4 && !strncmp(tok, "mem=", 4))) {
+			    (bare && p - tok == 4 && !strncmp(tok, "mem=", 4))) {
 				hits++;
 				if (q) {
 					memcpy(q, num, n);
