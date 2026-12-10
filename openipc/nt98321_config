@@ -7,9 +7,13 @@ CONFIG_MMC_SDHCI=y
 # region, 0x100000-0xA00000): cpu_init_cp15 turns the MMU off
 # CONFIG_SKIP_LOWLEVEL_INIT is not set
 CONFIG_SKIP_LOWLEVEL_INIT_ONLY=y
-# /nvt_memory_cfg/uboot in openipc/nt98321.dts: the top of the 256 MiB,
-# below the second core's pen, as on the NT98331
-CONFIG_SYS_TEXT_BASE=0x0E000000
+# /nvt_memory_cfg/uboot in openipc/nt98321.dts: where the boards' own
+# loaders put U-Boot, below 128 MiB, so on every NT98321 board
+CONFIG_SYS_TEXT_BASE=0x06000000
+# bootm's reservations: the board adds the second core's pen and, while
+# shown, the boot logo's buffer to the kernel's, the tree's and the media
+# pool's; room for a tree with more of its own
+CONFIG_LMB_MAX_REGIONS=16
 # The boot logo on HDMI and VGA (drivers/video/novatek), from preboot
 CONFIG_NVT_DISP=y
 CONFIG_CMD_NVT_BOOTLOGO=y
