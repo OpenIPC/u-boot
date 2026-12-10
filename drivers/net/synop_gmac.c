@@ -338,7 +338,8 @@ s32 synopGMAC_search_phy (synopGMACdevice * gmacdev) {
 	u16 id2 = 0;
 
 	for (phy_id = 0; phy_id < 32; phy_id++) {
-        status += synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase,phy_id, PHY_ID_HI_REG, &id1);
+        /* each address on its own: a read that failed before is no answer here */
+        status = synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase,phy_id, PHY_ID_HI_REG, &id1);
         status += synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase,phy_id, PHY_ID_LOW_REG, &id2);
         if ((!status)&&(id2 != 0xffff)) {
             if ((0x0 == id1) && (0x0 == id2)) {

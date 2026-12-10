@@ -539,8 +539,13 @@ int jz_net_initialize(struct bd_info *bis)
 	 * PHY only in jz_init(), after setting the PHY interface, so a miss
 	 * here does not prove it absent.
 	 */
-	if (phy_id < 0)
+	if (phy_id < 0) {
+#if defined(CONFIG_MII) || defined(CONFIG_CMD_MII)
+		/* the MDIO bus needs only the GMAC: mii can still look */
+		jz_mdio_register("Jz4775-9161");
+#endif
 		return phy_id;
+	}
 #endif
 	udelay(100000);
 
