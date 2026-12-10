@@ -57,10 +57,10 @@
  * What the loader leaves in DDR (the /nvt_memory_cfg node of its device
  * tree, openipc/na51068.dtsi): the device tree at 0x80000, SHMINFO at
  * 0xA00000, its own code from 0x100000. U-Boot runs where
- * /nvt_memory_cfg/uboot says, its link address: the top of the DDR
- * below the second core's pen, above Linux's memory and its CMA pools
- * (0x02000000-0x04800000). 0x1E000000 on the SDK's 512 MiB boards
- * (NT98323), 0x0E000000 on the 256 MiB NT98321 boards.
+ * /nvt_memory_cfg/uboot says, its link address, below the second core's
+ * pen and above Linux's CMA pools (0x02000000-0x04800000): 0x1E000000 on
+ * the SDK's 512 MiB NT98323 boards, 0x06000000 on NT98321, where the
+ * 128 / 256 MiB boards' own loaders put it (the DDR is measured).
  */
 #define NVT_SHMINFO		(NVT_DDR_BASE + 0x00A00000)
 #define NVT_SHM_LD_NVT		0x00		/* "LD_NVT" */
