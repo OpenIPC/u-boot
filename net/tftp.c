@@ -513,8 +513,21 @@ static void tftp_handler(uchar *pkt, unsigned dest, struct in_addr sip,
 				tftp_prev_block = tftp_cur_block;
 				tftp_cur_block = (unsigned short)(block + 1);
 				update_block_number();
-				if (ack_ok)
+				if (ack_ok) {
+					/*
+					 * The server took the block: the timeout
+					 * counts from here, and only timeouts in
+					 * a row give up. The timer was armed once,
+					 * by tftp_start(), so without this it went
+					 * off every timeout_ms of a healthy upload
+					 * and gave up after timeout_count_max of
+					 * them, about 55 s by default.
+					 */
+					timeout_count = 0;
+					net_set_timeout_handler(timeout_ms,
+								tftp_timeout_handler);
 					tftp_send(); /* Send next data block */
+				}
 			}
 		}
 #endif
