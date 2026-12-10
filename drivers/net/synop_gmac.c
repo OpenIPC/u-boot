@@ -120,22 +120,23 @@ s32 synopGMAC_reset (synopGMACdevice * gmacdev )
 	int cnt = 0;
 	synopGMACWriteReg((u32 *)gmacdev->DmaBase, DmaBusMode ,DmaResetOn);
 	plat_delay(DEFAULT_LOOP_VARIABLE);
-	data = synopGMACReadReg((u32 *)gmacdev->DmaBase, DmaBusMode);
+	/*
+	 * The reset completes on the PHY's clock: without a PHY it never
+	 * does, so give up after a second rather than hang.
+	 */
 	while (1) {
 		data = synopGMACReadReg((u32 *)gmacdev->DmaBase, DmaBusMode);
 		TR("DATA after Reset = %08x\n",data);
-		if (data & DmaResetOn) {
-			if(cnt > 10)
-				printf("Bus Mode Reg after reset: 0x%08x\n", data);
-			udelay(1);
-			cnt ++;
-		} else{
+		if (!(data & DmaResetOn)) {
 			printf("Bus Mode Reg after write: 0x%08x\n", data);
-			break;
+			return 0;
 		}
+		if (cnt++ >= 1000) {
+			printf("GMAC reset timed out (Bus Mode 0x%08x): no PHY clock?\n", data);
+			return -ESYNOPGMACPHYERR;
+		}
+		udelay(1000);
 	}
-
-	return 0;
 }
 
 s32 synopGMAC_dma_bus_mode_init(synopGMACdevice * gmacdev, u32 init_value )
@@ -337,7 +338,8 @@ s32 synopGMAC_search_phy (synopGMACdevice * gmacdev) {
 	u16 id2 = 0;
 
 	for (phy_id = 0; phy_id < 32; phy_id++) {
-        status += synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase,phy_id, PHY_ID_HI_REG, &id1);
+        /* each address on its own: a read that failed before is no answer here */
+        status = synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase,phy_id, PHY_ID_HI_REG, &id1);
         status += synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase,phy_id, PHY_ID_LOW_REG, &id2);
         if ((!status)&&(id2 != 0xffff)) {
             if ((0x0 == id1) && (0x0 == id2)) {
