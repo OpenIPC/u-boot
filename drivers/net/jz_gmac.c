@@ -269,7 +269,8 @@ static int jz_init(struct eth_device *dev, struct bd_info *bd)
 #endif
 
 	/* reset GMAC, prepare to search phy */
-	synopGMAC_reset(gmacdev);
+	if (synopGMAC_reset(gmacdev))
+		return -1;
 
 	/* we do not process interrupts */
 	synopGMAC_disable_interrupt_all(gmacdev);
@@ -528,6 +529,24 @@ int jz_net_initialize(struct bd_info *bis)
 	else
 		printf("====>PHY not found!\n");
 #endif /* CONFIG_NET_PHY_TYPE */
+
+#if !defined(CONFIG_T40) && !defined(CONFIG_T41)
+	/*
+	 * No PHY, no network: a Wi-Fi camera. Without the PHY's clock the
+	 * GMAC's DMA reset in jz_init() never completes, so registering the
+	 * device would hang every network command instead of failing it.
+	 * The T40 and T41 are left out: their vendor U-Boot looked for the
+	 * PHY only in jz_init(), after setting the PHY interface, so a miss
+	 * here does not prove it absent.
+	 */
+	if (phy_id < 0) {
+#if defined(CONFIG_MII) || defined(CONFIG_CMD_MII)
+		/* the MDIO bus needs only the GMAC: mii can still look */
+		jz_mdio_register("Jz4775-9161");
+#endif
+		return phy_id;
+	}
+#endif
 	udelay(100000);
 
 	dev = calloc(1, sizeof(struct eth_device));
