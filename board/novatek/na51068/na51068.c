@@ -21,6 +21,7 @@
 #include <asm/global_data.h>
 #include <asm/io.h>
 #include <asm/arch/na51068.h>
+#include <linux/ctype.h>
 #include <linux/delay.h>
 #include <linux/libfdt.h>
 
@@ -71,10 +72,18 @@ static ulong nvt_osmem_auto(void)
 #endif
 
 static ulong nvt_osmem(void);
+#ifdef CONFIG_NVT_DDR_PROBE
+static void nvt_core2_pen_init(void);
+#endif
 
 int misc_init_r(void)
 {
-	int ret = openipc_helper();
+	int ret;
+
+#ifdef CONFIG_NVT_DDR_PROBE
+	nvt_core2_pen_init();
+#endif
+	ret = openipc_helper();
 
 	if (IS_ENABLED(CONFIG_NVT_DDR_PROBE))
 		printf("osmem: %s, Linux 0x%lx, media 0x%lx\n",
@@ -143,24 +152,32 @@ static void nvt_lmb_reserve_gaps(struct lmb *lmb, phys_addr_t lo,
 #ifdef CONFIG_NVT_DDR_PROBE
 /*
  * Where the second core waits for Linux: the loader's tree's
- * /nvt_memory_cfg/core2entry2 (the loader copied its code there), or the
- * NT98321 layout's 0x07F80000 + 512 KiB without that tree.
+ * /nvt_memory_cfg/core2entry2 (the loader copied its code there), read
+ * at start-up while that tree is intact (loading a kernel may overwrite
+ * it), or the NT98321 layout's 0x07F80000 + 512 KiB without it.
  */
-static void nvt_core2_pen(phys_addr_t *base, phys_size_t *size)
+static phys_addr_t nvt_pen_base = NVT_DDR_BASE + 0x07F80000;
+static phys_size_t nvt_pen_size = 0x80000;
+
+static void nvt_core2_pen_init(void)
 {
 	const void *fdt = nvt_loader_fdt();
 	const fdt32_t *reg = NULL;
 	int node, len;
 
-	*base = NVT_DDR_BASE + 0x07F80000;
-	*size = 0x80000;
 	node = fdt ? fdt_path_offset(fdt, "/nvt_memory_cfg/core2entry2") : -1;
 	if (node >= 0)
 		reg = fdt_getprop(fdt, node, "reg", &len);
 	if (reg && len == 8) {
-		*base = fdt32_to_cpu(reg[0]);
-		*size = fdt32_to_cpu(reg[1]);
+		nvt_pen_base = fdt32_to_cpu(reg[0]);
+		nvt_pen_size = fdt32_to_cpu(reg[1]);
 	}
+}
+
+static void nvt_core2_pen(phys_addr_t *base, phys_size_t *size)
+{
+	*base = nvt_pen_base;
+	*size = nvt_pen_size;
 }
 #endif
 
@@ -228,7 +245,8 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	/* Each "mem=auto" argument on the command line: the number */
 	node = fdt_path_offset(blob, "/chosen");
 	cur = node >= 0 ? fdt_getprop(blob, node, "bootargs", &len) : NULL;
-	if (!cur)
+	/* a string, terminated within the property, or left alone */
+	if (!cur || len <= 0 || !memchr(cur, '\0', len))
 		return 0;
 	n = snprintf(num, sizeof(num), "mem=0x%lx", osmem);
 	args = malloc(len * 2 + sizeof(num));
@@ -236,7 +254,7 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 		return -FDT_ERR_NOSPACE;
 	for (p = cur, q = args; *p; ) {
 		tok = p;
-		while (*p && *p != ' ')
+		while (*p && !isspace(*p))
 			p++;
 		if (p - tok == 8 && !strncmp(tok, "mem=auto", 8)) {
 			memcpy(q, num, n);
@@ -245,7 +263,7 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 			memcpy(q, tok, p - tok);
 			q += p - tok;
 		}
-		while (*p == ' ')
+		while (*p && isspace(*p))
 			*q++ = *p++;
 	}
 	*q = '\0';
