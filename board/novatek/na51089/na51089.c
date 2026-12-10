@@ -275,23 +275,23 @@ static void nvt_fdt_init(void)
 	env_set_hex("fdtaddr", (ulong)copy);
 }
 
-#if CONFIG_OPENIPC_VENDOR_MAC_OFFSET
+#if CONFIG_NVT_REOLINK_SP_OFFSET
 /* The records read so far are 6 KiB, in a partition of 512 KiB */
-#define VENDOR_MAC_LEN		SZ_16K
-#define VENDOR_MAC_PART		SZ_512K
-#define VENDOR_MAC_TAG		"<TmpMacAddr>"
+#define REOLINK_SP_LEN		SZ_16K
+#define REOLINK_SP_SIZE		SZ_512K
+#define REOLINK_SP_MAC_TAG	"<TmpMacAddr>"
 
 /*
  * The factory MAC, from the stock firmware's static parameters
- * (OPENIPC_VENDOR_MAC_OFFSET). The element's place in the document
+ * (NVT_REOLINK_SP_OFFSET). The element's place in the document
  * differs between boards, so it is looked up by name. The environment
  * is saved here because the first UBI attach takes these blocks, and
  * from then on it holds the only copy.
  */
-static void nvt_vendor_mac(void)
+static void nvt_reolink_mac(void)
 {
 	struct mtd_info *mtd = get_nand_dev_by_index(0);
-	size_t len = VENDOR_MAC_LEN;
+	size_t len = REOLINK_SP_LEN;
 	u8 mac[ARP_HLEN];
 	char *buf, *s, *end;
 
@@ -300,16 +300,16 @@ static void nvt_vendor_mac(void)
 	buf = malloc_cache_aligned(len + 1);
 	if (!buf)
 		return;
-	if (nand_read_skip_bad(mtd, CONFIG_OPENIPC_VENDOR_MAC_OFFSET, &len,
-			       NULL, VENDOR_MAC_PART, (u_char *)buf))
+	if (nand_read_skip_bad(mtd, CONFIG_NVT_REOLINK_SP_OFFSET, &len,
+			       NULL, REOLINK_SP_SIZE, (u_char *)buf))
 		goto none;
 	buf[len] = '\0';
 	if (memcmp(buf, "CSPS", 4))
 		goto none;
-	s = strstr(buf + 4, VENDOR_MAC_TAG);
+	s = strstr(buf + 4, REOLINK_SP_MAC_TAG);
 	if (!s)
 		goto none;
-	s += strlen(VENDOR_MAC_TAG);
+	s += strlen(REOLINK_SP_MAC_TAG);
 	end = strchr(s, '<');
 	if (!end)
 		goto none;
@@ -326,11 +326,11 @@ static void nvt_vendor_mac(void)
 	return;
 none:
 	printf("MAC:   no factory record at 0x%x\n",
-	       CONFIG_OPENIPC_VENDOR_MAC_OFFSET);
+	       CONFIG_NVT_REOLINK_SP_OFFSET);
 	free(buf);
 }
 #else
-static void nvt_vendor_mac(void)
+static void nvt_reolink_mac(void)
 {
 }
 #endif
@@ -339,7 +339,7 @@ int misc_init_r(void)
 {
 	int ret;
 
-	nvt_vendor_mac();
+	nvt_reolink_mac();
 	ret = openipc_helper();
 
 	/* After the helper's first saveenv: the address is this boot's */
