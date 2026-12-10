@@ -717,5 +717,4 @@ SECURE_DECRYPT_UBOOT_PARAM = \
 #==============================================================================#
 UBOOT_BIND_PARAM = \
 	-D_$(UBOOT_BIND)_ \
-	-D_SDRAM_SIZE_=$(SDRAM_SIZE) \
-	-D_CORE2_SDRAM_SIZE_=$(if $(CORE2_SDRAM_SIZE),$(CORE2_SDRAM_SIZE),$(SDRAM_SIZE))
+	-D_SDRAM_SIZE_=$(SDRAM_SIZE)

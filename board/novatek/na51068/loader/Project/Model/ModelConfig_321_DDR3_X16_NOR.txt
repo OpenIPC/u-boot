@@ -12,8 +12,9 @@
 # boards' own loaders. This one uses the 4 Gbit table: its row bits
 # address the largest die, a smaller one ignores those it lacks (U-Boot
 # measures the size by that mirror), and its tRFC (260 ns) is the
-# longest, so no die is refreshed too fast. The second core waits below
-# 128 MiB (CORE2_SDRAM_SIZE), where every board has DDR.
+# longest, so no die is refreshed too fast. The second core waits where
+# the tree's /nvt_memory_cfg/core2entry2 says (openipc/nt98321.dts),
+# below 128 MiB, where every board has DDR.
 BIN_NAME = LD98$(CHIP_SHORT)A
 BL_UPDATE_FWNAME = FW98$(CHIP_SHORT)A.BIN
 BL_RUN_FWNAME = FW98$(CHIP_SHORT)T.BIN
@@ -47,10 +48,6 @@ DRAM1_CLK = 800
 # 4096
 # 8192
 SDRAM_SIZE = 4096
-
-# [CORE2_SDRAM_SIZE] : OpenIPC: the DRAM size (Giga bit) the second core's
-# entry is placed for (its top), if not SDRAM_SIZE
-CORE2_SDRAM_SIZE = 1024
 
 # [SDRAM2_SIZE] : DRAM2 Size (unit: Giga bit)
 # 0

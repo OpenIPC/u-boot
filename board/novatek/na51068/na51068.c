@@ -14,6 +14,7 @@
 #include <mmc.h>
 #include <netdev.h>
 #include <openipc.h>
+#include <nvt_disp.h>
 #include <linux/sizes.h>
 #include <phy_interface.h>
 #include <sdhci.h>
@@ -113,15 +114,13 @@ static ulong nvt_osmem(void)
 }
 
 /*
- * The device tree and initrd go where Linux can reach them: everything
- * past ${osmem} is reserved. lmb refuses a reservation that overlaps one
- * it has (U-Boot's own, up to the end of DDR), so only the gaps are.
+ * Reserve what of [lo, hi) is not reserved yet: lmb refuses a reservation
+ * that overlaps one it has (U-Boot's own, up to the end of its region).
  */
-void board_lmb_reserve(struct lmb *lmb)
+static void nvt_lmb_reserve_gaps(struct lmb *lmb, phys_addr_t lo,
+				 phys_addr_t hi)
 {
 	struct lmb_property rsv[8];
-	phys_addr_t lo = NVT_DDR_BASE + nvt_osmem();
-	phys_addr_t hi = NVT_DDR_BASE + gd->ram_size;
 	unsigned long i, n = min_t(unsigned long, lmb->reserved.cnt,
 				   ARRAY_SIZE(rsv));
 
@@ -143,16 +142,64 @@ void board_lmb_reserve(struct lmb *lmb)
 
 #ifdef CONFIG_NVT_DDR_PROBE
 /*
+ * Where the second core waits for Linux: the loader's tree's
+ * /nvt_memory_cfg/core2entry2 (the loader copied its code there), or the
+ * NT98321 layout's 0x07F80000 + 512 KiB without that tree.
+ */
+static void nvt_core2_pen(phys_addr_t *base, phys_size_t *size)
+{
+	const void *fdt = nvt_loader_fdt();
+	const fdt32_t *reg = NULL;
+	int node, len;
+
+	*base = NVT_DDR_BASE + 0x07F80000;
+	*size = 0x80000;
+	node = fdt ? fdt_path_offset(fdt, "/nvt_memory_cfg/core2entry2") : -1;
+	if (node >= 0)
+		reg = fdt_getprop(fdt, node, "reg", &len);
+	if (reg && len == 8) {
+		*base = fdt32_to_cpu(reg[0]);
+		*size = fdt32_to_cpu(reg[1]);
+	}
+}
+#endif
+
+/*
+ * The device tree and initrd go where Linux can reach them: everything
+ * past ${osmem} is reserved. On NT98321 also the second core's pen, and
+ * the boot logo's buffer, which is inside Linux's share on the 256 and
+ * 512 MiB boards (the display stops only at the jump to Linux).
+ */
+void board_lmb_reserve(struct lmb *lmb)
+{
+#ifdef CONFIG_NVT_DDR_PROBE
+	phys_addr_t pen;
+	phys_size_t pen_size;
+
+	nvt_core2_pen(&pen, &pen_size);
+	nvt_lmb_reserve_gaps(lmb, pen, pen + pen_size);
+#ifdef CONFIG_NVT_DISP
+	nvt_lmb_reserve_gaps(lmb, nvt_disp_buf(),
+			     nvt_disp_buf() + NVT_DISP_BUF_SIZE);
+#endif
+#endif
+	nvt_lmb_reserve_gaps(lmb, NVT_DDR_BASE + nvt_osmem(),
+			     NVT_DDR_BASE + gd->ram_size);
+}
+
+#ifdef CONFIG_NVT_DDR_PROBE
+/*
  * NT98321: what the measured DDR and ${osmem} "auto" change in the tree
  * for Linux, after the generic fixups (fdt_chosen() has written the
  * expanded bootargs to /chosen by now).
  */
 static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 {
-	char *args, *p, num[16];
-	const fdt32_t *reg;
-	const char *cur;
-	int node, len, ret;
+	const char *cur, *p, *tok;
+	phys_addr_t pen;
+	phys_size_t pen_size;
+	char *args, *q, num[16];
+	int node, len, ret, n;
 
 	/* The DDR map nvtmem reads: the measured size */
 	node = fdt_path_offset(blob, "/ddr_chip_mapping");
@@ -166,31 +213,44 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 	}
 
 	/*
-	 * The second core waits at /nvt_memory_cfg/core2entry2, below 128 MiB
-	 * on every board: keep Linux off it where its share covers it (the
-	 * 512 MiB split, or a large ${osmem}) until it releases the core.
+	 * The second core waits below 128 MiB on every board: keep Linux off
+	 * it where its share covers it (the 512 MiB split, or a large
+	 * ${osmem}) until it releases the core. Where the loader put it,
+	 * whichever tree Linux gets.
 	 */
-	node = fdt_path_offset(blob, "/nvt_memory_cfg/core2entry2");
-	reg = node >= 0 ? fdt_getprop(blob, node, "reg", &len) : NULL;
-	if (reg && len == 8 && fdt32_to_cpu(reg[0]) < NVT_DDR_BASE + osmem) {
-		ret = fdt_add_mem_rsv(blob, fdt32_to_cpu(reg[0]),
-				      fdt32_to_cpu(reg[1]));
+	nvt_core2_pen(&pen, &pen_size);
+	if (pen < NVT_DDR_BASE + osmem) {
+		ret = fdt_add_mem_rsv(blob, pen, pen_size);
 		if (ret)
 			return ret;
 	}
 
-	/* "mem=auto" from ${osmem} on the command line: the number */
+	/* Each "mem=auto" argument on the command line: the number */
 	node = fdt_path_offset(blob, "/chosen");
 	cur = node >= 0 ? fdt_getprop(blob, node, "bootargs", &len) : NULL;
-	if (!cur || !strstr(cur, "mem=auto"))
+	if (!cur)
 		return 0;
-	snprintf(num, sizeof(num), "0x%lx", osmem);
-	args = malloc(len + sizeof(num));
+	n = snprintf(num, sizeof(num), "mem=0x%lx", osmem);
+	args = malloc(len * 2 + sizeof(num));
 	if (!args)
 		return -FDT_ERR_NOSPACE;
-	p = strstr(cur, "mem=auto");
-	sprintf(args, "%.*smem=%s%s", (int)(p - cur), cur, num, p + 8);
-	ret = fdt_setprop_string(blob, node, "bootargs", args);
+	for (p = cur, q = args; *p; ) {
+		tok = p;
+		while (*p && *p != ' ')
+			p++;
+		if (p - tok == 8 && !strncmp(tok, "mem=auto", 8)) {
+			memcpy(q, num, n);
+			q += n;
+		} else {
+			memcpy(q, tok, p - tok);
+			q += p - tok;
+		}
+		while (*p == ' ')
+			*q++ = *p++;
+	}
+	*q = '\0';
+	ret = strcmp(args, cur) ?
+	      fdt_setprop_string(blob, node, "bootargs", args) : 0;
 	free(args);
 	return ret;
 }
