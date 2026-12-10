@@ -245,7 +245,10 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 			return ret;
 	}
 
-	/* Each "mem=auto" argument on the command line: the number */
+	/*
+	 * Each "mem=auto" argument on the command line, or a bare "mem="
+	 * (${osmem} unset), becomes the number
+	 */
 	node = fdt_path_offset(blob, "/chosen");
 	cur = node >= 0 ? fdt_getprop(blob, node, "bootargs", &len) : NULL;
 	/* one string, its terminator the property's last byte, or left alone */
@@ -259,7 +262,8 @@ static int nvt_fdt_ddr_probe(void *blob, ulong osmem)
 		tok = p;
 		while (*p && !isspace(*p))
 			p++;
-		if (p - tok == 8 && !strncmp(tok, "mem=auto", 8)) {
+		if ((p - tok == 8 && !strncmp(tok, "mem=auto", 8)) ||
+		    (p - tok == 4 && !strncmp(tok, "mem=", 4))) {
 			memcpy(q, num, n);
 			q += n;
 		} else {
