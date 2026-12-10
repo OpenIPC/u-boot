@@ -14,6 +14,7 @@
 #include <mmc.h>
 #include <netdev.h>
 #include <openipc.h>
+#include <linux/sizes.h>
 #include <phy_interface.h>
 #include <sdhci.h>
 #include <asm/global_data.h>
@@ -51,9 +52,57 @@ static void nvt_fdt_init(void)
 	env_set_hex("fdtaddr", (ulong)copy);
 }
 
+#ifdef CONFIG_NVT_DDR_PROBE
+/*
+ * ${osmem} for the measured DDR, as the boards' own trees split it:
+ * 128 MiB 0x5000000 (AHB88N04R-LM), 256 MiB 0x65C9000 (AHB80N04R-MH),
+ * 512 MiB 0xA000000 (the SDK board's 160 MiB).
+ */
+static ulong nvt_osmem_for(ulong size)
+{
+	if (size <= SZ_128M)
+		return 0x05000000;
+	if (size <= SZ_256M)
+		return 0x065C9000;
+	return 0x0A000000;
+}
+
+/*
+ * "auto", the default, becomes the split for this board's DDR, before
+ * anything boots (recovery included). So does one of the other sizes'
+ * defaults: an environment saved by an image built for one size (the
+ * 256 MiB one saved 0x65c9000) on a board of another. Any other value
+ * is the user's and is kept. Posted, not saved.
+ */
+static void nvt_osmem_auto(void)
+{
+	const ulong defaults[] = { 0x05000000, 0x065C9000, 0x0A000000 };
+	const char *v = env_get("osmem");
+	ulong want = nvt_osmem_for(gd->ram_size);
+	ulong cur = v ? ustrtoul(v, NULL, 0) : 0;
+	char buf[16];
+	int i;
+
+	if (v && strcmp(v, "auto")) {
+		for (i = 0; i < ARRAY_SIZE(defaults); i++)
+			if (cur == defaults[i] && cur != want)
+				break;
+		if (i == ARRAY_SIZE(defaults))
+			return;
+	}
+	snprintf(buf, sizeof(buf), "0x%lx", want);
+	env_set("osmem", buf);
+}
+#else
+static inline void nvt_osmem_auto(void) {}
+#endif
+
 int misc_init_r(void)
 {
-	int ret = openipc_helper();
+	int ret;
+
+	nvt_osmem_auto();
+	ret = openipc_helper();
 
 	/* After the helper's first saveenv: the address is this boot's */
 	nvt_fdt_init();
@@ -62,8 +111,8 @@ int misc_init_r(void)
 
 /*
  * U-Boot relocates to the top of the loader's region for it
- * (/nvt_memory_cfg/uboot), as on NA51089: clear of core2entry2 at the
- * top of the DDR, where the second core waits for Linux.
+ * (/nvt_memory_cfg/uboot), as on NA51089: clear of core2entry2 right
+ * above it, where the second core waits for Linux.
  */
 ulong board_get_usable_ram_top(ulong total_size)
 {
@@ -130,7 +179,18 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 		return 0;
 	media[0] = cpu_to_fdt32(NVT_DDR_BASE + osmem);
 	media[1] = cpu_to_fdt32(gd->ram_size - osmem);
-	return fdt_setprop(blob, node, "reg", media, sizeof(media));
+	ret = fdt_setprop(blob, node, "reg", media, sizeof(media));
+	if (ret || !IS_ENABLED(CONFIG_NVT_DDR_PROBE))
+		return ret;
+	/* The DDR map nvtmem reads: the measured size */
+	node = fdt_path_offset(blob, "/ddr_chip_mapping");
+	if (node >= 0) {
+		fdt32_t map[4] = { 0, 0, cpu_to_fdt32(NVT_DDR_BASE),
+				   cpu_to_fdt32(gd->ram_size) };
+
+		ret = fdt_setprop(blob, node, "mapping", map, sizeof(map));
+	}
+	return ret;
 }
 
 static u32 nvt_fdt_u32(const void *fdt, const char *path, const char *prop,

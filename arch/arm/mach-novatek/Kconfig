@@ -119,11 +119,12 @@ config TARGET_NT98633
 config TARGET_NT98321
 	bool "NT98321"
 	select NVT_NA51068
+	select NVT_DDR_PROBE
 	help
 	  NA51068 (DVR/NVR, two Cortex-A9s) with external DDR3, booting from
-	  SPI NOR: one 2 Gbit die, 256 MiB, as Xiongmai's AHB80N04R-MH (its
-	  loader "321_DRAM1_800_2048Gb", its tree's /nvt_memory_cfg/dram).
-	  The SDK's EVB has 512 MiB and needs a loader built for it.
+	  SPI NOR: one DDR3 die, 16 bits wide, of 1, 2 or 4 Gbit (128 MiB as
+	  Xiongmai's AHB88N04R-LM, 256 MiB as the AHB80N04R-MH, 512 MiB as
+	  the SDK's EVB). One image for all three: the size is measured.
 
 config TARGET_NT98323
 	bool "NT98323"
@@ -184,7 +185,6 @@ config NVT_DDR_SIZE
 	default 0x80000000 if TARGET_NT98633
 	default 0x10000000 if TARGET_NT98331
 	default 0x40000000 if NVT_NA51103
-	default 0x10000000 if TARGET_NT98321
 	default 0x20000000 if TARGET_NT98560 || NVT_NA51068
 	default 0x08000000 if TARGET_NT98566
 	default 0x20000000 if TARGET_NT98520 || TARGET_NT98525
@@ -197,7 +197,17 @@ config NVT_DDR_SIZE
 	  external DDR, as its loader is built. A second DDR die (at
 	  0x40000000 on NA51055 / NA51084) is the media pool's alone. On NA51068
 	  the loader's device tree (/nvt_memory_cfg/dram) says it; this is
-	  the fallback.
+	  the fallback. With NVT_DDR_PROBE (NT98321) it is the most that is
+	  probed for.
+
+config NVT_DDR_PROBE
+	bool
+	help
+	  The DDR's size is measured at boot (get_ram_size(), up to
+	  NVT_DDR_SIZE) rather than read from the loader's tree: the loader
+	  sets the controller up for the largest die and the boards' smaller
+	  ones mirror it. ${osmem} "auto" (the default) then becomes the
+	  split for the measured size (board/novatek/na51068/na51068.c).
 
 config NVT_OSMEM
 	string "Linux's share of the DDR (mem=)"
@@ -205,7 +215,7 @@ config NVT_OSMEM
 	default "0x6e00000" if TARGET_NT98331
 	default "0x9600000" if TARGET_NT98332
 	default "0x15e00000" if NVT_NA51103
-	default "0x65c9000" if TARGET_NT98321
+	default "auto" if NVT_DDR_PROBE
 	default "192M" if TARGET_NT98323
 	default "256M" if NVT_DDR_SIZE >= 0x20000000
 	default "64M" if TARGET_NT98523

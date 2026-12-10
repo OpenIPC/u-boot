@@ -130,7 +130,11 @@ const void *nvt_loader_fdt(void)
 
 /*
  * The DDR is on the board: its size is what the loader's device tree
- * says (/nvt_memory_cfg/dram), which its DDR set-up was built for
+ * says (/nvt_memory_cfg/dram), which its DDR set-up was built for; or,
+ * with NVT_DDR_PROBE (NT98321), what get_ram_size() measures. The NT98321
+ * loader sets the controller up for a 4 Gbit die; a 1 or 2 Gbit one
+ * ignores the row bits it lacks, so the rest of the 512 MiB mirrors it,
+ * which get_ram_size() tells (as it tells memory that is not there).
  */
 int dram_init(void)
 {
@@ -139,6 +143,11 @@ int dram_init(void)
 	int node, len;
 
 	gd->ram_size = PHYS_SDRAM_1_SIZE;
+	if (IS_ENABLED(CONFIG_NVT_DDR_PROBE)) {
+		gd->ram_size = get_ram_size((long *)NVT_DDR_BASE,
+					    CONFIG_NVT_DDR_SIZE);
+		return 0;
+	}
 	if (fdt) {
 		node = fdt_path_offset(fdt, "/nvt_memory_cfg/dram");
 		if (node >= 0)
