@@ -12,6 +12,8 @@
 #include <asm/arch/na51068.h>
 #include <linux/delay.h>
 #include <linux/libfdt.h>
+#include <linux/errno.h>
+#include <linux/sizes.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -130,7 +132,16 @@ const void *nvt_loader_fdt(void)
 
 /*
  * The DDR is on the board: its size is what the loader's device tree
- * says (/nvt_memory_cfg/dram), which its DDR set-up was built for
+ * says (/nvt_memory_cfg/dram), which its DDR set-up was built for; or,
+ * with NVT_DDR_PROBE (NT98321), what get_ram_size() measures. The NT98321
+ * loader sets the controller up for a 4 Gbit die; a 1 or 2 Gbit one
+ * ignores the row bits it lacks, so the rest of the 512 MiB mirrors it,
+ * which get_ram_size() tells (as it tells memory that is not there). It
+ * probes from 0xB00000 (/nvt_memory_cfg/linuxtmp, free by now): neither
+ * that base nor its power-of-two steps, nor their mirrors on a smaller
+ * die, land on the second core's trampoline at 0, the tree at 0x80000,
+ * SHMINFO at 0xA00000, U-Boot's early stack below 0x06000000, U-Boot at
+ * 0x06000000 or the core's pen.
  */
 int dram_init(void)
 {
@@ -139,6 +150,27 @@ int dram_init(void)
 	int node, len;
 
 	gd->ram_size = PHYS_SDRAM_1_SIZE;
+	if (IS_ENABLED(CONFIG_NVT_DDR_PROBE)) {
+		long size = get_ram_size((long *)(NVT_DDR_BASE + 0xB00000),
+					 CONFIG_NVT_DDR_SIZE);
+
+		/*
+		 * 128, 256 or 512 MiB: anything else is not a whole die that
+		 * the layout (U-Boot and the pen below 128 MiB) can serve.
+		 * More than one size: the largest supported below it.
+		 */
+		if (size < SZ_128M) {
+			printf("DRAM:  measured %ld MiB, below 128 MiB\n",
+			       size >> 20);
+			return -EINVAL;
+		}
+		gd->ram_size = size >= SZ_512M ? SZ_512M :
+			       size >= SZ_256M ? SZ_256M : SZ_128M;
+		if (gd->ram_size != size)
+			printf("DRAM:  measured %ld MiB, using %lu MiB\n",
+			       size >> 20, (ulong)gd->ram_size >> 20);
+		return 0;
+	}
 	if (fdt) {
 		node = fdt_path_offset(fdt, "/nvt_memory_cfg/dram");
 		if (node >= 0)

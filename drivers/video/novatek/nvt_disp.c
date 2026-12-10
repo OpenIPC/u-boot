@@ -378,12 +378,18 @@ void nvt_disp_stop(void)
 	cur = NULL;
 }
 
+bool nvt_disp_active(void)
+{
+	return cur != NULL;
+}
+
 /*
- * The picture's buffer: the 8 MiB below U-Boot (/nvt_memory_cfg/uboot,
- * 0x1E000000 on NT98323, 0x0E000000 on NT98321), past ${osmem} (Linux's
- * mem=), so in the vendor media modules' pool, which U-Boot's own region
- * is part of too; and the display is off before Linux starts
- * (board_quiesce_devices()).
+ * The picture's buffer: the 8 MiB below U-Boot's link address
+ * (/nvt_memory_cfg/uboot). On NT98323 that is 0x1D800000, past ${osmem}
+ * (Linux's mem=) in the vendor media modules' pool. On NT98321, with
+ * U-Boot at 0x06000000 where the boards' own loaders put it, it is
+ * 0x05800000, and board_lmb_reserve() keeps bootm off it while it is
+ * shown. The display is off before Linux starts (board_quiesce_devices()).
  */
 phys_addr_t nvt_disp_buf(void)
 {
