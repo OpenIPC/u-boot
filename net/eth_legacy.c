@@ -317,15 +317,11 @@ int eth_mcast_join(struct in_addr mcast_ip, int join)
 	return eth_current->mcast(eth_current, mcast_mac, join);
 }
 
+/* The network console must not start or halt the device under its init */
+static bool eth_init_busy;
+
 int eth_init(void)
 {
-	/*
-	 * A driver that prints while it brings the device up, with the network
-	 * console on, comes back here: the console finds the device not yet
-	 * active and starts it itself, then halts it, under the init still
-	 * running. Such a line goes to the other consoles only.
-	 */
-	static bool busy;
 	struct eth_device *old_current;
 	int ret = -ETIMEDOUT;
 
@@ -333,9 +329,9 @@ int eth_init(void)
 		log_err("No ethernet found.\n");
 		return -ENODEV;
 	}
-	if (busy)
+	if (eth_init_busy)
 		return -EBUSY;
-	busy = true;
+	eth_init_busy = true;
 
 	old_current = eth_current;
 	do {
@@ -351,13 +347,13 @@ int eth_init(void)
 		eth_try_another(0);
 	} while (old_current != eth_current);
 
-	busy = false;
+	eth_init_busy = false;
 	return ret;
 }
 
 void eth_halt(void)
 {
-	if (!eth_current)
+	if (!eth_current || eth_init_busy)
 		return;
 
 	eth_current->halt(eth_current);
