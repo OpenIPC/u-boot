@@ -10,8 +10,11 @@ T40 and T41. The tree is
 **mainline U-Boot v2022.10**, the same release as the other `openipc-*`
 branches, plus:
 
-- the OpenIPC boot layer, as `openipc-gk710x` carries it (`common/openipc.c`
-  unchanged, the split NOR scan off);
+- the OpenIPC boot layer, which is not on this branch: `build.sh` lays
+  `shared/` from the `openipc` branch over the tree (`common/openipc.c`,
+  `include/openipc.h`, `include/configs/openipc-common.h`,
+  `openipc/common.config`, all in `.gitignore`), and Ingenic's parameters
+  for it are in `include/configs/ingenic-isvp.h`;
 - the T-series support, ported from the vendor U-Boot 2013.07 that
   [OpenIPC/u-boot-ingenic](https://github.com/OpenIPC/u-boot-ingenic)
   carries (Ingenic's ISVP SDK with OpenIPC's changes on top). T23X and
@@ -29,7 +32,9 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-ingenic.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer: its
+  two rules, the default environment, what a family's branch keeps. A
+  change to it is made there, once, for every family.
 
 Adding or dropping a target needs both branches: here `build.sh`
 (`ALL_SOCS`) and `openipc/<soc>_config`; there `build-ingenic.yml`'s matrix
@@ -65,8 +70,8 @@ family (`uImage.t31`, `rootfs.squashfs.t31`, `firmware.bin.t31`), which
 builds `tx-isp-${soc}` from it. Only `ubfile` (`u-boot-t31n-nor.bin`) and
 the `Board:` line use the target, also in `socmodel`.
 
-`tftp` is kept as an alias of `tftpboot` (`cmd/net.c`), the name
-u-boot-ingenic had. Autoboot stops on Ctrl-C only (`openipc_config`), on
+`tftp` is an alias of `tftpboot`, the name u-boot-ingenic had; the shared
+`common/openipc.c` defines it on every family. Autoboot stops on Ctrl-C only (the shared `common.config`), on
 every target; u-boot-ingenic's XBurst1 builds stopped on Enter.
 
 ## Relationship to mainline
@@ -86,8 +91,8 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | SPI NOR on the SFC, non-DM | `drivers/mtd/spi/jz_sfc_nor.c` (`JZ_SFC_NOR`), providing `spi_flash_probe()` |
 | SD card on MSC0, non-DM | `drivers/mmc/jz_mmc_legacy.c` (`JZ_MMC`); the T40's SDHCI: `drivers/mmc/jz_sdhci.c` (`JZ_SDHCI`, on mainline's SDHCI core) |
 | Ethernet (Synopsys GMAC), non-DM | `drivers/net/jz_gmac.c`, `synop_gmac.c` (`JZ_GMAC`) |
-| Memory map | `include/configs/ingenic-isvp.h`, ending in `#include "openipc-common.h"` |
-| OpenIPC boot layer | `common/openipc.c`, `include/openipc.h`, `include/configs/openipc-common.h` (Ingenic parameters) |
+| Memory map, the OpenIPC layer's parameters | `include/configs/ingenic-isvp.h`, ending in `#include "openipc-common.h"` |
+| OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch; `last_stage_init()` calls its `openipc_helper()`, after the network |
 | Kconfig fragments, the image packer, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**: `arch/mips/{Kconfig,Makefile}` (the hook, cache
@@ -95,7 +100,9 @@ sizes), `arch/mips/include/asm/global_data.h` (`gd->arch.gi`, the SPL's
 clock record), `arch/mips/include/asm/gpio.h` (the vendor GPIO API),
 `common/Makefile` (the layer stays out of the SPL), the `JZ_*` driver
 hooks in `drivers/*/{Kconfig,Makefile}`, `cmd/Kconfig` (`CMD_SF`),
-`env/Kconfig` (`ENV_IS_IN_SPI_FLASH`).
+`env/Kconfig` (`ENV_IS_IN_SPI_FLASH`), `net/eth_legacy.c` (`eth_init()` is
+not entered again while it runs: `jz_init()` prints, and with the network
+console on, each line would start the GMAC again under it).
 
 The vendor's hardware constants keep their vendor names (`CONFIG_SYS_APLL_FREQ`,
 `CONFIG_DDR_CS0`, ...) in the mach headers, outside `include/config.h`, so
@@ -140,8 +147,8 @@ The same image layout and SPL flow, with what u-boot-t40's SPL adds:
   operations on L1 only, as the vendor did.
 - U-Boot keeps to the first 256 MiB (KSEG0), as the vendor's
   CONFIG_SYS_SDRAM_MAX_TOP did: the T40A has 1 GiB.
-- The vendor's clock id `SFC` is `SFC_CLK` here: `SFC` is
-  openipc-common.h's MTD id, which common/openipc.c uses.
+- The vendor's clock id `SFC` is `SFC_CLK` here: `SFC` was the MTD id's
+  macro in the branch's own openipc-common.h, before the shared layer.
 
 ### T41 (XBurst2)
 
@@ -265,12 +272,24 @@ bash build.sh t31n       # one
 ```
 
 Toolchain `mipsel-linux-gnu-` (Debian/Ubuntu `gcc-mipsel-linux-gnu`), plus
-`lzop` and `python3`. Images land in `output/` as `u-boot-<target>-nor.bin`,
+`lzop`, `python3` and `git` (the shared layer is fetched from the
+`openipc` branch; `OPENIPC_SHARED_REF` names another revision,
+`OPENIPC_SHARED` a local checkout's `shared/`). `.config` is
+`openipc/openipc_config`, the target's fragment (and `nand_config`), then
+the shared `openipc/common.config`. Images land in `output/` as `u-boot-<target>-nor.bin`,
 and `u-boot-<target>-nand.bin` for the T40s.
 
 ## How it was verified
 
-There is no qemu-hisilicon machine for these SoCs, so CI builds only.
+CI builds only. qemu-bench (`qemu-system-mipsel`, machines `t10` to `t41`,
+`docs/ingenic.md` there) boots these images from a NOR or SPI NAND file.
+On the shared layer: t20, t31n, t40n and t41n install OpenIPC's release
+from an empty flash over TFTP and boot it to the login; a t31n environment
+saved by the earlier build gets the retired commands replaced and keeps the
+rest; past the boot limit the network console broadcasts, both recovery
+scripts are looked for, a served one runs, and else the failsafe boots;
+t40n's NAND image installs a UBIFS rootfs and boots its /boot/uImage.
+
 Against the vendor tree (u-boot-ingenic, T20/T21 from 90873ad, before its
 T23 commit broke them; u-boot-t40 for the T40; the T41 SDK for the T41)
 built for every target:
