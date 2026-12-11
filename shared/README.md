@@ -74,6 +74,15 @@ OpenIPC's release onto an empty flash and boot it to the login, and an
 fh8852v200 environment the earlier build saved gets the retired commands
 replaced and keeps the rest.
 
+`openipc-ingenic` came fourth (OpenIPC/u-boot#321), the first MIPS family,
+its parameters in `include/configs/ingenic-isvp.h`. Its 33 images build
+(30 NOR, 3 SPI NAND). The default environments differ only where a fix
+arrives. In qemu-bench, t20, t31n, t40n and t41n fetch OpenIPC's release
+onto an empty flash and boot it to the login; a t31n environment the
+earlier build saved gets the retired commands replaced and keeps the rest;
+past the boot limit a served recovery script runs; and t40n's NAND image
+installs a UBIFS rootfs and starts its kernel.
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -82,7 +91,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other eight families, MIPS (ingenic) among them. Nothing was
+Not built: the other seven families. Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
@@ -130,6 +139,13 @@ Two things about U-Boot's shell that the scripts are written around:
   recovery works the sizes out from the UBI device.
 - `a && b || c` skips `c` when `a` fails: there is no precedence between
   the two. Write two `if`s.
+
+And one about its network console, which the layer turns on: a line
+printed while `eth_init()` runs makes the console start the device itself,
+from inside that `eth_init()`, and halt it under it, so the network stops
+working until the next init. A family whose Ethernet driver prints while
+it starts (Ingenic's `jz_init()`) needs `eth_init()` not to be entered
+again while it runs, as `openipc-ingenic`'s `net/eth_legacy.c` has it.
 
 Not here on purpose: Axera's `fwglued` (its image format), which stays on
 `openipc-axera` behind `OPENIPC_UBWRITE`.
