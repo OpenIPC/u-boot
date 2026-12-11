@@ -10,10 +10,7 @@
 #            for a programmer. The loader (64 KiB, its device tree
 #            inside) at 0, U-Boot from 0x10000 (partition_boot) as a
 #            bare LZMA stream ("compress header 0x5D"), the image ending
-#            at 0x2F000: Xiongmai keeps the board's 1 KiB HWID block at
-#            0x2FC00, inside partition_boot, and the image must not cover
-#            it, nor its 4 KiB sector. OpenIPC's environment is at
-#            0x40000. The loader unpacks U-Boot to
+#            at OpenIPC's environment, 0x40000. The loader unpacks U-Boot to
 #            /nvt_memory_cfg/uboot and jumps to the HEADINFO's CodeEntry
 #            in AArch32.
 #   nt98332-a64
@@ -29,11 +26,9 @@
 # /nvt_memory_cfg/uboot and BL31 enters it at the HEADINFO's CodeEntry,
 # in AArch64 at EL2.
 #
-# usage: nvt-nvr-image.py [--loader LOADER] SOC U-BOOT.BIN TEXT_BASE OUTPUT [FLASH]
+# usage: nvt-nvr-image.py [--loader LOADER] SOC U-BOOT.BIN TEXT_BASE OUTPUT
 #
-# LOADER is required for the AArch32 parts. With FLASH (a dump of the
-# board's flash, NOR as read, or NAND data without OOB) the image is also
-# written into a copy of it, OUTPUT.flash.
+# LOADER is required for the AArch32 parts.
 
 import lzma
 import struct
@@ -48,9 +43,9 @@ BCL1_LZMA = 11
 
 SOCS = {
     # slot offset, slot size, container, image offset (0: from the loader)
-    # to 0x2F000: the 4 KiB sector of the HWID block (0x2FC00) stays off
-    'nt98331': (0x10000, 0x1F000, 'lzma', 0),
-    'nt98332': (0x10000, 0x1F000, 'lzma', 0),
+    # to the environment at 0x40000
+    'nt98331': (0x10000, 0x30000, 'lzma', 0),
+    'nt98332': (0x10000, 0x30000, 'lzma', 0),
     'nt98332-a64': (0x20000, 0x20000, 'lzma', None),
     'nt98633': (0xC0000, 0xE0000, 'bcl1', None),
 }
@@ -117,9 +112,9 @@ def main():
     if args[:1] == ['--loader'] and len(args) > 1:
         loader = open(args[1], 'rb').read()
         args = args[2:]
-    if len(args) not in (4, 5) or args[0] not in SOCS:
+    if len(args) != 4 or args[0] not in SOCS:
         sys.exit('usage: nvt-nvr-image.py [--loader LOADER] {%s} U-BOOT.BIN '
-                 'TEXT_BASE OUTPUT [FLASH]' % ','.join(SOCS))
+                 'TEXT_BASE OUTPUT' % ','.join(SOCS))
     soc = args[0]
     offset, size, kind, start = SOCS[soc]
     uboot = open(args[1], 'rb').read()
@@ -147,14 +142,6 @@ def main():
     open(args[3], 'wb').write(out)
     print('%s: U-Boot %d packed (%d), for flash %#x..%#x' %
           (args[3], len(blob), len(uboot), start, start + len(out)))
-
-    if len(args) == 5:
-        flash = bytearray(open(args[4], 'rb').read())
-        if len(flash) < start + len(out):
-            sys.exit('%s is too small' % args[4])
-        flash[start:start + len(out)] = out
-        open(args[3] + '.flash', 'wb').write(flash)
-        print('%s.flash: %s with this U-Boot' % (args[3], args[4]))
 
 
 if __name__ == '__main__':

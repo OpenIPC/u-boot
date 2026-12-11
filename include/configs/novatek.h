@@ -44,27 +44,7 @@
  */
 #define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0x20000; then echo ${ubfile}: ${filesize} bytes, the slot is 0x20000; else sf probe 0; sf erase 0x20000 0x20000; sf write ${baseaddr} 0x20000 ${filesize}; fi"
 #elif defined(CONFIG_NVT_NA511XX_A32)
-/*
- * The boot area from 0, the board's loader included, as on the cameras;
- * a file past 0x2F000 is refused. Xiongmai's 1 KiB HWID block at
- * 0x2FC00 shares the 64 KiB erase block at 0x20000: it is read into the
- * buffer behind the image (the gap filled with 0xFF), and 0x0..0x30000
- * is written back whole. 0x30000..${kernaddr} (the environment) is
- * erased, as the "from 0" ubwrite of the other targets does.
- */
-#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0x2f000; then echo ${ubfile}: ${filesize} bytes, the image ends at 0x2f000; else " \
-	"sf probe 0 && setexpr ubhw ${baseaddr} + 0x2fc00 && sf read ${ubhw} 0x2fc00 0x400 && " \
-	"setexpr ubpad ${baseaddr} + ${filesize} && setexpr ublen 0x2fc00 - ${filesize} && mw.b ${ubpad} ff ${ublen} && " \
-	"sf erase 0x0 ${kernaddr} && sf write ${baseaddr} 0x0 0x30000; setenv ubhw; setenv ubpad; setenv ublen; fi"
-/*
- * The SD / USB *.img recovery of common/openipc.c writes at whatever
- * offset an image names, and would erase the HWID block's sector with
- * it. These NVRs build neither (no SD slot, USB storage off), so
- * recovery (fwupd, ur, uk) never writes below ${kernaddr}. Keep it so.
- */
-#if (defined(CONFIG_MMC) || defined(CONFIG_USB_STORAGE)) && defined(CONFIG_FS_FAT)
-#error "NA51103 AArch32: *.img recovery would not keep the HWID block at 0x2FC00"
-#endif
+#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(CONFIG_ENV_OFFSET) "; then sf probe 0 && sf erase 0x0 " __stringify(CONFIG_ENV_OFFSET) " && sf write ${baseaddr} 0x0 ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
 #endif
 #endif
 

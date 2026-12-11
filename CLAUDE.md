@@ -282,9 +282,9 @@ bash build.sh nt98566-nand  # the SPI NAND image (NAND_SOCS: nt98560 nt98562 nt9
   `u-boot-nt98633-nand.bin` (U-Boot's slot alone) and
   `u-boot-<soc>-qemu.bin` (the stand-in's boot area, for CI). nt98331
   and nt98332 are ARMv7 builds with `CROSS_COMPILE`; their
-  `output/u-boot-<soc>-nor.bin` is the boot area from 0 to `0x2F000`
-  (188 KiB), the board's loader included (U-Boot ~201 KiB, ~81 KiB
-  packed, in a 124 KiB slot that stops short of the HWID block).
+  `output/u-boot-<soc>-nor.bin` is the boot area from 0 to the
+  environment at `0x40000` (256 KiB), the board's loader included
+  (U-Boot ~201 KiB, ~81 KiB packed, in a 192 KiB slot).
 
 ## Verification
 
@@ -462,25 +462,11 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
   are carried byte for byte in `board/novatek/na511xx/loader/` (README
   there: provenance, sha256), as `openipc-anyka` carries the EV330's.
   `nvt-nvr-image.py --loader` writes loader + U-Boot (the slot from
-  `0x10000` to `0x2F000`): one 188 KiB file for a programmer at 0. The
-  build fails if U-Boot packs past `0x2F000`.
-- **The HWID block.** Xiongmai keeps a 1 KiB per-board HWID block at
-  `0x2FC00` (it starts `D2 D4`), inside `partition_boot`. In the dumps
-  the vendor U-Boot's LZMA stream runs past it and is garbage from
-  there: the HWID was written over it. So:
-  - the image ends at `0x2F000`, short of the HWID's 4 KiB sector;
-  - `${ubwrite}` refuses a file past `0x2F000`, reads the HWID into the
-    buffer behind the image (the gap filled with 0xFF), erases
-    `0x0..${kernaddr}` and writes `0x0..0x30000` back whole (the flash
-    erases 64 KiB blocks, and `0x20000..0x30000` holds both);
-  - the SD/USB `*.img` recovery, which writes at any offset an image
-    names, is not built (`novatek.h` has an `#error` if MMC or USB
-    storage come on with FAT); `fwupd`, `ur` and `uk` start at
-    `${kernaddr}`;
-  - a programmer that erases 64 KiB blocks takes the HWID with it:
-    write the image into a copy of the board's dump instead
-    (`nvt-nvr-image.py --loader … SOC U-BOOT.BIN TEXT_BASE OUT DUMP`
-    writes `OUT.flash`).
+  `0x10000` to the environment at `0x40000`): one 256 KiB file for a
+  programmer at 0. The build fails if U-Boot packs past `0x40000`.
+  `${ubwrite}` erases and writes the boot area up to the environment,
+  as on the other OpenIPC targets. Back up the whole flash first:
+  writing the image replaces the stock bootloader area.
 - **No `openipc/<soc>.dts`.** The tree U-Boot and the kernel get is the
   one LZMA-packed inside the board's loader (`0xD908`), which the loader
   unpacks to `0x100000` and names in SHMINFO. It has the board's pinmux,
@@ -527,12 +513,13 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
     from the loader's tree (`bdinfo`), `osmem` `0x6e00000` /
     `0x9600000`; the environment saved on the first boot loads on the
     next;
-  - nt98332: `dhcp`, `ping`, `tftp`; `ub` refuses a 300 000-byte file,
-    then writes the image with the HWID block kept byte for byte, the
-    gap 0xFF, the flash past `0x50000` unchanged, and boots from it;
-  - nt98331: the same `ubwrite` from a buffer read off the flash, the
-    0x2F001-byte refusal. Its network is not run: the machine has no
-    MAC at `0xF0450000` ("Could not get PHY for eqos").
+  - nt98332: `dhcp`, `ping`, `tftp`;
+  - both: `ubwrite` of the image from a buffer read off the flash
+    refuses 0x40001 bytes, then erases and writes `0x0..0x40000`, the
+    environment and the flash past it unchanged, and the board boots
+    from it;
+  - nt98331's network is not run: the machine has no MAC at
+    `0xF0450000` ("Could not get PHY for eqos").
   **On silicon:** nothing.
 
 ### Behind a BL31: nt98332-a64, nt98633
@@ -558,9 +545,8 @@ the loader, its tree and BL31 stay as the board has them.
 | mtdparts | `spi_nor.0:` OpenIPC NOR list | `spi_nand.0:1664k(boot),256k(env),-(ubi)` |
 
 `openipc/nvt-nvr-image.py` builds the slot (HEADINFO length and
-checksum as for NA51089, `BinFlag` 2); given a dump of the board's
-flash it also writes a copy with the slot in. `${ubwrite}` writes only
-the slot. Installing from the vendor U-Boot: tftp the slot, then
+checksum as for NA51089, `BinFlag` 2). `${ubwrite}` writes only the
+slot. Installing from the vendor U-Boot: tftp the slot, then
 `sf erase 0x20000 0x20000; sf write <addr> 0x20000 0x20000` (NOR) or
 `nand erase 0xc0000 0xe0000; nand write <addr> 0xc0000 0xe0000` (NAND).
 
