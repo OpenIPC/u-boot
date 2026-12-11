@@ -81,7 +81,10 @@ arrives. In qemu-bench, t20, t31n, t40n and t41n fetch OpenIPC's release
 onto an empty flash and boot it to the login; a t31n environment the
 earlier build saved gets the retired commands replaced and keeps the rest;
 past the boot limit a served recovery script runs; and t40n's NAND image
-installs a UBIFS rootfs and starts its kernel.
+installs a UBIFS rootfs and starts its kernel. Its boot counter is the
+last 4 KiB page of `rmem`. At bootm the kernel gets `rmem=` that much
+shorter, in K, plus `bootcount=0x<addr>`, and the firmware's
+`openipc-failsafe` clears it (OpenIPC/firmware#3201).
 
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
