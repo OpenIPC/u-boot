@@ -232,16 +232,20 @@ bootargs: L/LQ 32M and 32M@0x2000000; N/NQ 48M, 64M@0x3000000,
 the T41A as the N (the SDK gives it the 256 MiB split, past its 128 MiB).
 The T41's `mtdparts=` name `sfc0_nor`.
 
-The boot counter is the last 4 KiB page of `${rmem}` (isvp.c). At bootm,
-`board_fixup_cmdline()` (a weak hook in `bootm_process_cmdline_env()`)
-gives the kernel `rmem=<size-4K>K@<base>` and appends `bootcount=0x<addr>`
-for the firmware's bootcount-clear. The environment is never changed.
-Only the vendor libimp reads `rmem=`: sscanf `%dM@%x`/`%dK@%x`, or T40's
-memparse; the base must be page-aligned. U-Boot relocates under the
-default rmem's last page (`board_get_usable_ram_top()`, which also holds
-the 256 MiB KSEG0 clip). A saved rmem whose last page is under U-Boot
-gets no counter. If the kernel's `rmem=` doesn't end at the word, the
-word is zeroed.
+The top 36 KiB of `${rmem}` are kept (isvp.c): 32 KiB for the kernel's
+ramoops, then the boot counter's page. At bootm, `board_fixup_cmdline()`
+(a weak hook in `bootm_process_cmdline_env()`) gives the kernel
+`rmem=<size-36K>K@<base>` and appends `bootcount=0x<addr>
+ramoops.mem_address=0x<addr> ramoops.mem_size=0x8000`, as
+openipc-sigmastar's bcargs. The environment is never changed. Only the
+vendor libimp reads `rmem=`: sscanf `%dM@%x`/`%dK@%x`, or T40's memparse;
+the base must be page-aligned. U-Boot relocates under the default rmem's
+kept block (`board_get_usable_ram_top()`, which also holds the 256 MiB
+KSEG0 clip). A saved rmem whose block is under U-Boot gets no counter.
+If the kernel's `rmem=` doesn't end at the block, the counter is zeroed.
+The T41 SPL's DDR check (`t41/ddr_check.c`) puts back each word it tests:
+otherwise every 260th byte of the first 64 or 128 MiB is 0x5a5a5a5a after
+a reset.
 
 ## Board quirks kept from u-boot-ingenic
 

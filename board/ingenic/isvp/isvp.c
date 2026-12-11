@@ -196,6 +196,10 @@ static void soc_family_migrate(void)
 	env_save();
 }
 
+/* The top of rmem, kept: 32 KiB for ramoops, then the boot counter's page */
+#define ISVP_KEEP_SIZE		0x9000
+#define ISVP_RAMOOPS_SIZE	0x8000
+
 /* rmem=<size>@<base>, the vendor's media memory, both in whole pages */
 static bool parse_rmem(const char *s, ulong *base, ulong *size, char **endp)
 {
@@ -203,30 +207,37 @@ static bool parse_rmem(const char *s, ulong *base, ulong *size, char **endp)
 	if (**endp != '@')
 		return false;
 	*base = ustrtoul(*endp + 1, endp, 0);
-	return *size > SZ_4K && !((*base | *size) & (SZ_4K - 1)) &&
+	return *size > ISVP_KEEP_SIZE && !((*base | *size) & (SZ_4K - 1)) &&
 	       *base < gd->ram_size && *size <= gd->ram_size - *base;
 }
 
-static ulong rmem_last_page(const char *s, char **endp)
+static ulong rmem_keep_base(const char *s, char **endp)
 {
 	ulong base, size;
 
 	if (!parse_rmem(s, &base, &size, endp))
 		return 0;
-	return CONFIG_SYS_SDRAM_BASE + base + size - SZ_4K;
+	return CONFIG_SYS_SDRAM_BASE + base + size - ISVP_KEEP_SIZE;
 }
 
-/* The boot counter's word: the last page of ${rmem}, above U-Boot */
-static ulong isvp_bootcount_word(void)
+/* The kept block at the top of ${rmem}, above U-Boot */
+static ulong isvp_keep_base(void)
 {
 	const char *s = env_get("rmem");
 	char *e;
-	ulong w;
+	ulong k;
 
 	if (!s)
 		return 0;
-	w = rmem_last_page(s, &e);
-	return w && !*e && w >= gd->ram_top ? w : 0;
+	k = rmem_keep_base(s, &e);
+	return k && !*e && k >= gd->ram_top ? k : 0;
+}
+
+static ulong isvp_bootcount_word(void)
+{
+	ulong k = isvp_keep_base();
+
+	return k ? k + ISVP_RAMOOPS_SIZE : 0;
 }
 
 void bootcount_store(ulong a)
@@ -251,14 +262,14 @@ ulong bootcount_load(void)
 	return v & 0xffff;
 }
 
-/* KSEG0 reaches 256 MiB; U-Boot stays under the default rmem's last page */
+/* KSEG0 reaches 256 MiB; U-Boot stays under the default rmem's kept block */
 ulong board_get_usable_ram_top(ulong total_size)
 {
 	ulong top = min_t(ulong, gd->ram_top, CONFIG_SYS_SDRAM_BASE + SZ_256M);
 	char *e;
-	ulong w = rmem_last_page(OPENIPC_RMEM, &e);
+	ulong k = rmem_keep_base(OPENIPC_RMEM, &e);
 
-	return w && w < top ? w : top;
+	return k && k < top ? k : top;
 }
 
 static char *find_arg(char *buf, const char *name)
@@ -273,28 +284,30 @@ static char *find_arg(char *buf, const char *name)
 	return NULL;
 }
 
-/* The page comes off the kernel's rmem= and the kernel is told where it is */
+/* The block comes off the kernel's rmem= and the kernel is told where it is */
 int board_fixup_cmdline(char *buf, int maxlen)
 {
-	ulong w = isvp_bootcount_word();
-	ulong base, size;
-	char bc[32], arg[40], *r, *e;
+	ulong k = isvp_keep_base();
+	ulong base, size, pk = k - CONFIG_SYS_SDRAM_BASE;
+	char bc[96], arg[40], *r, *e;
 	int bl, al, len;
 
-	if (!w)
+	if (!k)
 		return 0;
-	bl = snprintf(bc, sizeof(bc), "bootcount=0x%lx",
-		      w - CONFIG_SYS_SDRAM_BASE);
+	bl = snprintf(bc, sizeof(bc), "bootcount=0x%lx", pk + ISVP_RAMOOPS_SIZE);
 	r = find_arg(buf, bc);
 	if (r && (!r[bl] || r[bl] == ' '))
 		return 0;
+	bl += snprintf(bc + bl, sizeof(bc) - bl,
+		       " ramoops.mem_address=0x%lx ramoops.mem_size=0x%x",
+		       pk, ISVP_RAMOOPS_SIZE);
 	r = find_arg(buf, "rmem=");
 	len = strlen(buf);
-	if (r && !find_arg(buf, "bootcount=") &&
+	if (r && !find_arg(buf, "bootcount=") && !find_arg(buf, "ramoops.") &&
 	    parse_rmem(r + 5, &base, &size, &e) && (!*e || *e == ' ') &&
-	    CONFIG_SYS_SDRAM_BASE + base + size - SZ_4K == w) {
+	    CONFIG_SYS_SDRAM_BASE + base + size - ISVP_KEEP_SIZE == k) {
 		al = snprintf(arg, sizeof(arg), "rmem=%luK@0x%lx",
-			      (size - SZ_4K) >> 10, base);
+			      (size - ISVP_KEEP_SIZE) >> 10, base);
 		if (len - (e - r) + al + 1 + bl < maxlen) {
 			memmove(r + al, e, strlen(e) + 1);
 			memcpy(r, arg, al);
@@ -304,8 +317,8 @@ int board_fixup_cmdline(char *buf, int maxlen)
 		}
 	}
 	printf("bootcount: no rmem= ending at 0x%lx to take it from, dropped\n",
-	       w - CONFIG_SYS_SDRAM_BASE + SZ_4K);
-	writel(0, (void *)CKSEG1ADDR(w));
+	       pk + ISVP_KEEP_SIZE);
+	writel(0, (void *)CKSEG1ADDR(k + ISVP_RAMOOPS_SIZE));
 	return 0;
 }
 
