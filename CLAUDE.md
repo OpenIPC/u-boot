@@ -37,14 +37,14 @@ Adding or dropping a SoC needs both branches:
 
 - here: `build.sh` (`build_soc`, `ALL_SOCS`), `openipc/<soc>_config`,
   `openipc/<soc>.dts` (not for nt98331 / nt98332: their loaders carry the
-  tree, see "NA51103 in AArch32"), and `TARGET_*` in
+  tree, see "The NVR dies"), and `TARGET_*` in
   `arch/arm/mach-novatek/Kconfig`;
 - there: `build-novatek.yml`'s matrices and the README.
 
 The NVR dies are NA51103 (NT98331, NT98332) and NA51090 (NT98633), see
-"The NVR dies": NA51103 in AArch32 behind the board's loader, carried in
-the image (nt98331, nt98332), or as AArch64 targets behind the board's own
-loader and BL31 (nt98332-a64, nt98633), the NA51068 DVR/NVR die (NT98321, NT98323) on SPI NOR (see
+"The NVR dies": NA51103 behind the board's loader, carried in the image,
+in AArch32 (nt98331) or in AArch64 behind its BL31 (nt98332), NA51090
+in AArch64 behind the board's own loader and BL31 (nt98633), the NA51068 DVR/NVR die (NT98321, NT98323) on SPI NOR (see
 "NA51068"), and NS02501 (NT98532, NT98533) with NA51089's layout and its
 own loader (see "NS02501"). The other dies of the SDKs (NA51102, the
 other NS02xxx parts) are not supported.
@@ -276,13 +276,15 @@ bash build.sh nt98566-nand  # the SPI NAND image (NAND_SOCS: nt98560 nt98562 nt9
   101 KiB), in the 128 KiB slot;
   `nvt-image.py` fails the build if a part does not fit. Check the packed
   size after enabling anything.
-- nt98332-a64 and nt98633 are AArch64: `CROSS_COMPILE_A64`, default
+- nt98332 and nt98633 are AArch64: `CROSS_COMPILE_A64`, default
   `aarch64-linux-gnu-` (Debian/Ubuntu `gcc-aarch64-linux-gnu`; CI must
-  install it). Their outputs are `output/u-boot-nt98332-a64-nor.bin` /
-  `u-boot-nt98633-nand.bin` (U-Boot's slot alone) and
-  `u-boot-<soc>-qemu.bin` (the stand-in's boot area, for CI). nt98331
-  and nt98332 are ARMv7 builds with `CROSS_COMPILE`; their
-  `output/u-boot-<soc>-nor.bin` is the boot area from 0 to the
+  install it). nt98332's `output/u-boot-nt98332-nor.bin` is the boot
+  area from 0 to the environment at `0x40000` (256 KiB), the board's
+  loader and BL31 included (U-Boot ~233 KiB, ~92 KiB packed, in a
+  128 KiB slot). nt98633's `u-boot-nt98633-nand.bin` is U-Boot's slot
+  alone, and `u-boot-nt98633-qemu.bin` the stand-in's boot area, for
+  CI. nt98331 is an ARMv7 build with `CROSS_COMPILE`; its
+  `output/u-boot-nt98331-nor.bin` is the boot area from 0 to the
   environment at `0x40000` (256 KiB), the board's loader included
   (U-Boot ~201 KiB, ~81 KiB packed, in a 192 KiB slot).
 
@@ -437,11 +439,13 @@ code in `board/novatek/na511xx/`, `NVT_NA511XX` selects `ARM64`
 (`ARCH_NOVATEK` selects `CPU_V7A` only without it) unless
 `NVT_NA511XX_A32` (below).
 
-### NA51103 in AArch32: nt98331, nt98332
+### NA51103 in AArch32: nt98331
 
 Xiongmai ships NA51103 boards whose loader never leaves AArch32: the
 General AHB80N04R-MH-V3 (NT98331, `FW98331A`, LD 331 of 2024-07-09) and
-the NBD80N32RA-KL-V3 (NT98332, `FW98332A`, DDR3 1200). Their vendor
+the NBD80N32RA-KL-V3 (NT98332, its own `FW98332A` of 2023-01-13, DDR3
+1200). Only the first is built this way: the N32RA takes nt98332, the
+N36RA's loader and BL31 (see "Behind a BL31"). Their vendor
 U-Boot (`ub51103 … 20240709`) is the SDK's `nvt-na51103_a32_nor_defconfig`
 (the loader tree's `/nvt_info` says so), their kernel an ARMv7 4.19.148
 (`na51103_evb_mini_defconfig_nor_release`). The blocks are at
@@ -487,11 +491,10 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
   usual `0x1F20000` (no BL31 here). The DRAM is on the board:
   `dram_init()` takes its size from the loader's tree
   (`/nvt_memory_cfg/dram`, the whole DDR its training was built for;
-  `/memory` is only Linux's share), 256 MiB on the AHB80N04R-MH-V3 and
-  1 GiB on the NBD80N32RA-KL-V3. `osmem` defaults to each tree's
-  `/memory`: `0x6e00000` (nt98331), `0x9600000` (nt98332). The V3
-  dumps' environments are blank, so the loader tree is the only record
-  of the vendor's split.
+  `/memory` is only Linux's share), 256 MiB on the AHB80N04R-MH-V3.
+  `osmem` defaults to its tree's `/memory`, `0x6e00000`. The V3 dumps'
+  environments are blank, so the loader tree is the only record of the
+  vendor's split.
 - **Ethernet.** The MAC the loader's tree has: the NBD80N32RA-KL-V3's
   `eth0@f0440000` (pinmux `0x701`, RGMII, the PHY's clock and reset from
   the SoC, as the NBD80N36RA), the AHB80N04R-MH-V3's `eth1@f0450000`
@@ -504,27 +507,26 @@ board code, `arch-nvt-na51103_a32`, and its kernel 5.10.168
   boot logo: no source describes NA51103's LCD300 and HDMI 2.0
   transmitter (`nvt_hdmi20.ko`, `flcd300-drv.ko` are binary; the
   Xiongmai U-Boot's `bootlogo hdmi|cvbs` is too).
-- **Verified under qemu-bench** `nt98331` / `nt98332` with `aarch32=auto`
+- **Verified under qemu-bench** `nt98331` with `aarch32=auto`
   (qemu-bench #425, `xm/dvr-nvr-machines`; the machines before it have
-  no AArch32 path for these loaders), each board's 16 MiB dump with the
-  image at 0 and the environment erased, `-smp 2`:
-  - through the real loader (its own LZMA decoder takes ~30 s under
-    TCG) and with `loader=off`: to "Hit Ctrl-C", DRAM 256 MiB / 1 GiB
-    from the loader's tree (`bdinfo`), `osmem` `0x6e00000` /
-    `0x9600000`; the environment saved on the first boot loads on the
-    next;
-  - nt98332: `dhcp`, `ping`, `tftp`;
-  - both: `ubwrite` of the image from a buffer read off the flash
-    refuses 0x40001 bytes, then erases and writes `0x0..0x40000`, the
-    environment and the flash past it unchanged, and the board boots
-    from it;
-  - nt98331's network is not run: the machine has no MAC at
-    `0xF0450000` ("Could not get PHY for eqos").
+  no AArch32 path for these loaders), `-smp 2`, a 16 MiB flash with the
+  image at 0:
+  - through the real loader: to "Hit Ctrl-C", DRAM 256 MiB from the
+    loader's tree, `osmem` `0x6e00000`; the environment saved on the
+    first boot loads on the next;
+  - `ubwrite` of the image from a buffer read off the flash refuses
+    0x40001 bytes, then erases and writes `0x0..0x40000`, the
+    environment unchanged, and the board boots from it;
+  - OpenIPC/firmware's `nt98331` uImage at `0x50000`, loaded and booted
+    from this U-Boot: Linux 5.10.168 (ARMv7) boots to the root mount,
+    which fails as that flash holds no rootfs;
+  - the network is not run: the machine has no MAC at `0xF0450000`
+    ("Could not get PHY for eqos").
   **On silicon:** nothing.
 
-### Behind a BL31: nt98332-a64, nt98633
+### Behind a BL31: nt98332, nt98633
 
-**Boot chain, and why only U-Boot is replaced.** Mask ROM (AArch32) ->
+**Boot chain.** Mask ROM (AArch32) ->
 the board's loader (Xiongmai's FW98332A, the NVR's FW98633A; no source
 for these dies in any SDK) -> DDR training -> RMR warm reset of the A53s
 into AArch64 -> the board's BL31 (TF-A v2.2, TZASC over its own
@@ -533,22 +535,32 @@ up through BL31's PSCI. BL31 enters BL33 at the address in its own
 header (written from `/nvt_memory_cfg/uboot`: `0x1E000000` /
 `0x3E000000`) with a fixed SPSR `0x3C9`, AArch64 EL2h: U-Boot is AArch64
 and runs at EL2. The vendor's `_a32` configs are template copies and
-cannot be entered from it. So the OpenIPC image is U-Boot's slot alone;
-the loader, its tree and BL31 stay as the board has them.
+cannot be entered from it. On NT98633 the OpenIPC image is U-Boot's
+slot alone; the loader, its tree and BL31 stay as the board has them.
+nt98332 is one image from 0: the NBD80N36RA-KL-V3's loader, tree and
+BL31 (LD_VER 03.01.02, BL31 v2.2), carried byte for byte in
+`board/novatek/na511xx/loader/FW98332A.bin` (README there: provenance,
+sha256; no source for them in any SDK), and U-Boot behind them, in
+OpenIPC's NOR layout.
 
-| | NT98332 (`nt98332-a64`, Xiongmai NBD80N36RA, 16 MiB NOR) | NT98633 (N2032-8HDD, 128 MiB SPI NAND) |
+| | NT98332 (Xiongmai NBD80N36RA-KL-V3, 16 MiB NOR) | NT98633 (N2032-8HDD, 128 MiB SPI NAND) |
 | --- | --- | --- |
-| loader / tree / BL31 | `0x0` / `0x10000` (`XMFDT32G` + LZMA) / in the loader | `0x0` / `0x40000` / `0x80000` |
+| loader / tree / BL31 | `0x0` / `0x10000` (`XMFDT32G` + LZMA) / `0x18000`, in the image | `0x0` / `0x40000` / `0x80000` |
 | U-Boot slot | `0x20000`, 128 KiB, bare LZMA (`5D`, 16 MiB dict, end marker) | `0xC0000`, 896 KiB, BCL1 alg 11 (size field = length twice) |
 | environment | `0x40000` (OpenIPC NOR layout from here: kernel `0x50000`, rootfs `0x250000`) | `0x1A0000`, the board's uenv, 2 blocks |
 | then | | UBI `0x1E0000`..end (rootfs UBIFS with `/boot/uImage`) |
 | mtdparts | `spi_nor.0:` OpenIPC NOR list | `spi_nand.0:1664k(boot),256k(env),-(ubi)` |
 
 `openipc/nvt-nvr-image.py` builds the slot (HEADINFO length and
-checksum as for NA51089, `BinFlag` 2). `${ubwrite}` writes only the
-slot. Installing from the vendor U-Boot: tftp the slot, then
-`sf erase 0x20000 0x20000; sf write <addr> 0x20000 0x20000` (NOR) or
-`nand erase 0xc0000 0xe0000; nand write <addr> 0xc0000 0xe0000` (NAND).
+checksum as for NA51089, `BinFlag` 2), for nt98332 behind the loader,
+whose sha256 and entry address it checks. nt98332's `${ubwrite}` is the
+NA51103 one: the boot area up to the environment. Back up the whole
+flash first: writing the image replaces the stock bootloader area. The
+NBD80N32RA-KL-V3 (same die, DDR profile name, Ethernet, PHY and GPIO
+trees; its own AArch32 loader) takes the same image at 0; its DDR
+training under the N36RA's loader is untested on hardware. NT98633:
+tftp the slot from the vendor U-Boot, then
+`nand erase 0xc0000 0xe0000; nand write <addr> 0xc0000 0xe0000`.
 
 **Peripherals.**
 - Console UART0 `0x2_F028_0000`, 16550, 48 MHz; the architected timer;
@@ -574,13 +586,24 @@ slot. Installing from the vendor U-Boot: tftp the slot, then
 - Not supported: SD (no slot on the NVRs), USB/SATA/HDMI in U-Boot, the
   CPU clock raise the vendor U-Boot does from the tree. NA51103's second
   MAC is taken when the tree has only `eth1` (the AArch32 boards).
-- `nt98332-a64` has `PRODUCT_SOC` `nt98332-a64`: its `${ubfile}`
-  (`u-boot-nt98332-a64-nor.bin`, the 128 KiB slot), `${soc}` and
-  firmware files are its own, as its kernel would be AArch64. The NVR
-  targets' `${ubwrite}` refuses a file larger than its own image (slot
-  0x20000, NAND slot 0xE0000, AArch32 boot area 0x40000).
+- nt98332 has `PRODUCT_SOC` `nt98332` (`u-boot-nt98332-nor.bin`,
+  `uImage.nt98332`, `rootfs.squashfs.nt98332`, `firmware.bin.nt98332`:
+  OpenIPC/firmware's AArch64 `nt98332_lite`). The earlier `nt98332-a64`
+  target (U-Boot's slot alone) is gone; its released file stays
+  published. NT98633's `${ubwrite}` refuses a file larger than its NAND
+  slot (0xE0000).
 
-**Verified under qemu-hisilicon** (`nt98332`, `nt98633`, the boards'
+**Verified under qemu-bench** `nt98332`, the real loader and BL31
+(LD_VER 03.01.02, BL31 v2.2, U-Boot and Linux at EL2), a 16 MiB flash
+holding the image at 0 and `nt98332_lite`'s firmware.bin at `0x50000`,
+the environment from the image's defaults: to "VFS: Mounted root
+(squashfs", the kernel's split layout from `0x50000`. `ubwrite` of the
+image read off the flash refuses 0x40001 bytes, then erases and writes
+`0x0..0x40000`, the environment unchanged, and the board boots to the
+root mount again. CI smoke: the image itself, `-smp 2` (the stand-in
+reads the tree at `0x10000` and U-Boot at `0x20000`).
+
+**Earlier, under qemu-hisilicon** (`nt98332`, `nt98633`, the boards'
 dumps with the slot and env replaced, the real loader and BL31): prompt
 twice with the env kept; `sf`/`nand` erase/write/read + `crc32`
 (unaligned on NOR); `saveenv` + `reset`; `ping`, `dhcp`, `tftpboot` 3 MB
@@ -588,8 +611,8 @@ with the host's crc32; UBI create/write/read across a reset; TFTP
 recovery onto an empty flash then boot from it (NOR: squashfs layout;
 NAND: UBIFS `/boot/uImage`); the boot limit's failsafe; the dumps' own
 4.19 kernels boot (their uImages say "uncompressed" over LZMA data:
-repack them with `-C lzma`). CI smoke: `u-boot-<soc>-qemu.bin` on the
-stand-in loader (`-smp 2` / `-smp 4`). Not checked: the boards' DDR
+repack them with `-C lzma`). CI smoke (NT98633): `u-boot-nt98633-qemu.bin`
+on the stand-in loader (`-smp 4`). Not checked: the boards' DDR
 contents across a watchdog reset (the boot counter), the controller's
 timing and the NAND's ECC error paths, the PHYs. **On silicon:**
 nothing yet.

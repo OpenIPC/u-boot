@@ -1,18 +1,35 @@
-The first 64 KiB of Xiongmai NA51103 NVR flashes: the board's loader
-(mask ROM header, DDR training, the LZ-packed main part) with its LZMA
-device tree at 0xD908, which the loader hands to U-Boot and the kernel.
-No SDK has these loaders' sources (the NS02501 SDK's U-Boot has the
-NA51103 AArch32 board code, its loader tree has no NA51103), so they are
-carried as the boards ship them, as on openipc-anyka's EV330.
+The start of Xiongmai NA51103 NVR flashes: the board's loader (mask ROM
+header, DDR training, the LZ-packed main part) with its device tree,
+which the loader hands to U-Boot and the kernel, and on the AArch64
+board its BL31. No SDK has these loaders' sources (the NS02501 SDK's
+U-Boot has the NA51103 AArch32 board code, its loader tree has no
+NA51103), so they are carried as the boards ship them, as on
+openipc-anyka's EV330.
 
 FW98331A.bin  NT98331, General AHB80N04R-MH-V3,
               V4.03.R11.7601.Nat.OnvifC.20260805 (LD 331, 07/09/2024)
+              flash 0x0..0x10000, the LZMA device tree at 0xD908
               sha256 a0c43b3a60cb139bc0420a9fa787eefe3ee88a24c7bb93eb81bdac0785bf2749
-FW98332A.bin  NT98332, YK HZXM NBD80N32RA-KL-V3,
-              V4.03.R11.7601.Nat.OnvifC.20230526 (LD 332, DDR3 1200)
-              sha256 89499223b9b4af400e3845bbde6cb6aa7ecb0f1c90b5e191a750d78173d89984
+FW98332A.bin  NT98332, YK HZXM NBD80N36RA-KL-V3,
+              V4.03.R11.7601.Nat.OnvifC.20260226 (LD_VER 03.01.02,
+              332_DRAM1_1200_4096Mb, built 11/17/2025; BL31 v2.2(release),
+              built Apr 13 2023)
+              flash 0x0..0x20000, the tree's partition_loader: the loader
+              0x0..0x10000, the device tree 0x10000..0x11905 ("XMFDT32G"
+              and an LZMA stream), BL31 0x18000..0x1F120, 0xFF between
+              and to the end
+              sha256 98d1e8b1ce07fb2add2316005327a3b74b4698e1e7d3d7c48581645c09f14671
 
-Both keep the cores in AArch32 (no BL31), load partition_boot (0x10000,
-256 KiB) as a bare LZMA stream to /nvt_memory_cfg/uboot (0xE000000) and
-jump to it, the device tree at 0x100000 and SHMINFO ("LD_NVT") at
-0xA00000. openipc/nvt-nvr-image.py puts OpenIPC's U-Boot behind them.
+FW98331A keeps the cores in AArch32 (no BL31), loads partition_boot
+(0x10000, 256 KiB) as a bare LZMA stream to /nvt_memory_cfg/uboot
+(0xE000000) and jumps to it, the device tree at 0x100000 and SHMINFO
+("LD_NVT") at 0xA00000.
+
+FW98332A trains the DDR, loads BL31 and partition_boot (0x20000) as a
+bare LZMA stream to /nvt_memory_cfg/uboot (0x1E000000), and warm-resets
+the A53s into AArch64 (RMR); BL31 enters U-Boot there at EL2. The
+NBD80N32RA-KL-V3 (an AArch32 loader of its own, the same DDR profile
+name) boots it in emulation; its DDR training with this loader is
+untested on that board's hardware.
+
+openipc/nvt-nvr-image.py puts OpenIPC's U-Boot behind them.

@@ -4,8 +4,7 @@
 # Build the U-Boot image of a Novatek NVR die, NA51103 (NT98331, NT98332)
 # or NA51090 (NT98633).
 #
-#   nt98331, nt98332
-#            SPI NOR, Xiongmai's AArch32 loaders (FW98331A, FW98332A,
+#   nt98331  SPI NOR, Xiongmai's AArch32 loader (FW98331A,
 #            board/novatek/na511xx/loader): the boot area from 0, ready
 #            for a programmer. The loader (64 KiB, its device tree
 #            inside) at 0, U-Boot from 0x10000 (partition_boot) as a
@@ -13,23 +12,24 @@
 #            at OpenIPC's environment, 0x40000. The loader unpacks U-Boot to
 #            /nvt_memory_cfg/uboot and jumps to the HEADINFO's CodeEntry
 #            in AArch32.
-#   nt98332-a64
-#            SPI NOR, the AArch64 FW98332A loader (NBD80N36RA-KL): the
-#            device tree's partition_boot (0x20000) holds U-Boot as a bare
-#            LZMA stream; the environment follows at 0x40000, so the slot
-#            is 128 KiB. The loader, its tree and BL31 stay as the board
-#            has them: the image is the slot alone.
+#   nt98332  SPI NOR, the NBD80N36RA-KL-V3's AArch64 FW98332A
+#            (board/novatek/na511xx/loader): the boot area from 0, ready
+#            for a programmer. The loader, its device tree (0x10000) and
+#            BL31 in 128 KiB, U-Boot from 0x20000 (partition_boot) as a
+#            bare LZMA stream, the image ending at OpenIPC's environment,
+#            0x40000.
 #   nt98633  SPI NAND, the SDK's loader: partition_uboot (0xC0000,
 #            0xE0000 long) holds a BCL1 LZMA container; the slot alone.
 #
-# Behind a BL31 (nt98332-a64, nt98633) the loader unpacks U-Boot to
+# Behind a BL31 (nt98332, nt98633) the loader unpacks U-Boot to
 # /nvt_memory_cfg/uboot and BL31 enters it at the HEADINFO's CodeEntry,
 # in AArch64 at EL2.
 #
 # usage: nvt-nvr-image.py [--loader LOADER] SOC U-BOOT.BIN TEXT_BASE OUTPUT
 #
-# LOADER is required for the AArch32 parts.
+# LOADER is required for the NA51103 parts.
 
+import hashlib
 import lzma
 import struct
 import sys
@@ -45,11 +45,16 @@ SOCS = {
     # slot offset, slot size, container, image offset (0: from the loader)
     # to the environment at 0x40000
     'nt98331': (0x10000, 0x30000, 'lzma', 0),
-    'nt98332': (0x10000, 0x30000, 'lzma', 0),
-    'nt98332-a64': (0x20000, 0x20000, 'lzma', None),
+    'nt98332': (0x20000, 0x20000, 'lzma', 0),
     'nt98633': (0xC0000, 0xE0000, 'bcl1', None),
 }
-LOADER_SIZE = 0x10000
+# board/novatek/na511xx/loader/README
+LOADER_SHA256 = {
+    'nt98331': 'a0c43b3a60cb139bc0420a9fa787eefe3ee88a24c7bb93eb81bdac0785bf2749',
+    'nt98332': '98d1e8b1ce07fb2add2316005327a3b74b4698e1e7d3d7c48581645c09f14671',
+}
+# /nvt_memory_cfg/uboot of the boards' loader trees
+ENTRY = {'nt98331': 0x0E000000, 'nt98332': 0x1E000000, 'nt98633': 0x3E000000}
 
 
 def nvt_sum(data):
@@ -119,6 +124,9 @@ def main():
     offset, size, kind, start = SOCS[soc]
     uboot = open(args[1], 'rb').read()
     text_base = int(args[2], 0)
+    if text_base != ENTRY[soc]:
+        sys.exit('%s: the loader starts U-Boot at %#x, not %#x'
+                 % (soc, ENTRY[soc], text_base))
 
     img = headinfo(uboot, text_base)
     blob = bare_lzma(img) if kind == 'lzma' else bcl1_lzma(img)
@@ -133,10 +141,13 @@ def main():
     else:
         if loader is None:
             sys.exit('%s: the image starts with the loader: --loader' % soc)
-        if len(loader) != LOADER_SIZE or loader[:4] != bytes.fromhex(
+        if len(loader) != offset or loader[:4] != bytes.fromhex(
                 '280000fe'):
             sys.exit('%s: not a %d KiB NA51103 loader' %
-                     (sys.argv[2], LOADER_SIZE >> 10))
+                     (sys.argv[2], offset >> 10))
+        if hashlib.sha256(loader).hexdigest() != LOADER_SHA256[soc]:
+            sys.exit('%s: not the %s loader of the loader README (sha256)'
+                     % (sys.argv[2], soc))
         out = loader + slot
         assert len(out) == offset + size
     open(args[3], 'wb').write(out)

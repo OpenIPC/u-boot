@@ -35,15 +35,7 @@
 #define OPENIPC_NAND_MTDPARTS		"1664k(boot),256k(env),-(ubi)"
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
 #endif
-#if defined(CONFIG_NVT_NA51103) && !defined(CONFIG_NVT_NA511XX_A32)
-/*
- * The board's loader and device tree stay in the first 128 KiB of the
- * NOR: ${ubfile} is U-Boot's slot alone, 0x20000..0x40000
- * (openipc/nvt-nvr-image.py). A larger file is refused: it would run
- * into the environment, or be another target's image.
- */
-#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0x20000; then echo ${ubfile}: ${filesize} bytes, the slot is 0x20000; else sf probe 0; sf erase 0x20000 0x20000; sf write ${baseaddr} 0x20000 ${filesize}; fi"
-#elif defined(CONFIG_NVT_NA511XX_A32)
+#ifdef CONFIG_NVT_NA51103
 #define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(CONFIG_ENV_OFFSET) "; then sf probe 0 && sf erase 0x0 " __stringify(CONFIG_ENV_OFFSET) " && sf write ${baseaddr} 0x0 ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
 #endif
 #endif
