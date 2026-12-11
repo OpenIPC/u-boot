@@ -13,12 +13,17 @@
  */
 
 #include <common.h>
+#include <bootcount.h>
+#include <bootm.h>
 #include <env.h>
 #include <init.h>
 #include <net.h>
 #include <netdev.h>
 #include <openipc.h>
+#include <vsprintf.h>
 #include <linux/delay.h>
+#include <linux/sizes.h>
+#include <asm/addrspace.h>
 #include <asm/io.h>
 #include <asm/gpio.h>
 #include <asm/arch/clk.h>
@@ -189,6 +194,119 @@ static void soc_family_migrate(void)
 	printf("soc: %s environment moved to the %s family names\n",
 	       model, fam);
 	env_save();
+}
+
+/* rmem=<size>@<base>, the vendor's media memory, both in whole pages */
+static bool parse_rmem(const char *s, ulong *base, ulong *size, char **endp)
+{
+	*size = ustrtoul(s, endp, 0);
+	if (**endp != '@')
+		return false;
+	*base = ustrtoul(*endp + 1, endp, 0);
+	return *size > SZ_4K && !((*base | *size) & (SZ_4K - 1)) &&
+	       *base < gd->ram_size && *size <= gd->ram_size - *base;
+}
+
+static ulong rmem_last_page(const char *s, char **endp)
+{
+	ulong base, size;
+
+	if (!parse_rmem(s, &base, &size, endp))
+		return 0;
+	return CONFIG_SYS_SDRAM_BASE + base + size - SZ_4K;
+}
+
+/* The boot counter's word: the last page of ${rmem}, above U-Boot */
+static ulong isvp_bootcount_word(void)
+{
+	const char *s = env_get("rmem");
+	char *e;
+	ulong w;
+
+	if (!s)
+		return 0;
+	w = rmem_last_page(s, &e);
+	return w && !*e && w >= gd->ram_top ? w : 0;
+}
+
+void bootcount_store(ulong a)
+{
+	ulong w = isvp_bootcount_word();
+
+	if (w)
+		writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
+		       (void *)CKSEG1ADDR(w));
+}
+
+ulong bootcount_load(void)
+{
+	ulong w = isvp_bootcount_word();
+	u32 v;
+
+	if (!w)
+		return 0;
+	v = readl((void *)CKSEG1ADDR(w));
+	if ((v & 0xffff0000) != (CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000))
+		return 0;
+	return v & 0xffff;
+}
+
+/* KSEG0 reaches 256 MiB; U-Boot stays under the default rmem's last page */
+ulong board_get_usable_ram_top(ulong total_size)
+{
+	ulong top = min_t(ulong, gd->ram_top, CONFIG_SYS_SDRAM_BASE + SZ_256M);
+	char *e;
+	ulong w = rmem_last_page(OPENIPC_RMEM, &e);
+
+	return w && w < top ? w : top;
+}
+
+static char *find_arg(char *buf, const char *name)
+{
+	char *p = buf;
+
+	while ((p = strstr(p, name))) {
+		if (p == buf || p[-1] == ' ')
+			return p;
+		p++;
+	}
+	return NULL;
+}
+
+/* The page comes off the kernel's rmem= and the kernel is told where it is */
+int board_fixup_cmdline(char *buf, int maxlen)
+{
+	ulong w = isvp_bootcount_word();
+	ulong base, size;
+	char bc[32], arg[40], *r, *e;
+	int bl, al, len;
+
+	if (!w)
+		return 0;
+	bl = snprintf(bc, sizeof(bc), "bootcount=0x%lx",
+		      w - CONFIG_SYS_SDRAM_BASE);
+	r = find_arg(buf, bc);
+	if (r && (!r[bl] || r[bl] == ' '))
+		return 0;
+	r = find_arg(buf, "rmem=");
+	len = strlen(buf);
+	if (r && !find_arg(buf, "bootcount=") &&
+	    parse_rmem(r + 5, &base, &size, &e) && (!*e || *e == ' ') &&
+	    CONFIG_SYS_SDRAM_BASE + base + size - SZ_4K == w) {
+		al = snprintf(arg, sizeof(arg), "rmem=%luK@0x%lx",
+			      (size - SZ_4K) >> 10, base);
+		if (len - (e - r) + al + 1 + bl < maxlen) {
+			memmove(r + al, e, strlen(e) + 1);
+			memcpy(r, arg, al);
+			strcat(buf, " ");
+			strcat(buf, bc);
+			return 0;
+		}
+	}
+	printf("bootcount: no rmem= ending at 0x%lx to take it from, dropped\n",
+	       w - CONFIG_SYS_SDRAM_BASE + SZ_4K);
+	writel(0, (void *)CKSEG1ADDR(w));
+	return 0;
 }
 
 /*
