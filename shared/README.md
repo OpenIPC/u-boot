@@ -101,6 +101,17 @@ U-Boot adds `bootcount=` and the `ramoops.` parameters to `/chosen/bootargs`,
 and the firmware's `openipc-failsafe` clears the counter
 (OpenIPC/firmware#3213).
 
+`openipc-anyka` came sixth (OpenIPC/u-boot#329), its parameters in
+`include/configs/anyka.h`. Its 10 images build, NOR only; U-Boot is not
+packed there, and they keep 9 to 13 KiB of the 256 KiB boot partition. The
+default environments differ only where a fix arrives. In qemu-bench,
+ak3918ev300 and ak3918av100 fetch OpenIPC's release onto an empty NOR and
+boot it to the login; an environment the earlier build saved gets the
+retired commands replaced and keeps the rest; altbootcmd looks for both
+recovery scripts and boots the failsafe, which gets its address. Its boot
+counter is still the generic word inside `mem=`, which the kernel
+overwrites.
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -109,7 +120,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other six families. Nothing was
+Not built: the other six families (Rockchip's two branches counted once). Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
@@ -163,7 +174,9 @@ printed while `eth_init()` runs makes the console start the device itself,
 from inside that `eth_init()`, and halt it under it, so the network stops
 working until the next init. A family whose Ethernet driver prints while
 it starts (Ingenic's `jz_init()`) needs `eth_init()` not to be entered
-again while it runs, as `openipc-ingenic`'s `net/eth_legacy.c` has it.
+again while it runs, nor the device halted under it, as `net/eth_legacy.c`
+has it on `openipc-ingenic` and `openipc-anyka` (its DesignWare driver prints
+the link while it starts).
 
 Not here on purpose: Axera's `fwglued` (its image format), which stays on
 `openipc-axera` behind `OPENIPC_UBWRITE`.
