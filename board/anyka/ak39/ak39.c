@@ -5,6 +5,8 @@
  */
 
 #include <common.h>
+#include <bootcount.h>
+#include <bootm.h>
 #include <env.h>
 #include <init.h>
 #include <net.h>
@@ -14,6 +16,7 @@
 #include <asm/global_data.h>
 #include <asm/io.h>
 #include <asm/arch/anyka.h>
+#include <vsprintf.h>
 #include <linux/delay.h>
 
 DECLARE_GLOBAL_DATA_PTR;
@@ -28,6 +31,94 @@ int misc_init_r(void)
 {
 	return openipc_helper();
 }
+
+#ifndef CONFIG_AK39_EV200
+/* The last 36 KiB of the DDR, past Linux's mem=: ramoops, then the boot counter */
+#define AK_KEEP_SIZE		0x9000
+#define AK_KEEP_RAMOOPS_SIZE	0x8000
+
+static ulong ak_keep_base(void)
+{
+	return AK_DDR_BASE + gd->ram_size - AK_KEEP_SIZE;
+}
+
+static ulong ak_bootcount_word(void)
+{
+	return ak_keep_base() + AK_KEEP_RAMOOPS_SIZE;
+}
+
+void bootcount_store(ulong a)
+{
+	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
+	       ak_bootcount_word());
+}
+
+ulong bootcount_load(void)
+{
+	u32 v = readl(ak_bootcount_word());
+
+	if ((v & 0xffff0000) != (CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000))
+		return 0;
+	return v & 0xffff;
+}
+
+ulong board_get_usable_ram_top(ulong total_size)
+{
+	return min_t(ulong, gd->ram_top, ak_keep_base());
+}
+
+static char *find_arg(char *buf, const char *name)
+{
+	char *p = buf;
+
+	while ((p = strstr(p, name))) {
+		if (p == buf || p[-1] == ' ')
+			return p;
+		p++;
+	}
+	return NULL;
+}
+
+/* Linux stops short of the block (mem=), and is told where both parts are */
+int board_fixup_cmdline(char *buf, int maxlen)
+{
+	ulong keep = ak_keep_base() - AK_DDR_BASE, mem;
+	char tail[112], memarg[24], *m, *e = NULL;
+	int len = strlen(buf), tl, ml = 0, old = 0;
+
+	if (find_arg(buf, "bootcount="))
+		return 0;
+	m = find_arg(buf, "mem=");
+	if (m) {
+		mem = ustrtoul(m + 4, &e, 0);
+		if (*e && *e != ' ')
+			goto drop;
+		old = e - m;
+		if (mem > keep)
+			ml = snprintf(memarg, sizeof(memarg), "mem=%luK",
+				      keep >> 10);
+	} else {
+		ml = snprintf(memarg, sizeof(memarg), " mem=%luK", keep >> 10);
+	}
+	tl = snprintf(tail, sizeof(tail),
+		      " bootcount=0x%lx ramoops.mem_address=0x%lx ramoops.mem_size=0x%x",
+		      ak_bootcount_word(), ak_keep_base(), AK_KEEP_RAMOOPS_SIZE);
+	if (len - (ml ? old : 0) + ml + tl >= maxlen)
+		goto drop;
+	if (m && ml) {
+		memmove(m + ml, e, strlen(e) + 1);
+		memcpy(m, memarg, ml);
+	} else if (!m) {
+		strcat(buf, memarg);
+	}
+	strcat(buf, tail);
+	return 0;
+drop:
+	printf("bootcount: no room on the command line, dropped\n");
+	writel(0, ak_bootcount_word());
+	return 0;
+}
+#endif
 
 #if defined(CONFIG_ETH_DESIGNWARE) && defined(CONFIG_AK39_AV100)
 /*

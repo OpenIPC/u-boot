@@ -79,6 +79,7 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | Memory map, timer, the OpenIPC layer's parameters | `include/configs/anyka.h`, ending in `#include "openipc-common.h"` |
 | OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch |
 | Network console | `net/eth_legacy.c`: `eth_init()` is not entered again, nor the device halted, while it runs (as on `openipc-ingenic`): the DesignWare driver prints the link while it starts, and with the network console on that line would start and halt the GMAC under it |
+| Boot counter and ramoops | `board/anyka/ak39/ak39.c`, all but EV200: the last 36 KiB of the DDR (32 KiB ramoops, then the counter's page). U-Boot relocates below it, and at bootm `board_fixup_cmdline()` (a weak hook in `bootm_process_cmdline_env()`, as on `openipc-ingenic`) cuts `mem=` to it (64M becomes `65500K`) and appends `bootcount=0x<addr> ramoops.mem_address=0x<addr> ramoops.mem_size=0x8000`; the environment is not changed. Outside Linux's RAM, so `bootcount-clear` may write it under `CONFIG_STRICT_DEVMEM`. EV200 keeps its kernel tree's `ramoops@81f00000` and `bootcount@81f20000` (`CONFIG_SYS_BOOTCOUNT_ADDR`): above its `mem=40M` the vendor's media memory runs to the DDR's end |
 | Kconfig fragments, boot headers, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
