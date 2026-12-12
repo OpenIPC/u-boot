@@ -56,6 +56,12 @@ config TARGET_SSC375
 	  Ifado (SSC032B), QFN88 with 128 MiB of DDR3, in Dahua cameras.
 	  The infinity2m map with infinity6c's FSP-QSPI.
 
+config TARGET_SSC373
+	bool "SSC373"
+	select SS_IFADO
+	help
+	  Ifado (SSC032A) with 64 MiB of DDR2, in Tiandy cameras.
+
 config TARGET_SSC029A
 	bool "SSC029A"
 	select SS_IFORD
