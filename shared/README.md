@@ -114,6 +114,19 @@ taken from Linux's `mem=` (64M becomes `65500K`), because the kernels'
 `STRICT_DEVMEM` lets `bootcount-clear` write only outside Linux's RAM; EV200
 keeps its kernel tree's (OpenIPC/firmware#3216).
 
+`openipc-gk710x` came seventh (OpenIPC/u-boot#332), its parameters in
+`include/configs/gk710x.h`, Goke's `bsbsize` through `OPENIPC_ENV_EXTRA`.
+Its 4 images build, NOR only, and keep 14 to 24 KiB of the 256 KiB boot
+partition. The default environments differ only where a fix arrives. In
+qemu-bench, gk7102 and gk7102s fetch OpenIPC's release onto an empty NOR
+and boot it to the login; an environment the earlier build saved gets the
+retired commands replaced and keeps the rest; altbootcmd looks for both
+recovery scripts and boots the failsafe, which gets its address. Its boot
+counter is the last page of the DDR, in the top 64 KiB the kernel keeps
+past the DSP for U-Boot's GPIO map, so Linux gives nothing up; U-Boot adds
+`bootcount=` to the command line. The 3.4 kernels have no pstore, so there
+is no ramoops (OpenIPC/firmware#3221).
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -122,7 +135,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other six families (Rockchip's two branches counted once). Nothing was
+Not built: the other five families (Rockchip's two branches counted once). Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
@@ -177,8 +190,8 @@ from inside that `eth_init()`, and halt it under it, so the network stops
 working until the next init. A family whose Ethernet driver prints while
 it starts (Ingenic's `jz_init()`) needs `eth_init()` not to be entered
 again while it runs, nor the device halted under it, as `net/eth_legacy.c`
-has it on `openipc-ingenic` and `openipc-anyka` (its DesignWare driver prints
-the link while it starts).
+has it on `openipc-ingenic`, `openipc-anyka` and `openipc-gk710x` (their
+DesignWare drivers print the link while they start).
 
 Not here on purpose: Axera's `fwglued` (its image format), which stays on
 `openipc-axera` behind `OPENIPC_UBWRITE`.
