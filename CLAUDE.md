@@ -176,6 +176,13 @@ vendor U-Boot is a target of the Hi3521A SDK V1.0.5.0's tree, which the
 first stage (`arch/arm/cpu/armv7/hi3531a`), board and VO come from. That SDK
 ships no Hi3531A register table, so `openipc/hi3531a_reginfo.bin` is the one
 in the flash of XiongMai's AHB7016T-MH-V2 (its 1 GiB, two DDR PHYs, pad mux).
+`hi3536dv100` also covers the Hi3536E (Hi3536ERBCV100), a die variant that reads
+0x02000000 at SYSCTRL+0xEE0 (plain boards read 0x01000000). Its first stage runs
+`hi3536e_ddr_config()` (`lowlevel_init_v300.c`, inlined into
+`start_ddr_training()`) before DDR training, with the E's PLL, DMC and PHY
+values from the upstream 2010.06 tree. The first stage ends past 0x5000
+(`init_registers()` to about 0x50e4), so a BootROM UART download must send
+0x6000 bytes (defib does).
 
 Several SoCs share one board and binary and differ only in fragment and
 reginfo. For example, `hi3516cv100`/`hi3518*v100` all build
