@@ -95,8 +95,11 @@ it to the login; an environment the earlier build saved gets the retired
 commands replaced and keeps the rest; altbootcmd looks for both recovery
 scripts, runs a served one, and else boots the failsafe; on SPI NAND a
 UBIFS installs and its kernel starts; nt98323, nt98633 and nt98332 start.
-Its boot counter is still the generic word inside `mem=`, which the kernel
-overwrites.
+Its boot counter and ramoops are the last 36 KiB of the DDR (32 KiB, then
+the counter's page, as openipc-sigmastar's block), cut from the media pool.
+U-Boot adds `bootcount=` and the `ramoops.` parameters to `/chosen/bootargs`,
+and the firmware's `openipc-failsafe` clears the counter
+(OpenIPC/firmware#3213).
 
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
