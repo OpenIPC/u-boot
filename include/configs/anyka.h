@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
- * Anyka AK39: memory map, console and timer. The environment and the rest
- * of the OpenIPC configuration come from openipc-common.h.
+ * Anyka AK39: memory map, console and timer, and the parameters of the
+ * shared OpenIPC layer, openipc-common.h, which build.sh lays over the tree.
  */
 
 #ifndef __ANYKA_H
@@ -28,6 +28,25 @@
 /* Timer 1 at the crystal rate, read by timer_read_counter() */
 #define CONFIG_SYS_TIMER_RATE		AK_XTAL_HZ
 
+#define OPENIPC_VENDOR			"anyka"
+/* Linux's share of the DDR (mem=); the rest is the media pool */
+#if defined(CONFIG_AK39_EV200)
+#define OPENIPC_OSMEM			"40M"
+#elif PHYS_SDRAM_1_SIZE == 0x08000000
+#define OPENIPC_OSMEM			"128M"
+#else
+#define OPENIPC_OSMEM			"64M"
+#endif
+#define OPENIPC_BASEADDR		0x82000000
+#define OPENIPC_CONSOLE			"ttySAK0,115200"
+/* The flash's MTD name in the vendor kernels */
+#define OPENIPC_SFC			"spi0.0"
+
+#ifdef __has_include
+#if !__has_include("openipc-common.h")
+#error "openipc-common.h is the shared OpenIPC layer: build with build.sh, which lays it over the tree"
+#endif
+#endif
 #include "openipc-common.h"
 
 #endif
