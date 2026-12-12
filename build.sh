@@ -118,7 +118,7 @@ build_nvt() {
         "${recovery}/wrloader.bin"
 }
 
-# Novatek NVR dies, AArch64: the board's loader and BL31 stay, the image
+# Novatek NA51090, AArch64: the board's loader and BL31 stay, the image
 # is U-Boot's slot alone (openipc/nvt-nvr-image.py). FLASH is nor or nand,
 # LAYOUT where the boards have their tree and U-Boot, and the boot area.
 build_nvr() {
@@ -158,14 +158,15 @@ open(sys.argv[3], 'wb').write(img)
 EOF
 }
 
-# Novatek NA51103 with its cores in AArch32 (Xiongmai's FW98331A /
-# FW98332A): an ARMv7 U-Boot behind the board's loader, carried in
+# Novatek NA51103 (Xiongmai's FW98331A, AArch32; FW98332A, AArch64 behind
+# its BL31): U-Boot behind the board's loader, carried in
 # board/novatek/na511xx/loader, as one image from flash 0
-# (openipc/nvt-nvr-image.py).
-build_nvr_a32() {
+# (openipc/nvt-nvr-image.py). CROSS is the toolchain for U-Boot.
+build_nvr_loader() {
     soc=$1
+    cross=$2
     builddir=${BOOT_SRCDIR}/output/build-${soc}-nor
-    make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
+    make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc) CROSS_COMPILE=${cross}"
     loader=board/novatek/na511xx/loader/FW98${soc#nt98}A.bin
 
     rm -rf "${builddir}"
@@ -243,14 +244,14 @@ build_soc() {
             build_nvt "${soc}" ns02501 532BD DRAM1_CLK=1066 ;;
         nt98533)
             build_nvt "${soc}" ns02501 533QD DRAM1_CLK=1066 ;;
-        # The NVRs: NA51103 on SPI NOR (Xiongmai's layout, OpenIPC's from
-        # 0x40000), NA51090 on SPI NAND (the SDK's, env and UBI after it)
-        # NA51103 in AArch32: the board's loader (no source in any SDK)
-        # and U-Boot, one image from 0
-        nt98331|nt98332)
-            build_nvr_a32 "${soc}" ;;
-        nt98332-a64)
-            build_nvr "${soc}" nor "0x10000 0x20000 0x40000" ;;
+        # The NVRs: NA51103 on SPI NOR (OpenIPC's layout, the board's
+        # loader and U-Boot from 0 to the environment at 0x40000; the
+        # loader has no source in any SDK), NA51090 on SPI NAND (the SDK's,
+        # env and UBI after it)
+        nt98331)
+            build_nvr_loader "${soc}" "${CROSS_COMPILE}" ;;
+        nt98332)
+            build_nvr_loader "${soc}" "${CROSS_COMPILE_A64}" ;;
         nt98633)
             build_nvr "${soc}" nand "0x40000 0xc0000 0x1a0000" ;;
         # NA51068: the SDK's NAND models with the SPI NOR, its own DDR
@@ -298,7 +299,7 @@ build_second_stage() {
 # u-boot-<soc>-nand.bin (the NT98633 is SPI NAND only, as nt98633)
 NAND_SOCS="nt98560 nt98562 nt98566 nt98525"
 SECOND_STAGE_BOARDS="nt98566-reolink-566sd664m5mp"
-ALL_SOCS="nt98560 nt98561 nt98562 nt98566 nt98520 nt98522 nt98523 nt98525 nt98528 nt98529 nt98532 nt98533 nt98321 nt98323 nt98331 nt98332 nt98332-a64 nt98633"
+ALL_SOCS="nt98560 nt98561 nt98562 nt98566 nt98520 nt98522 nt98523 nt98525 nt98528 nt98529 nt98532 nt98533 nt98321 nt98323 nt98331 nt98332 nt98633"
 for soc in ${NAND_SOCS}; do
     ALL_SOCS="${ALL_SOCS} ${soc}-nand"
 done

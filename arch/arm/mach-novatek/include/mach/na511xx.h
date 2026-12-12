@@ -86,7 +86,7 @@
 #define NVT_UBOOT_SIZE		0x02000000
 #elif defined(CONFIG_NVT_NA511XX_A32)
 /*
- * The AArch32 loaders (FW98331A / FW98332A): no BL31; U-Boot at
+ * The AArch32 loaders (FW98331A, the N32RA's own FW98332A): no BL31; U-Boot at
  * 0xE000000, 0x1F80000 long, up to /nvt_memory_cfg/core2entry2
  * (0xFF80000), where the loader parks the second core
  */
