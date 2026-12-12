@@ -21,9 +21,10 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-gk710x.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-  (default environment, `common/openipc.c`, env compatibility). It applies
-  here unchanged.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer
+  (default environment, `common/openipc.c`, env compatibility). `build.sh`
+  lays it over this tree from `shared/` on the `openipc` branch; this
+  branch sets only its `OPENIPC_*` parameters.
 
 Adding or dropping a SoC needs both branches:
 
@@ -50,9 +51,9 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | SoC: clocks, timer, watchdog reset, DRAM size, pin functions | `arch/arm/mach-gk710x/` (`ARCH_GK710X`; `TARGET_GK7101`/`GK7102`; register map in `include/mach/gk710x.h`) |
 | Kernel hand-off: HAL blob, U2K words | `arch/arm/mach-gk710x/kernel.c`, `hal_data.h` |
 | Board: GPIO maps, internal Ethernet PHY, `misc_init_r` → `openipc_helper()` | `board/goke/gk710x/` |
-| Memory map, console, timer | `include/configs/gk710x.h`, ending in `#include "openipc-common.h"` |
+| Memory map, console, timer, the OpenIPC layer's parameters | `include/configs/gk710x.h`, ending in `#include "openipc-common.h"` |
 | SPI NOR controller, non-DM | `drivers/mtd/spi/gk_sflash.c` (`GK_SFLASH`). It provides `spi_flash_probe()` and fills `mtd->_read/_write/_erase`, as `xmsfc` does on `openipc-xm` |
-| OpenIPC boot layer | `common/openipc.c`, `include/openipc.h` (as on `openipc-xm`), `include/configs/openipc-common.h` (GK rewrite, NOR only, same env commands) |
+| OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch |
 | Kconfig fragments, boot header, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
@@ -298,13 +299,16 @@ programmer image (the whole file word-swapped, see "Byte order").
   `osmem`/`bsbsize` must leave room for the DSP:
   - GK7102: 36M + 2M of 64 MiB;
   - GK7101: 50M + 4M of 128 MiB.
-- The MTD name is `gk_flash`, the vendor kernel driver's (`SFC` in
-  `openipc-common.h`). The console is `ttySGK0`.
-- The boot counter is the DRAM word at `0xC1F20000`, like the other
-  families' DDR + 0x1f20000. A healthy boot does not clear it, and the
-  GK7102 firmware ships no openipc-failsafe. After two reboots the boot
-  limit path therefore boots the same kernel with `failsafe`, which that
-  firmware ignores, as on `openipc-xm`.
+- The MTD name is `gk_flash`, the vendor kernel driver's (`OPENIPC_SFC`
+  in `gk710x.h`). The console is `ttySGK0`.
+- The boot counter is the last page of the DDR (`0xC3FFF000` on 64 MiB,
+  `0xC7FFF000` on 128 MiB), in the top 64 KiB the kernel keeps past the
+  DSP for the GPIO map, which uses only its first KiB. Linux never maps
+  it as RAM, and no vendor module touches it (the PPM below the kernel is
+  `hal.ko`'s and `media.ko`'s DSP memory). `bootm` appends
+  `bootcount=0x<addr>` for openipc-failsafe's `bootcount-clear`
+  (`mach-gk710x/soc.c`). The 3.4 kernels have no pstore ramoops, so no
+  ramoops area is kept.
 
 ## Conventions
 
