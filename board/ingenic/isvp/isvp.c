@@ -13,12 +13,17 @@
  */
 
 #include <common.h>
+#include <bootcount.h>
+#include <bootm.h>
 #include <env.h>
 #include <init.h>
 #include <net.h>
 #include <netdev.h>
 #include <openipc.h>
+#include <vsprintf.h>
 #include <linux/delay.h>
+#include <linux/sizes.h>
+#include <asm/addrspace.h>
 #include <asm/io.h>
 #include <asm/gpio.h>
 #include <asm/arch/clk.h>
@@ -189,6 +194,132 @@ static void soc_family_migrate(void)
 	printf("soc: %s environment moved to the %s family names\n",
 	       model, fam);
 	env_save();
+}
+
+/* The top of rmem, kept: 32 KiB for ramoops, then the boot counter's page */
+#define ISVP_KEEP_SIZE		0x9000
+#define ISVP_RAMOOPS_SIZE	0x8000
+
+/* rmem=<size>@<base>, the vendor's media memory, both in whole pages */
+static bool parse_rmem(const char *s, ulong *base, ulong *size, char **endp)
+{
+	*size = ustrtoul(s, endp, 0);
+	if (**endp != '@')
+		return false;
+	*base = ustrtoul(*endp + 1, endp, 0);
+	return *size > ISVP_KEEP_SIZE && !((*base | *size) & (SZ_4K - 1)) &&
+	       *base < gd->ram_size && *size <= gd->ram_size - *base;
+}
+
+static ulong rmem_keep_base(const char *s, char **endp)
+{
+	ulong base, size;
+
+	if (!parse_rmem(s, &base, &size, endp))
+		return 0;
+	return CONFIG_SYS_SDRAM_BASE + base + size - ISVP_KEEP_SIZE;
+}
+
+/* The kept block at the top of ${rmem}, above U-Boot */
+static ulong isvp_keep_base(void)
+{
+	const char *s = env_get("rmem");
+	char *e;
+	ulong k;
+
+	if (!s)
+		return 0;
+	k = rmem_keep_base(s, &e);
+	return k && !*e && k >= gd->ram_top ? k : 0;
+}
+
+static ulong isvp_bootcount_word(void)
+{
+	ulong k = isvp_keep_base();
+
+	return k ? k + ISVP_RAMOOPS_SIZE : 0;
+}
+
+void bootcount_store(ulong a)
+{
+	ulong w = isvp_bootcount_word();
+
+	if (w)
+		writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
+		       (void *)CKSEG1ADDR(w));
+}
+
+ulong bootcount_load(void)
+{
+	ulong w = isvp_bootcount_word();
+	u32 v;
+
+	if (!w)
+		return 0;
+	v = readl((void *)CKSEG1ADDR(w));
+	if ((v & 0xffff0000) != (CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000))
+		return 0;
+	return v & 0xffff;
+}
+
+/* KSEG0 reaches 256 MiB; U-Boot stays under the default rmem's kept block */
+ulong board_get_usable_ram_top(ulong total_size)
+{
+	ulong top = min_t(ulong, gd->ram_top, CONFIG_SYS_SDRAM_BASE + SZ_256M);
+	char *e;
+	ulong k = rmem_keep_base(OPENIPC_RMEM, &e);
+
+	return k && k < top ? k : top;
+}
+
+static char *find_arg(char *buf, const char *name)
+{
+	char *p = buf;
+
+	while ((p = strstr(p, name))) {
+		if (p == buf || p[-1] == ' ')
+			return p;
+		p++;
+	}
+	return NULL;
+}
+
+/* The block comes off the kernel's rmem= and the kernel is told where it is */
+int board_fixup_cmdline(char *buf, int maxlen)
+{
+	ulong k = isvp_keep_base();
+	ulong base, size, pk = k - CONFIG_SYS_SDRAM_BASE;
+	char bc[96], arg[40], *r, *e;
+	int bl, al, len;
+
+	if (!k)
+		return 0;
+	bl = snprintf(bc, sizeof(bc), "bootcount=0x%lx", pk + ISVP_RAMOOPS_SIZE);
+	r = find_arg(buf, bc);
+	if (r && (!r[bl] || r[bl] == ' '))
+		return 0;
+	bl += snprintf(bc + bl, sizeof(bc) - bl,
+		       " ramoops.mem_address=0x%lx ramoops.mem_size=0x%x",
+		       pk, ISVP_RAMOOPS_SIZE);
+	r = find_arg(buf, "rmem=");
+	len = strlen(buf);
+	if (r && !find_arg(buf, "bootcount=") && !find_arg(buf, "ramoops.") &&
+	    parse_rmem(r + 5, &base, &size, &e) && (!*e || *e == ' ') &&
+	    CONFIG_SYS_SDRAM_BASE + base + size - ISVP_KEEP_SIZE == k) {
+		al = snprintf(arg, sizeof(arg), "rmem=%luK@0x%lx",
+			      (size - ISVP_KEEP_SIZE) >> 10, base);
+		if (len - (e - r) + al + 1 + bl < maxlen) {
+			memmove(r + al, e, strlen(e) + 1);
+			memcpy(r, arg, al);
+			strcat(buf, " ");
+			strcat(buf, bc);
+			return 0;
+		}
+	}
+	printf("bootcount: no rmem= ending at 0x%lx to take it from, dropped\n",
+	       pk + ISVP_KEEP_SIZE);
+	writel(0, (void *)CKSEG1ADDR(k + ISVP_RAMOOPS_SIZE));
+	return 0;
 }
 
 /*

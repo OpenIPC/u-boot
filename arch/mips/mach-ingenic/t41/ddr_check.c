@@ -81,10 +81,13 @@ static int ddr_mem_test4(void)
 #else
 	for (tmp = 0xa0000000; tmp < 0xa8000000; tmp += 0x104) {
 #endif
+		volatile u32 *p = (volatile u32 *)tmp;
 		u32 td = 0x5a5a5a5a;
+		u32 old = *p;
 
-		*(u32 *)tmp = td;
-		tmp_data = *(u32 *)tmp;
+		*p = td;
+		tmp_data = *p;
+		*p = old;
 		if (tmp_data != td) {
 			printf("\n##### addr = %x, want = %x, get = %x\n",
 			       tmp, td, tmp_data);

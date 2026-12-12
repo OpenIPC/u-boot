@@ -1,6 +1,7 @@
 # OpenIPC base configuration for the Ingenic T-series targets. build.sh
-# appends the per-SoC fragment and runs olddefconfig, so a later line
-# overrides an earlier one.
+# appends the per-SoC fragment, then the shared layer's openipc/common.config
+# (the options the OpenIPC layer needs on every family), and runs
+# olddefconfig: a later line overrides an earlier one.
 CONFIG_MIPS=y
 CONFIG_ARCH_INGENIC=y
 CONFIG_SYS_LITTLE_ENDIAN=y
@@ -22,7 +23,7 @@ CONFIG_NR_DRAM_BANKS=1
 CONFIG_DISPLAY_CPUINFO=y
 CONFIG_DISPLAY_BOARDINFO=y
 CONFIG_BOARD_EARLY_INIT_F=y
-CONFIG_MISC_INIT_R=y
+# The OpenIPC layer runs from last_stage_init(), after the network
 CONFIG_LAST_STAGE_INIT=y
 
 # SPL: in the cache the boot ROM locks as RAM, 26 KiB at most
@@ -43,31 +44,14 @@ CONFIG_SPL_NO_BSS_LIMIT=y
 
 # Console: UART1 (arch/mips/mach-ingenic/jz_serial.c)
 CONFIG_BAUDRATE=115200
-CONFIG_SYS_PROMPT="OpenIPC # "
 CONFIG_HUSH_PARSER=y
 CONFIG_CMDLINE_EDITING=y
 CONFIG_AUTO_COMPLETE=y
 CONFIG_SYS_CBSIZE=2048
-CONFIG_SYS_MAXARGS=64
 
-# Autoboot: Ctrl-C only
-CONFIG_BOOTDELAY=1
-CONFIG_AUTOBOOT=y
-CONFIG_AUTOBOOT_KEYED=y
-CONFIG_AUTOBOOT_PROMPT="Hit Ctrl-C to stop autoboot: %2d\n"
-CONFIG_AUTOBOOT_STOP_STR="\x03"
-CONFIG_AUTOBOOT_KEYED_CTRLC=y
-
-# OpenIPC boot layer: firmware scan, recovery, boot-limit failsafe
-CONFIG_OPENIPC=y
-# The split NOR layout: the kernel (OpenIPC/linux ingenic-t23, -t31, -t40,
-# -t41) divides one firmware partition itself; NAND builds compile it out
-CONFIG_BOOTCOUNT_LIMIT=y
-CONFIG_BOOTCOUNT_GENERIC=y
-CONFIG_SYS_BOOTCOUNT_SINGLEWORD=y
-# DRAM + 0x1f20000, as on the other targets
+# The boot counter (the OpenIPC layer turns it on): DRAM + 0x1f20000, as
+# on the other targets
 CONFIG_SYS_BOOTCOUNT_ADDR=0x81F20000
-CONFIG_LEGACY_IMAGE_FORMAT=y
 CONFIG_LZMA=y
 CONFIG_LZO=y
 CONFIG_OF_LIBFDT=y
@@ -91,20 +75,11 @@ CONFIG_DOS_PARTITION=y
 # CONFIG_SUPPORT_EMMC_BOOT is not set
 # CONFIG_EFI_PARTITION is not set
 
-# Commands
-CONFIG_CMD_BOOTM=y
+# Commands, besides those the default environment runs (common.config)
 CONFIG_CMD_GO=y
-CONFIG_CMD_RUN=y
-CONFIG_CMD_ECHO=y
-CONFIG_CMD_ITEST=y
-CONFIG_CMD_SOURCE=y
-CONFIG_CMD_SETEXPR=y
 CONFIG_CMD_EDITENV=y
 CONFIG_CMD_SAVEENV=y
-CONFIG_CMD_ENV_EXISTS=y
 CONFIG_CMD_MEMORY=y
-CONFIG_CMD_CRC32=y
-CONFIG_CMD_SLEEP=y
 CONFIG_CMD_GPIO=y
 # Not used by the OpenIPC flows
 # CONFIG_CMD_FDT is not set
@@ -120,9 +95,7 @@ CONFIG_NETDEVICES=y
 CONFIG_JZ_GMAC=y
 CONFIG_CMD_NET=y
 CONFIG_CMD_TFTPBOOT=y
-CONFIG_CMD_TFTPPUT=y
 CONFIG_CMD_DHCP=y
-CONFIG_CMD_PING=y
 CONFIG_CMD_MII=y
 CONFIG_NET_RANDOM_ETHADDR=y
 CONFIG_LIB_RAND=y
