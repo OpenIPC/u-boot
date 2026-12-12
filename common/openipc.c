@@ -809,7 +809,7 @@ ulong openipc_ram_size(void)
 
 /* Check whether the device environment area is still blank (donor-style
  * CRC check): only then it is safe to write the default environment. */
-static int env_crc_is_blank(void) {
+int openipc_env_is_blank(void) {
   u32 crc;
 
 #if defined(CONFIG_ENV_IS_IN_SPI_FLASH)
@@ -909,7 +909,7 @@ int openipc_helper(void) {
    * come before the scan: what it sets (the layout's addresses and
    * mtdparts, a split boot's bootargs without root= and mtdparts=) is for
    * this boot only, and a later fixed-slot image needs the defaults. */
-  if ((gd->flags & GD_FLG_ENV_DEFAULT) && env_crc_is_blank())
+  if ((gd->flags & GD_FLG_ENV_DEFAULT) && openipc_env_is_blank())
     env_save();
 
   firmware_scan();
