@@ -4,6 +4,8 @@
  */
 
 #include <common.h>
+#include <bootcount.h>
+#include <bootm.h>
 #include <cpu_func.h>
 #include <init.h>
 #include <asm/global_data.h>
@@ -71,6 +73,46 @@ int dram_init(void)
 ulong board_get_usable_ram_top(ulong total_size)
 {
 	return gd->ram_top - GK_USR_SIZE;
+}
+
+/* The boot counter: the last page of the DDR, past the GPIO map in the top 64 KiB */
+static ulong gk_bootcount_word(void)
+{
+	return GK_DDR_BASE + gd->ram_size - SZ_4K;
+}
+
+void bootcount_store(ulong a)
+{
+	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
+	       gk_bootcount_word());
+}
+
+ulong bootcount_load(void)
+{
+	u32 v = readl(gk_bootcount_word());
+
+	if ((v & 0xffff0000) != (CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000))
+		return 0;
+	return v & 0xffff;
+}
+
+int board_fixup_cmdline(char *buf, int maxlen)
+{
+	char *p = buf;
+	int len = strlen(buf);
+
+	while ((p = strstr(p, "bootcount="))) {
+		if (p == buf || p[-1] == ' ')
+			return 0;
+		p++;
+	}
+	if (snprintf(buf + len, maxlen - len, " bootcount=0x%lx",
+		     gk_bootcount_word()) >= maxlen - len) {
+		buf[len] = '\0';
+		printf("bootcount: no room on the command line, dropped\n");
+		writel(0, gk_bootcount_word());
+	}
+	return 0;
 }
 
 #ifdef CONFIG_DISPLAY_CPUINFO

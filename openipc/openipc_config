@@ -30,9 +30,8 @@ CONFIG_HUSH_PARSER=y
 CONFIG_CMDLINE_EDITING=y
 CONFIG_AUTO_COMPLETE=y
 
-# The boot counter (the shared layer's openipc/common.config turns it on):
-# DRAM + 0x1f20000, as on the HiSilicon and Xiongmai targets
-CONFIG_SYS_BOOTCOUNT_ADDR=0xC1F20000
+# Unused, BOOTCOUNT_GENERIC needs one: the counter is the DDR's last page (soc.c)
+CONFIG_SYS_BOOTCOUNT_ADDR=0xC3FFF000
 CONFIG_OF_LIBFDT=y
 
 # SPI NOR, and the environment in it
