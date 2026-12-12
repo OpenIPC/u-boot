@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
  * Novatek NA51089, NA51055 / NA51084, NS02501, NA51068, NA51103, NA51090: memory
- * map, console, timer, and the SPI NAND layout. The environment and the rest of the OpenIPC
- * configuration come from openipc-common.h.
+ * map, console, timer, and the SPI NAND layout: the parameters of the shared
+ * OpenIPC layer, openipc-common.h, which build.sh lays over the tree.
  */
 
 #ifndef __NOVATEK_H
@@ -16,6 +16,11 @@
 
 /* Linux's share of the DDR by default (mem=) */
 #define OPENIPC_OSMEM			CONFIG_NVT_OSMEM
+
+#define OPENIPC_VENDOR			"novatek"
+/* The flash's MTD name in the vendor kernels: the nvt-devname in the tree */
+#define OPENIPC_SFC_NOR			"spi_nor.0"
+#define OPENIPC_SFC_NAND		"spi_nand.0"
 
 #ifdef CONFIG_NVT_NA511XX
 /*
@@ -35,9 +40,11 @@
 #define OPENIPC_NAND_MTDPARTS		"1664k(boot),256k(env),-(ubi)"
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
 #endif
-#ifdef CONFIG_NVT_NA51103
-#define OPENIPC_UBWRITE			"if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(CONFIG_ENV_OFFSET) "; then sf probe 0 && sf erase 0x0 " __stringify(CONFIG_ENV_OFFSET) " && sf write ${baseaddr} 0x0 ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
 #endif
+
+#ifndef OPENIPC_BASEADDR
+/* Clear of the kernel at 0x8000 as it unpacks, below U-Boot */
+#define OPENIPC_BASEADDR		0x01000000
 #endif
 
 #ifdef CONFIG_NVT_SECOND_STAGE
@@ -50,7 +57,7 @@
 #define OPENIPC_UBWRITE			"nand erase.part " CONFIG_NVT_SECOND_STAGE_PART "; nand write ${baseaddr} " CONFIG_NVT_SECOND_STAGE_PART " ${filesize}"
 #define OPENIPC_UBFILE			"u-boot-" CONFIG_PRODUCT_SOC "-" CONFIG_NVT_SECOND_STAGE_BOARD ".bin"
 #define OPENIPC_NAND_MTDPARTS		CONFIG_NVT_SECOND_STAGE_MTDPARTS
-#define OPENIPC_UBI_MTD			"ubi,2048"
+#define OPENIPC_NAND_UBI_MTD		ubi
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
 #elif defined(CONFIG_ENV_IS_IN_NAND) && !defined(CONFIG_NVT_NA511XX)
 /*
@@ -59,8 +66,9 @@
  * environment at 0x2C0000, UBI from 0x300000. ${ubfile} is the boot
  * image from the loader on, as on NOR.
  */
-#define OPENIPC_UBWRITE			"nand erase 0x0 0x2c0000; nand write ${baseaddr} 0x0 ${filesize}"
 #define OPENIPC_NAND_MTDPARTS		"2816k(boot),256k(env),-(ubi)"
+#define OPENIPC_NAND_BOOT_SIZE		0x2c0000
+#define OPENIPC_RETIRED_EXTRA		"ubwrite=nand erase 0x0 0x2c0000; nand write ${baseaddr} 0x0 ${filesize}\0"
 #define CONFIG_SYS_MAX_NAND_DEVICE	1
 #endif
 
@@ -108,6 +116,11 @@
 #endif
 /* NA51068: the A9 global timer (arch/arm/mach-novatek/na51068.c) */
 
+#ifdef __has_include
+#if !__has_include("openipc-common.h")
+#error "openipc-common.h is the shared OpenIPC layer: build with build.sh, which lays it over the tree"
+#endif
+#endif
 #include "openipc-common.h"
 
 #endif

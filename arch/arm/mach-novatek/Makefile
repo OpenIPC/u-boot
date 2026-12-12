@@ -6,6 +6,7 @@ obj-y += na51068.o
 else
 obj-y += soc.o
 endif
+obj-y += keep.o
 
 # The Cortex-A9 dies, each with a PL310
 ifneq ($(CONFIG_NVT_NA51089)$(CONFIG_NVT_NA51055)$(CONFIG_NVT_NA51068),)
