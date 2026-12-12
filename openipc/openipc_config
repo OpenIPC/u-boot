@@ -33,8 +33,9 @@ CONFIG_HUSH_PARSER=y
 CONFIG_CMDLINE_EDITING=y
 CONFIG_AUTO_COMPLETE=y
 
-# The boot counter (the shared layer's openipc/common.config turns it on):
-# DRAM + 0x1f20000, as on the other targets
+# The boot counter (the shared layer's openipc/common.config turns it on)
+# is in the kept block at the end of the DDR (arch/arm/mach-novatek/keep.c);
+# the generic driver needs an address all the same
 CONFIG_SYS_BOOTCOUNT_ADDR=0x01F20000
 
 # Kernels boot with the loader's device tree (board/novatek/na51089)

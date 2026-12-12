@@ -72,11 +72,11 @@ int misc_init_r(void)
  */
 ulong board_get_usable_ram_top(ulong total_size)
 {
-	return NVT_UBOOT_BASE + NVT_UBOOT_SIZE;
+	return min_t(ulong, NVT_UBOOT_BASE + NVT_UBOOT_SIZE, nvt_keep_base());
 }
 
 /* What Linux gets of the DDR (mem=); the vendor media modules get the rest */
-static ulong nvt_osmem(void)
+ulong nvt_osmem(void)
 {
 	char *end;
 	ulong osmem = ustrtoul(env_get("osmem") ?: "", &end, 0);
@@ -158,10 +158,13 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 		return ret;
 
 	node = fdt_path_offset(blob, "/hdal-memory/media");
-	if (node < 0)
-		return 0;
-	return nvt_set_reg(blob, node, NVT_DDR_BASE + osmem,
-			   gd->ram_size - osmem);
+	if (node >= 0) {
+		ret = nvt_set_reg(blob, node, NVT_DDR_BASE + osmem,
+				  nvt_media_end(osmem) - osmem);
+		if (ret)
+			return ret;
+	}
+	return nvt_keep_fdt(blob);
 }
 
 #ifdef CONFIG_NVT_EQOS

@@ -233,6 +233,17 @@ the second), the real loader and library on from there; with
   kernel argument. `board_lmb_reserve()` keeps the device tree below
   `osmem`, where Linux can reach it; lmb refuses a reservation that
   overlaps one it has, so only the gaps are reserved.
+- The kept block (`arch/arm/mach-novatek/keep.c`, every die): the last
+  36 KiB of the DDR, 32 KiB for the kernel's ramoops, then the boot
+  counter's page. `/hdal-memory/media` stops at it
+  (`nvt_media_end()`), U-Boot relocates below it
+  (`board_get_usable_ram_top()`: on the NVR dies U-Boot's region reaches
+  the DDR's end), and `ft_board_setup()` appends `bootcount=0x<addr>
+  ramoops.mem_address=0x<addr> ramoops.mem_size=0x8000` to
+  `/chosen/bootargs`, as openipc-sigmastar's bcargs. Where `${osmem}`
+  covers it there is no counter. On the 64 MiB NA51089 and 128 MiB
+  NA51068 layouts it is the end of `core2entry2`; the second core's entry
+  code (232-444 bytes, no stack) sits at that region's start.
 - The console is `ttyS0`, the MTD name `spi_nor.0` (`nvt-devname`).
 
 ## Peripherals

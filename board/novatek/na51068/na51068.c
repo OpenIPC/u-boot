@@ -71,7 +71,7 @@ static ulong nvt_osmem_auto(void)
 }
 #endif
 
-static ulong nvt_osmem(void);
+ulong nvt_osmem(void);
 #ifdef CONFIG_NVT_DDR_PROBE
 static void nvt_core2_pen_init(void);
 #endif
@@ -102,11 +102,11 @@ int misc_init_r(void)
  */
 ulong board_get_usable_ram_top(ulong total_size)
 {
-	return NVT_UBOOT_BASE + NVT_UBOOT_SIZE;
+	return min_t(ulong, NVT_UBOOT_BASE + NVT_UBOOT_SIZE, nvt_keep_base());
 }
 
 /* What Linux gets of the DDR (mem=); the vendor media modules get the rest */
-static ulong nvt_osmem(void)
+ulong nvt_osmem(void)
 {
 	const char *v = env_get("osmem");
 	char *end;
@@ -337,15 +337,17 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 	node = fdt_path_offset(blob, "/hdal-memory/media");
 	if (node >= 0) {
 		media[0] = cpu_to_fdt32(NVT_DDR_BASE + osmem);
-		media[1] = cpu_to_fdt32(gd->ram_size - osmem);
+		media[1] = cpu_to_fdt32(nvt_media_end(osmem) - osmem);
 		ret = fdt_setprop(blob, node, "reg", media, sizeof(media));
 		if (ret)
 			return ret;
 	}
 #ifdef CONFIG_NVT_DDR_PROBE
 	ret = nvt_fdt_ddr_probe(blob, osmem);
+	if (ret)
+		return ret;
 #endif
-	return ret;
+	return nvt_keep_fdt(blob);
 }
 
 static u32 nvt_fdt_u32(const void *fdt, const char *path, const char *prop,

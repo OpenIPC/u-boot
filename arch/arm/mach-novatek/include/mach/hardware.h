@@ -18,6 +18,21 @@
 #ifndef __ASSEMBLY__
 /* The device tree the loader left (SHMINFO), or NULL */
 const void *nvt_loader_fdt(void);
+
+/* The last 36 KiB of the DDR: ramoops, then the boot counter (keep.c) */
+#define NVT_KEEP_SIZE		0x9000
+#define NVT_KEEP_RAMOOPS_SIZE	0x8000
+phys_addr_t nvt_keep_base(void);
+int nvt_keep_fdt(void *blob);
+/* What Linux gets of the DDR (mem=), the board's */
+ulong nvt_osmem(void);
+/* Where the media pool after ${osmem} ends: at the kept block, past Linux */
+static inline ulong nvt_media_end(ulong osmem)
+{
+	ulong end = nvt_keep_base() - NVT_DDR_BASE;
+
+	return osmem <= end ? end : osmem;
+}
 #endif
 
 #endif
