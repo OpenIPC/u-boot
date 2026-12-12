@@ -30,14 +30,15 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 		spiflash = NULL;
 		return NULL;
 	}
-	spiflash->erase_size = spiinfo_ex->erasesize;
 #endif
 #ifdef CONFIG_HISFC350_SPI_NOR
-	if (hisfc350_spiflash_init(&spiflash, &spiinfo_ex))
-		spiflash->erase_size = spiinfo_ex->erasesize;
-	else
+	if (!hisfc350_spiflash_init(&spiflash, &spiinfo_ex))
 		spiflash = NULL;
 #endif
+	if (spiflash) {
+		spiflash->erase_size = spiinfo_ex->erasesize;
+		spiflash->sector_size = spiinfo_ex->erasesize;
+	}
 
 	return spiflash;
 }
