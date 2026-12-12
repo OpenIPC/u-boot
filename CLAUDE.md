@@ -29,9 +29,14 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-novatek.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-  (default environment, `common/openipc.c`, env compatibility). It applies
-  here unchanged.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer
+  (default environment, `common/openipc.c`, env compatibility). It is not
+  on this branch: `build.sh` lays `shared/` from the `openipc` branch over
+  the tree (`common/openipc.c`, `include/openipc.h`,
+  `include/configs/openipc-common.h`, `openipc/common.config`, all in
+  `.gitignore`), and Novatek's parameters for it are in
+  `include/configs/novatek.h`. A change to it is made there, once, for
+  every family.
 
 Adding or dropping a SoC needs both branches:
 
@@ -68,7 +73,7 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | Ethernet, non-DM | `drivers/net/nvt_eqos.c` (`NVT_EQOS`) |
 | SD on SDIO1, non-DM | `drivers/mmc/nvt_mmc.c` (`MMC_NVT`) |
 | Console, timer | mainline NS16550 and `lib/time.c`, from `include/configs/novatek.h`, which ends in `#include "openipc-common.h"` |
-| OpenIPC boot layer | `common/openipc.c`, `include/openipc.h` (as on `openipc-anyka`), `include/configs/openipc-common.h` (Novatek parameters, NOR only, same env commands) |
+| OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch; Novatek's parameters (`OPENIPC_*`) in `include/configs/novatek.h` |
 | Kconfig fragments, device trees, the image, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
@@ -144,8 +149,8 @@ offset 0:
   erases the 2816 KiB boot area and writes it at 0. The NT98525's NAND
   loader is 34.5 KiB with the SD card update: `STORAGEEXT=NONE`, as the
   528 model. U-Boot: `openipc/nand_config` after the SoC's fragment
-  (`nvt_spinand.c`, UBI, UBIFS, an 8 MiB malloc), the NAND env in
-  `include/configs/openipc-common.h` and the offsets in `novatek.h`.
+  (`nvt_spinand.c`, UBI, UBIFS, an 8 MiB malloc), the NAND env from
+  the shared layer and the offsets in `novatek.h` (`OPENIPC_NAND_*`).
 - `CONFIG_SYS_TEXT_BASE` is `/nvt_memory_cfg/uboot`; the HEADINFO's
   CodeEntry is the same constant (`arch/arm/mach-novatek/soc.c`).
 - **The device tree** is a Xiongmai NT98562 camera's
@@ -228,6 +233,17 @@ the second), the real loader and library on from there; with
   kernel argument. `board_lmb_reserve()` keeps the device tree below
   `osmem`, where Linux can reach it; lmb refuses a reservation that
   overlaps one it has, so only the gaps are reserved.
+- The kept block (`arch/arm/mach-novatek/keep.c`, every die): the last
+  36 KiB of the DDR, 32 KiB for the kernel's ramoops, then the boot
+  counter's page. `/hdal-memory/media` stops at it
+  (`nvt_media_end()`), U-Boot relocates below it
+  (`board_get_usable_ram_top()`: on the NVR dies U-Boot's region reaches
+  the DDR's end), and `ft_board_setup()` appends `bootcount=0x<addr>
+  ramoops.mem_address=0x<addr> ramoops.mem_size=0x8000` to
+  `/chosen/bootargs`, as openipc-sigmastar's bcargs. Where `${osmem}`
+  covers it there is no counter. On the 64 MiB NA51089 and 128 MiB
+  NA51068 layouts it is the end of `core2entry2`; the second core's entry
+  code (232-444 bytes, no stack) sits at that region's start.
 - The console is `ttyS0`, the MTD name `spi_nor.0` (`nvt-devname`).
 
 ## Peripherals
@@ -268,8 +284,11 @@ bash build.sh nt98566-nand  # the SPI NAND image (NAND_SOCS: nt98560 nt98562 nt9
   tree in `output/build-<soc>-nor/` and `output/build-<soc>-nor-loader/`
   (`-nand`, `-nand-loader`).
   `output/recovery-<soc>-<flash>/` is the recovery set (see Recovery).
-- `.config` is `openipc/openipc_config`, then `openipc/<soc>_config`, then
-  `olddefconfig`. There are no `configs/*_defconfig` for these targets.
+- `.config` is `openipc/openipc_config`, then `openipc/<soc>_config`
+  (and `nand_config`), then the shared `openipc/common.config`, then
+  `olddefconfig`. The shared layer is fetched from the `openipc` branch
+  (`git`); `OPENIPC_SHARED_REF` names another revision, `OPENIPC_SHARED`
+  a local checkout's `shared/`. There are no `configs/*_defconfig` for these targets.
 - The loader uses `LOADER_CROSS_COMPILE`: `arm-none-eabi-` if there is one,
   else `CROSS_COMPILE` (refused for the NT98528/529).
 - U-Boot is ~233 KiB, ~94 KiB packed (NA51068 with the boot logo: 247 KiB,

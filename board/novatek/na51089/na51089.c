@@ -288,11 +288,11 @@ int misc_init_r(void)
  */
 ulong board_get_usable_ram_top(ulong total_size)
 {
-	return NVT_UBOOT_BASE + NVT_UBOOT_SIZE;
+	return min_t(ulong, NVT_UBOOT_BASE + NVT_UBOOT_SIZE, nvt_keep_base());
 }
 
 /* What Linux gets of the DDR (mem=); the vendor media modules get the rest */
-static ulong nvt_osmem(void)
+ulong nvt_osmem(void)
 {
 	char *end;
 	ulong osmem = ustrtoul(env_get("osmem") ?: "", &end, 0);
@@ -352,14 +352,14 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 
 	node = fdt_path_offset(blob, "/hdal-memory/media");
 	if (node < 0)
-		return 0;
+		return nvt_keep_fdt(blob);
 	ac = fdt_address_cells(blob, fdt_parent_offset(blob, node));
 	sc = fdt_size_cells(blob, fdt_parent_offset(blob, node));
 	w = ac + sc;
 	if (ac < 1 || sc < 1 || w > 4)
 		return -FDT_ERR_BADNCELLS;
 	media[ac - 1] = cpu_to_fdt32(NVT_DDR_BASE + osmem);
-	media[w - 1] = cpu_to_fdt32(gd->ram_size - osmem);
+	media[w - 1] = cpu_to_fdt32(nvt_media_end(osmem) - osmem);
 	n = w;
 	old = fdt_getprop(blob, node, "reg", &len);
 	for (i = 0; old && i + w <= len / 4 && n + w <= ARRAY_SIZE(media);
@@ -373,7 +373,8 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 		memcpy(&media[n], &old[i], w * sizeof(media[0]));
 		n += w;
 	}
-	return fdt_setprop(blob, node, "reg", media, n * sizeof(media[0]));
+	ret = fdt_setprop(blob, node, "reg", media, n * sizeof(media[0]));
+	return ret ?: nvt_keep_fdt(blob);
 }
 
 #ifdef CONFIG_NVT_EQOS
