@@ -620,6 +620,11 @@ int bootm_process_cmdline(char *buf, int maxlen, int flags)
 	return 0;
 }
 
+__weak int board_fixup_cmdline(char *buf, int maxlen)
+{
+	return 0;
+}
+
 int bootm_process_cmdline_env(int flags)
 {
 	const int maxlen = MAX_CMDLINE_SIZE;
@@ -631,7 +636,7 @@ int bootm_process_cmdline_env(int flags)
 	/* First check if any action is needed */
 	do_silent = IS_ENABLED(CONFIG_SILENT_CONSOLE) &&
 	    !IS_ENABLED(CONFIG_SILENT_U_BOOT_ONLY) && (flags & BOOTM_CL_SILENT);
-	if (!do_silent && !IS_ENABLED(CONFIG_BOOTARGS_SUBST))
+	if (!do_silent && !IS_ENABLED(CONFIG_BOOTARGS_SUBST) && !flags)
 		return 0;
 
 	env = env_get("bootargs");
@@ -645,6 +650,8 @@ int bootm_process_cmdline_env(int flags)
 	else
 		*buf = '\0';
 	ret = bootm_process_cmdline(buf, maxlen, flags);
+	if (!ret && flags)
+		ret = board_fixup_cmdline(buf, maxlen);
 	if (!ret) {
 		ret = env_set("bootargs", buf);
 
