@@ -12,6 +12,7 @@ build:
     - { soc: ssc029b, files: "output/u-boot-ssc029b-nor.bin" }
     - { soc: ssc029c, files: "output/u-boot-ssc029c-nor.bin" }
     - { soc: ssc375, files: "output/u-boot-ssc375-nor.bin" }
+    - { soc: ssc373, files: "output/u-boot-ssc373-nor.bin" }
     - { soc: ssc034a, files: "output/u-boot-ssc034a-nor.bin" }
     - { soc: ssc034b, files: "output/u-boot-ssc034b-nor.bin" }
     - { soc: ssc034a-nand, files: "output/u-boot-ssc034a-nand.bin" }
@@ -89,6 +90,7 @@ smoke:
     - { soc: ssc029b, machine: "ssc029,bond=0x10", medium: nor }
     - { soc: ssc029c, machine: "ssc029", medium: nor }
     - { soc: ssc375, machine: "ssc375", medium: nor }
+    - { soc: ssc373, machine: "ssc375,bond=0x10", medium: nor }
     - { soc: ssc034a, machine: "ssc034a", medium: nor }
     - { soc: ssc034b, machine: "ssc034b", medium: nor }
     - { soc: ssd201-nand, machine: "ssd201", medium: nand }
