@@ -317,14 +317,21 @@ int eth_mcast_join(struct in_addr mcast_ip, int join)
 	return eth_current->mcast(eth_current, mcast_mac, join);
 }
 
+/* The network console must not start or halt the device under its init */
+static bool eth_init_busy;
+
 int eth_init(void)
 {
 	struct eth_device *old_current;
+	int ret = -ETIMEDOUT;
 
 	if (!eth_current) {
 		log_err("No ethernet found.\n");
 		return -ENODEV;
 	}
+	if (eth_init_busy)
+		return -EBUSY;
+	eth_init_busy = true;
 
 	old_current = eth_current;
 	do {
@@ -332,20 +339,21 @@ int eth_init(void)
 
 		if (eth_current->init(eth_current, gd->bd) >= 0) {
 			eth_current->state = ETH_STATE_ACTIVE;
-
-			return 0;
+			ret = 0;
+			break;
 		}
 		debug("FAIL\n");
 
 		eth_try_another(0);
 	} while (old_current != eth_current);
 
-	return -ETIMEDOUT;
+	eth_init_busy = false;
+	return ret;
 }
 
 void eth_halt(void)
 {
-	if (!eth_current)
+	if (!eth_current || eth_init_busy)
 		return;
 
 	eth_current->halt(eth_current);
