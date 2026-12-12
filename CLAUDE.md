@@ -26,7 +26,7 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | infinity2m | `ssr621q` | SDK `i2m`; IPL from a Xiongmai NBD80S16S NOR | U-Boot not yet on silicon (the SDK IPL hangs there); qemu `ssr621q` |
 | infinity6 | `ssc325de` `ssc327de` | as `ssc325` | **no silicon**; qemu per-part machine |
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |
-| Ifado | `ssc375` | Dahua IPC-HDW1433V-A-IL2 NOR (IPL, CIS, IPL_CUST) | **no silicon**; qemu `ssc375`, to the vendor kernel's userspace |
+| Ifado | `ssc375` `ssc373` | Dahua IPC-HDW1433V-A-IL2 NOR (IPL, CIS, IPL_CUST) | **no silicon**; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
 | Ifliegen | `ssc034a` `ssc034b`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
 | SPI NAND | `<soc>-nand` for every infinity2m, 6, 6b0, 6e, 6c part, `ssc029a`, `ssc034a/b` | the dies' NAND IPLs (published images, i2m, Maruko, Iford and Ifliegen SDKs) | **no silicon**; qemu, openipc-hisilicon's 768k/256k/UBIFS layout |
 
@@ -259,6 +259,16 @@ userspace (which reboots without DHBoot's partitions). The Dahua dump is
 for tests and reverse engineering only: U-Boot is not changed to run
 Dahua's firmware, and on a flash still holding it the layout scan may take
 Dahua's backup U-Boot at `0xC0000` for a kernel; that stays as it is.
+
+`ssc373` (Ifado, SSC032A, 64 MiB DDR2, Tiandy TC-C320N v2,
+OpenIPC/coupler#78) is the same image with its own name: Dahua's IPL picks
+its DRAM profile from the bond strap, and for the DDR2 bonds gives 64 MiB
+(`0x10` WB512M, `0x14` ESMT512M, `0x18` ETRON512M), as the Tiandy
+camera's own IPL does. Which bond the board carries is not known.
+qemu `ssc373` (bond `0x10`): chain, env across reset, ping, TFTP CRC,
+`sf` unaligned write/read and the raw file; Tiandy's 5.10.117 kernel (xz
+in an "lzma" uImage) and initramfs by TFTP and `bootm`, with Tiandy's
+`mtdparts` and its jffs2 partitions in place, to its application.
 
 ### Ifliegen
 
