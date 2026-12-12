@@ -29,9 +29,14 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-anyka.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-  (default environment, `common/openipc.c`, env compatibility). It applies
-  here unchanged.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer
+  (default environment, `common/openipc.c`, env compatibility). It is not
+  on this branch: `build.sh` lays `shared/` from the `openipc` branch over
+  the tree (`common/openipc.c`, `include/openipc.h`,
+  `include/configs/openipc-common.h`, `openipc/common.config`, all in
+  `.gitignore`), and Anyka's parameters for it are in
+  `include/configs/anyka.h`. A change to it is made there, once, for every
+  family.
 
 Adding or dropping a SoC needs both branches:
 
@@ -71,8 +76,10 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | Board: Ethernet pins and clocks, `misc_init_r` → `openipc_helper()` | `board/anyka/ak39/` |
 | UART0, non-DM | `drivers/serial/serial_ak39.c` (`AK39_SERIAL`) |
 | SPI NOR on SPI0, non-DM | `drivers/mtd/spi/ak_sflash.c` (`AK_SFLASH`). It provides `spi_flash_probe()` and fills `mtd->_read/_write/_erase`, as `gk_sflash` does on `openipc-gk710x` |
-| Memory map, timer | `include/configs/anyka.h`, ending in `#include "openipc-common.h"` |
-| OpenIPC boot layer | `common/openipc.c`, `include/openipc.h` (as on `openipc-xm`), `include/configs/openipc-common.h` (Anyka rewrite, NOR only, same env commands) |
+| Memory map, timer, the OpenIPC layer's parameters | `include/configs/anyka.h`, ending in `#include "openipc-common.h"` |
+| OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch |
+| Network console | `net/eth_legacy.c`: `eth_init()` is not entered again, nor the device halted, while it runs (as on `openipc-ingenic`): the DesignWare driver prints the link while it starts, and with the network console on that line would start and halt the GMAC under it |
+| Boot counter and ramoops | `board/anyka/ak39/ak39.c`, all but EV200: the last 36 KiB of the DDR (32 KiB ramoops, then the counter's page). U-Boot relocates below it, and at bootm `board_fixup_cmdline()` (a weak hook in `bootm_process_cmdline_env()`, as on `openipc-ingenic`) cuts `mem=` to it (64M becomes `65500K`) and appends `bootcount=0x<addr> ramoops.mem_address=0x<addr> ramoops.mem_size=0x8000`; the environment is not changed. Outside Linux's RAM, so `bootcount-clear` may write it under `CONFIG_STRICT_DEVMEM`. EV200 keeps its kernel tree's `ramoops@81f00000` and `bootcount@81f20000` (`CONFIG_SYS_BOOTCOUNT_ADDR`): above its `mem=40M` the vendor's media memory runs to the DDR's end |
 | Kconfig fragments, boot headers, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
@@ -319,7 +326,9 @@ bash build.sh ak3918ev300   # one or more SoCs (CROSS_COMPILE defaults to arm-li
 - The output is `output/u-boot-<soc>-nor.bin`, built out of tree in
   `output/build-<soc>-nor/`.
 - `.config` is `openipc/openipc_config`, then `openipc/<soc>_config`, then
-  `olddefconfig`.
+  the shared `openipc/common.config`, then `olddefconfig`. The shared layer
+  is fetched from the `openipc` branch (`git`); `OPENIPC_SHARED_REF` names
+  another revision, `OPENIPC_SHARED` a local checkout's `shared/`.
 - There are no `configs/*_defconfig` for these targets.
 - ARM926 has no Thumb-2: the images are ~233 KiB (EV330 ~237 KiB with its
   first stage; EV300L ~229 KiB, AV100 ~230 KiB). `fdt`, `bootelf`, `imxtract`, `random`, `loads` and `nfs`
