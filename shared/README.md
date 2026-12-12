@@ -87,6 +87,20 @@ as openipc-sigmastar's block). At bootm the kernel gets `rmem=` that much
 shorter, in K, plus `bootcount=` and the `ramoops.` parameters, and the
 firmware's `openipc-failsafe` clears the counter (OpenIPC/firmware#3201).
 
+`openipc-novatek` came fifth (OpenIPC/u-boot#325), its parameters in
+`include/configs/novatek.h`. Its 23 images build (NOR and SPI NAND, ARM and
+AArch64). The default environments differ only where a fix arrives. In
+qemu-bench, nt98566 fetches OpenIPC's release onto an empty NOR and boots
+it to the login; an environment the earlier build saved gets the retired
+commands replaced and keeps the rest; altbootcmd looks for both recovery
+scripts, runs a served one, and else boots the failsafe; on SPI NAND a
+UBIFS installs and its kernel starts; nt98323, nt98633 and nt98332 start.
+Its boot counter and ramoops are the last 36 KiB of the DDR (32 KiB, then
+the counter's page, as openipc-sigmastar's block), cut from the media pool.
+U-Boot adds `bootcount=` and the `ramoops.` parameters to `/chosen/bootargs`,
+and the firmware's `openipc-failsafe` clears the counter
+(OpenIPC/firmware#3213).
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -95,7 +109,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other seven families. Nothing was
+Not built: the other six families. Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
