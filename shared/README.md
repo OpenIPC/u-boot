@@ -109,8 +109,10 @@ ak3918ev300 and ak3918av100 fetch OpenIPC's release onto an empty NOR and
 boot it to the login; an environment the earlier build saved gets the
 retired commands replaced and keeps the rest; altbootcmd looks for both
 recovery scripts and boots the failsafe, which gets its address. Its boot
-counter is still the generic word inside `mem=`, which the kernel
-overwrites.
+counter and ramoops are the last 36 KiB of the DDR, as on openipc-novatek,
+taken from Linux's `mem=` (64M becomes `65500K`), because the kernels'
+`STRICT_DEVMEM` lets `bootcount-clear` write only outside Linux's RAM; EV200
+keeps its kernel tree's (OpenIPC/firmware#3216).
 
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
