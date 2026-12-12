@@ -11,7 +11,7 @@ and `shared/`: the OpenIPC boot layer that is the same on every family
 `openipc/common.config`), meant to be laid over a family's tree at build
 time. `shared/README.md` has its two rules (no family named in it; every new
 parameter has its default there) and its state: `openipc-sigmastar`,
-`openipc-hisilicon`, `openipc-fullhan` and `openipc-ingenic` build with it, the other families
+`openipc-hisilicon`, `openipc-fullhan`, `openipc-ingenic` and `openipc-novatek` build with it, the other families
 do not yet. It contains no other bootloader sources. Each SoC family's U-Boot tree
 lives on its own branch:
 
