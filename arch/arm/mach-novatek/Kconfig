@@ -221,7 +221,7 @@ config NVT_OSMEM
 
 config NVT_REOLINK_SP_OFFSET
 	hex "Flash offset of Reolink's sp partition, for the factory MAC"
-	depends on NVT_NA51089 && ENV_IS_IN_NAND
+	depends on NVT_NA51089 && ENV_IS_IN_NAND && CMD_NET
 	default 0x0
 	help
 	  Where Reolink's firmware keeps the board's static parameters:

@@ -320,8 +320,11 @@ static void nvt_reolink_mac(void)
 	if (!is_valid_ethaddr(mac))
 		goto none;
 	printf("MAC:   %pM, from the factory record\n", mac);
-	if (!env_set("ethaddr", s))
-		env_save();
+	/* As openipc_helper() does, keep other data where the environment goes */
+	if (env_set("ethaddr", s) ||
+	    ((gd->flags & GD_FLG_ENV_DEFAULT) && !openipc_env_is_blank()) ||
+	    env_save())
+		printf("MAC:   not saved, the next start will not find it\n");
 	free(buf);
 	return;
 none:
