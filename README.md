@@ -183,8 +183,7 @@ swapped back.
 | `nt98321` | 2x Cortex-A9 | 128, 256 or 512 MiB DDR3, external, measured at boot | NOR | NA51068, DVR (AHB88N04R-LM, AHB80N04R-MH) |
 | `nt98323` | 2x Cortex-A9 | 512 MiB DDR4, external | NOR | NA51068, DVR/NVR |
 | `nt98331` | 2x Cortex-A53, run in AArch32 | 256 MiB | NOR | NA51103, Xiongmai DVR/NVR: loader and U-Boot |
-| `nt98332` | 2x Cortex-A53, run in AArch32 | 1 GiB | NOR | NA51103, Xiongmai DVR/NVR: loader and U-Boot |
-| `nt98332-a64` | 2x Cortex-A53 | 1 GiB | NOR | NA51103 in AArch64, NVR: U-Boot's slot only |
+| `nt98332` | 2x Cortex-A53 | 1 GiB | NOR | NA51103 in AArch64, Xiongmai NVR (NBD80N36RA-KL-V3, NBD80N32RA-KL-V3): loader, BL31 and U-Boot |
 | `nt98633` | 4x Cortex-A53 | 2 GiB | SPI NAND | NA51090, NVR: U-Boot's slot only |
 
 - **Cameras.** The image contains Novatek's loader, built from SDK source.
@@ -208,14 +207,18 @@ swapped back.
   (`osmem=auto`). Checked under QEMU only: a real board is yet to
   confirm the DDR training and the size. A board with other DDR needs
   its own loader build.
-- **NA51103 in AArch32** (NT98331, NT98332, the Xiongmai boards). The
-  image is the board's loader, with its device tree, and U-Boot, from
-  offset 0 to `0x2F000`; it stops short of the 1 KiB HWID block Xiongmai
-  keeps at `0x2FC00`, which `${ubwrite}` keeps as it is.
-- **NVRs in AArch64.** `nt98332-a64` and NT98633 keep the board's own
-  loader, device tree and BL31; the image is U-Boot's slot alone
-  (`nt98332-a64`: NOR `0x20000`, 128 KiB; NT98633: NAND `0xC0000`,
-  896 KiB), and `${ubwrite}` writes only that.
+- **NA51103** (the Xiongmai boards). The image is the board's loader,
+  with its device tree, and U-Boot, from offset 0 to the environment at
+  `0x40000`, as on every OpenIPC NOR target: NT98331 (AHB80N04R-MH-V3)
+  in AArch32; NT98332 in AArch64, the NBD80N36RA-KL-V3's loader and BL31
+  (carried as the board ships them; no source exists) in the first
+  128 KiB and U-Boot at `0x20000`. The NBD80N32RA-KL-V3 takes the same
+  `nt98332` image; its DDR under that loader is untested on hardware.
+  Back up the whole flash first: writing the image replaces the stock
+  bootloader area.
+- **NT98633** keeps the board's own loader, device tree and BL31; the
+  image is U-Boot's slot alone (NAND `0xC0000`, 896 KiB), and
+  `${ubwrite}` writes only that.
 - **Recovery.** `novatek-recovery.tar.gz` on the
   [novatek release](../../releases/tag/novatek) has a folder per SoC and
   flash, `recovery-<soc>-<flash>/`, for a board whose flash has no valid
