@@ -127,6 +127,20 @@ past the DSP for U-Boot's GPIO map, so Linux gives nothing up; U-Boot adds
 `bootcount=` to the command line. The 3.4 kernels have no pstore, so there
 is no ramoops (OpenIPC/firmware#3221).
 
+`openipc-xm` came eighth (OpenIPC/u-boot#334), its parameters in
+`include/configs/xm530.h`. Its 14 NOR images and the XM530V200 RAM build
+build; the RAM build's own fragment, which turns the layer off, is
+appended after `common.config`. The default environments differ only
+where a fix arrives. In qemu-bench, xm510, xm530 and xm530v200 fetch
+OpenIPC's release onto an empty NOR and boot it to the login; an
+environment the earlier build saved gets the retired commands replaced
+and keeps the rest; altbootcmd looks for both recovery scripts and boots
+the failsafe, which gets its address. Its boot counter and ramoops are
+the end of the DDR past the media zone (the counter alone on the XM510,
+whose 3.0 kernel has no pstore ramoops); U-Boot names them on the command
+line, and the firmware's `load_xiongmai` stops the zone there
+(OpenIPC/firmware#3224).
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -135,7 +149,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other five families (Rockchip's two branches counted once). Nothing was
+Not built: the other four families (Rockchip's two branches counted once). Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
@@ -190,7 +204,7 @@ from inside that `eth_init()`, and halt it under it, so the network stops
 working until the next init. A family whose Ethernet driver prints while
 it starts (Ingenic's `jz_init()`) needs `eth_init()` not to be entered
 again while it runs, nor the device halted under it, as `net/eth_legacy.c`
-has it on `openipc-ingenic`, `openipc-anyka` and `openipc-gk710x` (their
+has it on `openipc-ingenic`, `openipc-anyka`, `openipc-gk710x` and `openipc-xm` (their
 DesignWare drivers print the link while they start).
 
 Not here on purpose: Axera's `fwglued` (its image format), which stays on
