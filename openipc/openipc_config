@@ -28,10 +28,8 @@ CONFIG_HUSH_PARSER=y
 CONFIG_CMDLINE_EDITING=y
 CONFIG_AUTO_COMPLETE=y
 
-# The boot counter (the shared layer's openipc/common.config turns it on):
-# DRAM + 0x1f20000, as on the HiSilicon targets; the XM510 (32 MiB) moves it
-# out of its relocated U-Boot (xm510_config)
-CONFIG_SYS_BOOTCOUNT_ADDR=0x81f20000
+# Unused, BOOTCOUNT_GENERIC needs one: the counter is the DDR's last page (soc.c)
+CONFIG_SYS_BOOTCOUNT_ADDR=0x83fff000
 CONFIG_OF_LIBFDT=y
 
 # SPI NOR, and the environment in it

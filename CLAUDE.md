@@ -239,15 +239,12 @@ PHY/MDIO timing are acked instantly. A change to those needs a real board.
   boards), the XM8521DV200 on 256 MiB, where a JPEG snapshot works too.
 - The MTD name is `xm_sfc`, the vendor kernel driver's (`OPENIPC_SFC` in
   `xm530.h`).
-- The boot counter is a DRAM word:
-  - 0x81f20000 on XM530/550;
-  - 0x81b00000 on the 32 MiB XM510, where 0x81f20000 is inside U-Boot's
-    relocated heap.
-
-  The XM kernels have no device tree to reserve it, and the XM firmware does
-  not ship `openipc-failsafe`, so nothing clears it. The boot-limit path
-  therefore boots the same kernel with a `failsafe` argument that this
-  firmware ignores.
+- The end of the DDR is kept past the MMZ (`mach-xm/soc.c`): 32 KiB for
+  ramoops, then the boot counter's page; the counter alone on the XM510,
+  whose 3.0 kernel has no pstore ramoops. `bootm` appends `bootcount=` and,
+  on the 3.10 dies, `ramoops.mem_address=`/`ramoops.mem_size=`. The
+  firmware's `load_xiongmai` stops the MMZ where the block starts, and its
+  `openipc-failsafe` clears the counter. U-Boot relocates below the block.
 - The vendor's `ATAG_XMINFO` is not passed. The OpenIPC XM kernels only show it
   in `/proc/xm/xminfo`.
 
