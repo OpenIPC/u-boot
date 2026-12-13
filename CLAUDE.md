@@ -19,10 +19,13 @@ CI and user docs live on the `openipc` branch:
 - `.github/workflows/ci.yml` only calls `build-xm.yml@openipc`.
 - The `openipc` branch has its own `CLAUDE.md`, on the workflow invariants:
   `git show origin/openipc:CLAUDE.md`.
-- `openipc-hisilicon` has a `CLAUDE.md` too:
-  `git show origin/openipc-hisilicon:CLAUDE.md`. Its OpenIPC-layer notes
-  (default environment, `common/openipc.c`, env compatibility) apply here
-  unchanged.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer
+  (default environment, `common/openipc.c`, env compatibility). `build.sh`
+  lays it over this tree from `shared/` on the `openipc` branch; this
+  branch sets only its `OPENIPC_*` parameters, in `xm530.h`. The RAM
+  build keeps the layer but no environment in flash, no `misc_init_r` and
+  no autoboot, so nothing writes the flash unasked: `build.sh` appends
+  `xm_ram_config` after the shared `common.config`, which turns those on.
 
 Adding or dropping a SoC needs both branches:
 
@@ -42,9 +45,9 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | --- | --- |
 | SoC: PLL and DDR bring-up, timer, reset, DRAM size, SDHCI glue | `arch/arm/mach-xm/` (`ARCH_XM`; `TARGET_XM510`/`XM530`/`XM550`, the V200 series, `TARGET_XM8520D` (`xm8520d.c`, the XM530's uPCTL) and `TARGET_XM8521DV200` (`v200.c`, a uMCTL2 at 0x20040000); register map in `include/mach/xm.h`) |
 | Boards: `board_init`, `misc_init_r` → `openipc_helper()`, `board_eth_init` with the PHY reset / MAC glue | `board/xiongmai/{xm510,xm530}/`. XM550 uses the xm530 board with `XM_DDR3` |
-| Memory map, console, timer | `include/configs/{xm510,xm530}.h`, each ending in `#include "openipc-common.h"` |
+| Memory map, console, timer, the OpenIPC layer's parameters | `include/configs/xm530.h`, ending in `#include "openipc-common.h"`; `xm510.h` includes it |
 | SPI NOR controller, v1 (XM510) and v2 (XM530/550), non-DM | `drivers/mtd/spi/xmsfc.c`. It provides `spi_flash_probe()` and fills `mtd->_read/_write/_erase`, so mainline's non-DM `spi_flash_*()` wrappers, `sf` and env-in-SPI-flash work without the SPI and spi-nor layers |
-| OpenIPC boot layer | `common/openipc.c` and `include/openipc.h` (identical to `openipc-hisilicon`'s), `include/configs/openipc-common.h` (XM-only rewrite, same env commands) |
+| OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch |
 | Kconfig fragments and the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
@@ -235,17 +238,14 @@ PHY/MDIO timing are acked instantly. A change to those needs a real board.
   the vendor DVR application on the open drivers streams channel 1 over RTSP
   and shows its channels on the display: the XM8520D on 128 MiB (its smaller
   boards), the XM8521DV200 on 256 MiB, where a JPEG snapshot works too.
-- The MTD name is `xm_sfc`, the vendor kernel driver's (`SFC` in
-  `openipc-common.h`).
-- The boot counter is a DRAM word:
-  - 0x81f20000 on XM530/550;
-  - 0x81b00000 on the 32 MiB XM510, where 0x81f20000 is inside U-Boot's
-    relocated heap.
-
-  The XM kernels have no device tree to reserve it, and the XM firmware does
-  not ship `openipc-failsafe`, so nothing clears it. The boot-limit path
-  therefore boots the same kernel with a `failsafe` argument that this
-  firmware ignores.
+- The MTD name is `xm_sfc`, the vendor kernel driver's (`OPENIPC_SFC` in
+  `xm530.h`).
+- The end of the DDR is kept past the MMZ (`mach-xm/soc.c`): 32 KiB for
+  ramoops, then the boot counter's page; the counter alone on the XM510,
+  whose 3.0 kernel has no pstore ramoops. `bootm` appends `bootcount=` and,
+  on the 3.10 dies, `ramoops.mem_address=`/`ramoops.mem_size=`. The
+  firmware's `load_xiongmai` stops the MMZ where the block starts, and its
+  `openipc-failsafe` clears the counter. U-Boot relocates below the block.
 - The vendor's `ATAG_XMINFO` is not passed. The OpenIPC XM kernels only show it
   in `/proc/xm/xminfo`.
 
