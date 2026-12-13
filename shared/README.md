@@ -157,6 +157,20 @@ boot counter and ramoops are 36 KiB past Linux's `mem=`, as on Anyka: at
 the end of the DDR, or on V851s below the 4 MiB its kernel's tree reserves
 for the E907 (OpenIPC/firmware#3237).
 
+`openipc-grainmedia` came tenth (OpenIPC/u-boot#341), its parameters in
+`include/configs/grainmedia.h` and `gm8126.h`: `OPENIPC_MEMARGS_HEAD` adds
+the vendor kernel's `gmmem=`, and `osmem`/`gmmem` stay the board code's,
+set from the DDR size. Its 3 images build; GM8135/GM8136 drop `REGEX` for
+room, as Fullhan did. The default environments differ only where a fix
+arrives. In qemu-bench, gm8136, gm8135s and gm8136s fetch OpenIPC's release
+onto an empty NOR and boot it to the login; an environment the earlier
+build saved gets the retired commands replaced and keeps the rest;
+altbootcmd looks for both recovery scripts and boots the failsafe, which
+gets its address. Its boot counter is the DDR's last page, with ramoops
+below it on GM8126; `mem=` is left alone and the kernels reserve them
+(OpenIPC/linux#492, #493), since GM8135/GM8136's Linux 3.3 boots only with
+a `mem=` in whole MiB (OpenIPC/firmware#3239).
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -165,7 +179,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other three families (Rockchip's two branches counted once). Nothing was
+Not built: the other two families (Rockchip's two branches counted once). Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
@@ -220,7 +234,8 @@ from inside that `eth_init()`, and halt it under it, so the network stops
 working until the next init. A family whose Ethernet driver prints while
 it starts (Ingenic's `jz_init()`) needs `eth_init()` not to be entered
 again while it runs, nor the device halted under it, as `net/eth_legacy.c`
-has it on `openipc-ingenic`, `openipc-anyka`, `openipc-gk710x` and `openipc-xm` (their
+has it on `openipc-ingenic`, `openipc-anyka`, `openipc-gk710x`, `openipc-xm`
+and `openipc-grainmedia` (their
 DesignWare drivers print the link while they start).
 
 Not here on purpose: Axera's `fwglued` (its image format), which stays on
