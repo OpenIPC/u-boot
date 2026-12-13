@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
- * Grain Media GM8135S / GM8136 / GM8136S: memory map, console and timer.
- * The environment and the rest of the OpenIPC configuration come from
- * openipc-common.h.
+ * Grain Media GM8135S / GM8136 / GM8136S: memory map, console and timer,
+ * and the parameters of the shared OpenIPC layer, openipc-common.h, which
+ * build.sh lays over the tree.
  */
 
 #ifndef __GRAINMEDIA_H
@@ -30,6 +30,17 @@
 #define CONFIG_SYS_TIMER_COUNTER	GM_TIMER0_COUNTER
 #define CONFIG_SYS_TIMER_COUNTS_DOWN
 
+#define OPENIPC_VENDOR			"grainmedia"
+#define OPENIPC_BASEADDR		0x01000000
+/* osmem and gmmem (the media pool) are set from the DDR size at boot */
+#define OPENIPC_MEMARGS_HEAD		"mem=\\${osmem} gmmem=\\${gmmem} "
+/* The flash's MTD name in the vendor kernels */
+#define OPENIPC_SFC			"nor-flash"
+#ifdef __has_include
+#if !__has_include("openipc-common.h")
+#error "openipc-common.h is the shared OpenIPC layer: build with build.sh, which lays it over the tree"
+#endif
+#endif
 #include "openipc-common.h"
 
 #endif

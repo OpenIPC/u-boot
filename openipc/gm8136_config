@@ -1,1 +1,4 @@
 CONFIG_PRODUCT_SOC="gm8136"
+# No regular expressions (setexpr sub and gsub, env grep -e): about 5 KiB
+# the 256 KiB boot partition needs for the shared layer
+# CONFIG_REGEX is not set
