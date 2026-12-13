@@ -7,11 +7,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 OpenIPC's U-Boot for Axera's camera SoCs. The tree is **mainline U-Boot
 v2022.10**, the same release as the other `openipc-*` branches, plus:
 
-- the OpenIPC boot layer: `common/openipc.c` and `include/openipc.h` as
-  `openipc-sigmastar` has them (the copy with the SPI NAND path), with
-  `OPENIPC_SPI_NAND` also set by `CONFIG_MTD_SPI_NAND`;
-- `include/configs/openipc-common.h`, the OpenIPC default environment,
-  with the per-SoC values taken from `include/configs/<soc>.h`;
+- the OpenIPC boot layer, which is not on this branch: `build.sh` lays
+  `shared/` from the `openipc` branch over the tree (`common/openipc.c`,
+  `include/openipc.h`, `include/configs/openipc-common.h`,
+  `openipc/common.config`, all in `.gitignore`), and each SoC's parameters
+  for it are in `include/configs/<soc>.h`. Axera's own piece, `fwglued`
+  (`board/axera/ax620u/fwglued.c`), stays here: AX620U's `ubwrite`
+  (`OPENIPC_UBWRITE`) runs it;
 - the SoC support under `arch/arm/mach-axera/<soc>/` (`ARCH_AXERA`; each
   SoC selects its own CPU), `board/axera/<soc>/`, `arch/arm/dts/<soc>-*.dts`.
 
@@ -21,9 +23,9 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 | AX620E family (AX620Q/AX630C, 2x Cortex-A53, AArch64) | `ax620e-nor` | qemu-bench `-M ax620e` to OpenIPC's userspace and back; **no silicon** |
 | AX630C (Sipeed MaixCAM2: eMMC, TF slot, 0.5-4 GiB) | `ax630c-emmc` | started by the board's own U-Boot from the card; qemu-bench `-M ax620e,chip=ax630c` to OpenIPC's userspace from the card; **no silicon** |
 
-`git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-(default environment, `common/openipc.c`, env compatibility); it applies
-here unchanged. CI: `.github/workflows/ci.yml` calls `build-axera.yml`
+`git show origin/openipc:shared/README.md` covers the OpenIPC layer
+(default environment, `common/openipc.c`, env compatibility); a change to
+it is made there, once, for every family. CI: `.github/workflows/ci.yml` calls `build-axera.yml`
 on `openipc` (both targets built, the AX620E image smoke-tested on
 qemu-bench `-M ax620e`, release by hand to the `axera` tag; no publish to
 OpenIPC/firmware); `git show origin/openipc:CLAUDE.md` describes it.
@@ -118,7 +120,7 @@ at a fixed commit and checks its SHA-256 into `output/`, or
   boot ROM, is another format and does carry the SDK test key and a
   signature, as the cameras' does (`ax620u-image.py`).
 - `ubwrite` (`run ub`, recovery) writes the image as it lies from 0:
-  `fwglued` (`common/openipc.c`, `OPENIPC_NAND_SPL_SIZE`, the first
+  `fwglued` (`board/axera/ax620u/fwglued.c`, `OPENIPC_NAND_SPL_SIZE`, the first
   stage's 0x40000) checks it (the first stage's two headers, U-Boot's at
   0x40000), U-Boot goes to 0x40000 (that area erased to the environment,
   bad blocks skipped as the first stage reads them, the good ones checked
