@@ -107,3 +107,10 @@ __pycache__
 
 # OpenIPC build outputs
 /output/
+
+# The OpenIPC layer, laid over this tree by build.sh from shared/ on the
+# openipc branch: edit it there, not here
+/common/openipc.c
+/include/openipc.h
+/include/configs/openipc-common.h
+/openipc/common.config
