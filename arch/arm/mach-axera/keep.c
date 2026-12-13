@@ -54,20 +54,21 @@ int ax_keep_fdt(void *blob)
 	int off;
 
 	r.end = r.start + AX_RAMOOPS_SIZE - 1;
-	/* Ramoops below it, unless the kernel's tree has its own (AX620E, AX620U) */
-	if (fdt_node_offset_by_compatible(blob, -1, "ramoops") < 0) {
+	/* The kernel's tree's ramoops (AX620E, AX620U), or one below the counter */
+	off = fdt_node_offset_by_compatible(blob, -1, "ramoops");
+	if (off < 0) {
 		if (fdtdec_add_reserved_memory(blob, "ramoops", &r, ramoops, 1,
 					       NULL, 0))
 			return -1;
 		snprintf(path, sizeof(path), "/reserved-memory/ramoops@%llx",
 			 (unsigned long long)r.start);
 		off = fdt_path_offset(blob, path);
-		if (off < 0 ||
-		    fdt_setprop_u32(blob, off, "record-size", SZ_4K) ||
-		    fdt_setprop_u32(blob, off, "console-size", SZ_4K) ||
-		    fdt_setprop_u32(blob, off, "pmsg-size", SZ_4K))
-			return -1;
 	}
+	if (off < 0 ||
+	    fdt_setprop_u32(blob, off, "record-size", SZ_4K) ||
+	    fdt_setprop_u32(blob, off, "console-size", SZ_4K) ||
+	    fdt_setprop_u32(blob, off, "pmsg-size", SZ_4K))
+		return -1;
 	r.start = ax_bootcount_word();
 	r.end = r.start + SZ_4K - 1;
 	return fdtdec_add_reserved_memory(blob, "bootcount", &r, NULL, 0, NULL, 0);

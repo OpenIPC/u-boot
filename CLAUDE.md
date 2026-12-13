@@ -63,10 +63,12 @@ pool past `mem=` and `load_axera` are untouched. All three kernels take
 their device tree from U-Boot (a multi-image on AX620E, a FIT on AX620U,
 `booti`'s blob on AX630C), and `ft_board_setup()` reserves the page there
 as `bootcount@<addr>`, which OpenIPC's `bootcount-clear` finds. Below it,
-32 KiB for ramoops (`ramoops@<addr>`, 4 KiB dump, console and pmsg)
-where the kernel's tree has no ramoops node: AX620E's
-(`ramoops_mem@41000000`) and AX620U's (0x43000000) have theirs, so they
-lose 4 KiB, AX630C 36 KiB. Both are mapped, not `no-map`: a `no-map`
+32 KiB for ramoops (`ramoops@<addr>`) where the kernel's tree has no
+ramoops node: AX620E's (`ramoops_mem@41000000`) and AX620U's (0x43000000)
+have theirs, so they lose 4 KiB, AX630C 36 KiB. Either way U-Boot sets the
+node's record, console and pmsg sizes to 4 KiB: the trees' own nodes had
+no pmsg (AX620U not even a console), so no `/dev/pmsg0` for the
+failsafe's previous-boot log. Both are mapped, not `no-map`: a `no-map`
 region at the end of lowmem makes ARM end lowmem 2 MiB short.
 
 ## Build
