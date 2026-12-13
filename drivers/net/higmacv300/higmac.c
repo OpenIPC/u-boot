@@ -1134,11 +1134,20 @@ static int higmac_register_dev(port_id_t port_id)
 	return 0;
 }
 
+__weak void board_higmac_pinctrl(int gmac, int phy_intf)
+{
+}
+
 int higmac_initialize(struct bd_info *bis)
 {
 	int ret;
 
 	parse_module_parameters();
+
+	board_higmac_pinctrl(0, g_higmac_board_info[0].phy_intf);
+#if GMAC_AT_LEAST_2PORT
+	board_higmac_pinctrl(1, g_higmac_board_info[1].phy_intf);
+#endif
 
 #ifdef CFG_NET_PINCTRL
 	/* Configure higmac pinctrl parameters in software */
