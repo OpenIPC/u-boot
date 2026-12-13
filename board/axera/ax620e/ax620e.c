@@ -22,6 +22,8 @@
 #include <linux/delay.h>
 #include <mach/ax620e.h>
 
+int ax_keep_fdt(void *blob);
+
 DECLARE_GLOBAL_DATA_PTR;
 
 #ifdef CONFIG_MMC_SDHCI_CADENCE
@@ -153,6 +155,8 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 {
 	int cpus, cpu, off, i;
 
+	if (IS_ENABLED(CONFIG_OPENIPC) && ax_keep_fdt(blob))
+		return -1;
 	if (!ax630c_has_psci())
 		return 0;
 	printf("PSCI:  the board's ATF; secure memory reserved\n");
@@ -185,6 +189,11 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 					       FDTDEC_RESERVED_MEMORY_NO_MAP) < 0)
 			return -1;
 	return 0;
+}
+#else
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	return IS_ENABLED(CONFIG_OPENIPC) ? ax_keep_fdt(blob) : 0;
 }
 #endif
 

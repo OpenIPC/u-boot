@@ -55,6 +55,20 @@ mainline's xhci-dwc3), and sets the SD card clock and pads in
 `board_init()`. Both Ethernet glues are
 `DWC_ETH_QOS_AXERA`; the SoC picks the file.
 
+## Boot counter and ramoops
+
+`arch/arm/mach-axera/keep.c`, for all three SoCs. The counter is the last
+page of Linux's memory, `osmem` from the environment (`mem=`), so the CMM
+pool past `mem=` and `load_axera` are untouched. All three kernels take
+their device tree from U-Boot (a multi-image on AX620E, a FIT on AX620U,
+`booti`'s blob on AX630C), and `ft_board_setup()` reserves the page there
+as `bootcount@<addr>`, which OpenIPC's `bootcount-clear` finds. Below it,
+32 KiB for ramoops (`ramoops@<addr>`, 4 KiB dump, console and pmsg)
+where the kernel's tree has no ramoops node: AX620E's
+(`ramoops_mem@41000000`) and AX620U's (0x43000000) have theirs, so they
+lose 4 KiB, AX630C 36 KiB. Both are mapped, not `no-map`: a `no-map`
+region at the end of lowmem makes ARM end lowmem 2 MiB short.
+
 ## Build
 
 ```sh
