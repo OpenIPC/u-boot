@@ -94,3 +94,10 @@ int misc_init_r(void)
 {
 	return openipc_helper();
 }
+
+int ax_keep_fdt(void *blob);
+
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	return ax_keep_fdt(blob);
+}
