@@ -152,7 +152,10 @@ environments differ only where a fix arrives. In qemu-bench, v831 and
 v833 fetch OpenIPC's release onto an empty NOR and boot it to the login,
 and v851s boots it from the flash; an environment the earlier build saved
 gets the retired commands replaced and keeps the rest; altbootcmd looks
-for both recovery scripts and boots the failsafe, which gets its address.
+for both recovery scripts and boots the failsafe, which gets its address. Its
+boot counter and ramoops are 36 KiB past Linux's `mem=`, as on Anyka: at
+the end of the DDR, or on V851s below the 4 MiB its kernel's tree reserves
+for the E907 (OpenIPC/firmware#3237).
 
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
