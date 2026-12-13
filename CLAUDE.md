@@ -23,8 +23,9 @@ CI and user docs live on the `openipc` branch:
   (default environment, `common/openipc.c`, env compatibility). `build.sh`
   lays it over this tree from `shared/` on the `openipc` branch; this
   branch sets only its `OPENIPC_*` parameters, in `xm530.h`. The RAM
-  build's `xm_ram_config` turns the layer off, so `build.sh` appends it
-  after the shared `common.config`.
+  build keeps the layer but no environment in flash, no `misc_init_r` and
+  no autoboot, so nothing writes the flash unasked: `build.sh` appends
+  `xm_ram_config` after the shared `common.config`, which turns those on.
 
 Adding or dropping a SoC needs both branches:
 

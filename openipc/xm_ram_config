@@ -17,9 +17,6 @@ CONFIG_ENV_IS_NOWHERE=y
 # CONFIG_MISC_INIT_R is not set
 CONFIG_BOOTDELAY=-1
 # CONFIG_BOOTCOUNT_LIMIT is not set
-# openipc_helper (common/openipc.c) is misc_init_r's, and assumes an
-# environment in flash.
-# CONFIG_OPENIPC is not set
 # tftpdstp/tftpsrcp: the host side of a dump or install can then listen on
 # an unprivileged port instead of 69.
 CONFIG_TFTP_PORT=y
