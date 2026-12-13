@@ -20,9 +20,7 @@ CONFIG_OF_EMBED=y
 CONFIG_OF_LIBFDT=y
 CONFIG_DM=y
 CONFIG_DISPLAY_CPUINFO=y
-CONFIG_MISC_INIT_R=y
 CONFIG_FIT=y
-CONFIG_LEGACY_IMAGE_FORMAT=y
 # CONFIG_EFI_LOADER is not set
 # U-Boot fits three 128 KiB blocks of the 768 KiB boot partition
 # (openipc/ax620u-image.py): Thumb-2 and LTO, and none of what OpenIPC's
@@ -42,25 +40,14 @@ CONFIG_LTO=y
 CONFIG_DM_SERIAL=y
 CONFIG_SYS_NS16550=y
 CONFIG_BAUDRATE=115200
-CONFIG_SYS_PROMPT="OpenIPC # "
 CONFIG_HUSH_PARSER=y
 CONFIG_CMDLINE_EDITING=y
 CONFIG_AUTO_COMPLETE=y
 
 # Autoboot: Ctrl-C only
-CONFIG_BOOTDELAY=1
-CONFIG_AUTOBOOT=y
-CONFIG_AUTOBOOT_KEYED=y
-CONFIG_AUTOBOOT_PROMPT="Hit Ctrl-C to stop autoboot: %2d\n"
-CONFIG_AUTOBOOT_STOP_STR="\x03"
-CONFIG_AUTOBOOT_KEYED_CTRLC=y
 
-# OpenIPC boot layer: firmware scan, recovery, boot-limit failsafe
-CONFIG_OPENIPC=y
-CONFIG_BOOTCOUNT_LIMIT=y
-CONFIG_BOOTCOUNT_GENERIC=y
-CONFIG_SYS_BOOTCOUNT_SINGLEWORD=y
-# DRAM + 0x1f20000, as on the HiSilicon and Xiongmai targets
+# Unused, BOOTCOUNT_GENERIC needs one: the counter is the top of Linux's
+# memory (mach-axera/keep.c)
 CONFIG_SYS_BOOTCOUNT_ADDR=0x41F20000
 
 # SPI NAND on the SSI (mainline designware_spi, chip select on a GPIO,
@@ -91,19 +78,10 @@ CONFIG_MTDIDS_DEFAULT="nand0=spi4.0_nand"
 CONFIG_MTDPARTS_DEFAULT="mtdparts=spi4.0_nand:768k(boot),256k(env),-(ubi)"
 
 # Commands
-CONFIG_CMD_BOOTM=y
 CONFIG_CMD_GO=y
-CONFIG_CMD_RUN=y
-CONFIG_CMD_ECHO=y
-CONFIG_CMD_ITEST=y
-CONFIG_CMD_SOURCE=y
-CONFIG_CMD_SETEXPR=y
 CONFIG_CMD_EDITENV=y
 CONFIG_CMD_SAVEENV=y
-CONFIG_CMD_ENV_EXISTS=y
 CONFIG_CMD_MEMORY=y
-CONFIG_CMD_CRC32=y
-CONFIG_CMD_SLEEP=y
 CONFIG_CMD_GPIO=y
 # CONFIG_CMD_FDT is not set
 # CONFIG_CMD_BDI is not set
@@ -121,9 +99,7 @@ CONFIG_DWC_ETH_QOS_AXERA=y
 CONFIG_PHYLIB=y
 CONFIG_CMD_NET=y
 CONFIG_CMD_TFTPBOOT=y
-CONFIG_CMD_TFTPPUT=y
 CONFIG_CMD_DHCP=y
-CONFIG_CMD_PING=y
 # CONFIG_CMD_MII is not set
 CONFIG_NET_RANDOM_ETHADDR=y
 CONFIG_LIB_RAND=y
@@ -152,3 +128,14 @@ CONFIG_USB_CDNS3_HOST=y
 # CONFIG_USB_CDNS3_TI is not set
 CONFIG_USB_STORAGE=y
 CONFIG_CMD_USB=y
+
+# As on the AX620E: room in U-Boot's three NAND blocks for the shared layer
+# CONFIG_CMD_EXPORTENV is not set
+# CONFIG_CMD_IMPORTENV is not set
+# CONFIG_CMD_RANDOM is not set
+# CONFIG_CMD_CONSOLE is not set
+# CONFIG_BLOCK_CACHE is not set
+# CONFIG_MMC_VERBOSE is not set
+# CONFIG_MMC_WRITE is not set
+# The boot counter and ramoops reserved for the kernel (mach-axera/keep.c)
+CONFIG_OF_BOARD_SETUP=y

@@ -48,6 +48,18 @@
 #define OPENIPC_NAND_UBI_MTD		2
 #define OPENIPC_NAND_BOOT_SIZE		0xc0000
 
+#include <linux/stringify.h>
+
+#define OPENIPC_VENDOR			"axera"
+/* The first stage comes with U-Boot: fwglued (board/axera/ax620u) splits the image */
+#define OPENIPC_UBWRITE			"if fwglued ${baseaddr} ${filesize}; then if nand erase ${ubbootoff} ${ubbootarea} && nand write ${ubbootaddr} ${ubbootoff} ${ubbootsize}; then if itest ${ubsplsize} -gt 0; then nand erase 0 ${ubsplsize} && nand write ${baseaddr} 0 ${ubsplsize}; fi; fi; else echo ubwrite: nothing written; fi; setenv ubbootaddr; setenv ubbootsize; setenv ubbootoff; setenv ubbootarea; setenv ubsplsize"
+/* ubwrite before it took the first stage too */
+#define OPENIPC_RETIRED_EXTRA		"ubwrite=if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(OPENIPC_NAND_BOOT_SIZE) " && fwfit boot ${filesize}; then nand erase.part boot && nand write ${baseaddr} boot ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi\0"
+#ifdef __has_include
+#if !__has_include("openipc-common.h")
+#error "openipc-common.h is the shared OpenIPC layer: build with build.sh, which lays it over the tree"
+#endif
+#endif
 #include "openipc-common.h"
 
 #endif
