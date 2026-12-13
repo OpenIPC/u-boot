@@ -17,8 +17,12 @@ each a single Cortex-A7 with its DDR in the package:
 The tree is **mainline U-Boot v2022.10**, the same release as the other
 `openipc-*` branches, plus:
 
-- the OpenIPC boot layer, carried over from `openipc-novatek`
-  (`common/openipc.c`, `include/openipc.h`, `include/configs/openipc-common.h`);
+- the OpenIPC boot layer, which is not on this branch: `build.sh` lays
+  `shared/` from the `openipc` branch over the tree (`common/openipc.c`,
+  `include/openipc.h`, `include/configs/openipc-common.h`,
+  `openipc/common.config`, all in `.gitignore`), and Allwinner's
+  parameters for it are in `include/configs/openipc-sunxi.h`. It is
+  U-Boot proper's only: `common/Makefile` keeps `openipc.o` out of the SPL;
 - the V831/V833 support, as a new mainline `ARCH_SUNXI` SoC,
   `MACH_SUN8I_V831`, with its own SPL: no vendor boot0, OP-TEE or
   boot package is needed or carried;
@@ -38,9 +42,9 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-allwinner.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-  (default environment, `common/openipc.c`, env compatibility). It applies
-  here unchanged.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer
+  (default environment, `common/openipc.c`, env compatibility). A change
+  to it is made there, once, for every family.
 
 Adding or dropping a SoC needs both branches:
 
@@ -64,7 +68,7 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | PSCI monitor: version, features, SYSTEM_RESET (watchdog), CPU_OFF; V831/V833, V851s | `arch/arm/cpu/armv7/sunxi/psci_v831.c` |
 | U-Boot's device trees | `arch/arm/dts/sun8i-v831.dtsi`, `sun8i-v831-openipc.dts`, `sun8i-v851s.dtsi`, `sun8i-v851s-openipc.dts`, `sun8i-v3s-openipc.dts` |
 | Board: PHY clock, the kernel's device tree (V831/V833) | `board/sunxi/v83x.c`, `v83x_kernel_dtb.S`, `v83x-kernel.dts` |
-| Config header | `include/configs/openipc-sunxi.h` (sunxi-common.h, the DDR size, then `openipc-common.h`) |
+| Config header | `include/configs/openipc-sunxi.h` (sunxi-common.h, the DDR size, the OpenIPC layer's parameters, then `openipc-common.h`) |
 | Kconfig fragments, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
