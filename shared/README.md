@@ -129,8 +129,10 @@ is no ramoops (OpenIPC/firmware#3221).
 
 `openipc-xm` came eighth (OpenIPC/u-boot#334), its parameters in
 `include/configs/xm530.h`. Its 14 NOR images and the XM530V200 RAM build
-build; the RAM build's own fragment, which turns the layer off, is
-appended after `common.config`. The default environments differ only
+build. The RAM build, which a camera's own U-Boot starts from DDR, keeps
+the layer without a flash environment, `misc_init_r` or autoboot: its
+fragment comes after `common.config`, and its `ubwrite` takes its limit
+from `OPENIPC_ENV_OFFSET` (#336). The default environments differ only
 where a fix arrives. In qemu-bench, xm510, xm530 and xm530v200 fetch
 OpenIPC's release onto an empty NOR and boot it to the login; an
 environment the earlier build saved gets the retired commands replaced
