@@ -236,7 +236,14 @@ step at once, so this proves the sequence, not the timing on silicon.
   (`ARMV7_NONSEC`), with PSCI 1.0 from U-Boot's monitor
   (`psci_v831.c`), as it expects from OP-TEE. The GIC is named by address
   (`CONFIG_ARM_GIC_BASE_ADDRESS`): QEMU's Cortex-A7 reads CBAR as 0.
-- `mem=` is the whole DDR. The MTD name is `spi0.0`, the console `ttyS0`.
+- `mem=` is the DDR less 36 KiB kept at its end (`board/sunxi/openipc.c`):
+  32 KiB for ramoops, then the boot counter's page. On V851s the kernel's
+  tree reserves the DDR's top 4 MiB for the E907 (from 0x43C00000), so
+  the block is the 36 KiB below that. At bootm U-Boot cuts `mem=` to the
+  block (64M becomes `65500K`, `61404K` on V851s) and appends `bootcount=`
+  and the `ramoops.` parameters; the firmware's `openipc-failsafe` clears
+  the counter. U-Boot relocates below the block.
+- The MTD name is `spi0.0`, the console `ttyS0`.
 - The YI camera's own kernel (Linux 4.9 of a later Tina revision) wants
   `allwinner,sun50i-spi` and has no `cmdlinepart`: vendor kernels other
   than OpenIPC's may need their own tree.
