@@ -114,10 +114,115 @@ static void fh_pinmux_init(void)
 			      fh_pads[i].val);
 }
 
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
+/* PMU words the vendor ramboot fills for the kernel, each behind its bit in 0x32C */
+#define FH_PMU_SLOT_WE		(FH_PMU_BASE + 0x32C)
+#define FH_PMU_DDR_SIZE		(FH_PMU_BASE + 0x334)
+#define FH_PMU_CHIP_INFO	(FH_PMU_BASE + 0x33C)
+#define FH_PMU_EPHY_PARAM	(FH_PMU_BASE + 0x340)	/* trim, from eFuse */
+#define FH_PMU_RTC_PARAM	(FH_PMU_BASE + 0x344)
+#define FH_PMU_RTC_PARAM2	(FH_PMU_BASE + 0x348)
+#define FH_PMU_EFUSE_364	(FH_PMU_BASE + 0x364)
+
+#define FH_EFUSE_BASE		0xF1600000
+#define FH_EFUSE_CMD		(FH_EFUSE_BASE + 0x00)
+#define FH_EFUSE_KEY		(FH_EFUSE_BASE + 0x08)
+#define FH_EFUSE_DOUT		(FH_EFUSE_BASE + 0x28)
+#define FH_EFUSE_STATUS		(FH_EFUSE_BASE + 0x2C)
+#define FH_EFUSE_MATCH_KEY	0x92FC0025
+
+#define FH_ROM_V210_ADDR	0xBFF4
+#define FH_ROM_V210_MAGIC	0x21032501
+
+static void fh_pmu_slot(ulong reg, u32 we, u32 val)
+{
+	if (readl(reg))
+		return;
+	writel(we, FH_PMU_SLOT_WE);
+	writel(val, reg);
+	writel(0, FH_PMU_SLOT_WE);
+}
+
+static int fh_efuse_wait(int bit)
+{
+	int i;
+
+	for (i = 0; i < 1000; i++) {
+		if (readl(FH_EFUSE_STATUS) & BIT(bit))
+			return 0;
+		udelay(1);
+	}
+	return -ETIMEDOUT;
+}
+
+static int fh_efuse_byte(int entry)
+{
+	int v = -1;
+
+	writel(FH_EFUSE_MATCH_KEY, FH_EFUSE_KEY);
+	writel(1, FH_EFUSE_CMD);
+	if (!fh_efuse_wait(1)) {
+		writel(entry << 4 | 3, FH_EFUSE_CMD);
+		if (!fh_efuse_wait(3))
+			v = readl(FH_EFUSE_DOUT) & 0xff;
+	}
+	writel(0, FH_EFUSE_KEY);
+	return v;
+}
+
+static u32 fh_chip_info(void)
+{
+#ifdef CONFIG_FULLHAN_V200
+	u32 info = readl(FH_ROM_V210_ADDR) == FH_ROM_V210_MAGIC ? 2 : 1;
+
+	switch (readl(FH_PMU_PACKAGE_ID) & 0xf) {
+	case 0x3:
+		return info | 0x300000;
+	case 0x7:
+		return info | 0x410000;
+	case 0xa:
+		return info | 0x200000;
+	case 0xb:
+		return info | 0x100000;
+	case 0xd: case 0xe: case 0xf:
+		return info;
+	}
+	return 0;
+#elif defined(CONFIG_TARGET_FH8652)
+	return 0xc;
+#elif defined(CONFIG_TARGET_FH8656)
+	return 0x8;
+#else
+	return 0x4;
+#endif
+}
+
+static void fh_pmu_slots_init(void)
+{
+	int lo = fh_efuse_byte(60), hi = fh_efuse_byte(61), phy = fh_efuse_byte(62);
+	u32 info = fh_chip_info();
+
+	if (phy >= 0) {
+		fh_pmu_slot(FH_PMU_EPHY_PARAM, BIT(4), phy & 0x1f);
+		fh_pmu_slot(FH_PMU_EFUSE_364, BIT(13), (phy >> 5) & 7);
+	}
+	if (lo >= 0 && hi >= 0) {
+		fh_pmu_slot(FH_PMU_RTC_PARAM, BIT(5), lo | hi << 8);
+		fh_pmu_slot(FH_PMU_RTC_PARAM2, BIT(6), lo | hi << 8);
+	}
+	if (info)
+		fh_pmu_slot(FH_PMU_CHIP_INFO, BIT(3), info);
+	fh_pmu_slot(FH_PMU_DDR_SIZE, BIT(1), gd->ram_size >> 17);
+}
+#endif
+
 int board_init(void)
 {
 	gd->bd->bi_boot_params = FH_DDR_BASE + 0x100;
 	fh_pinmux_init();
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
+	fh_pmu_slots_init();
+#endif
 	return 0;
 }
 
@@ -320,7 +425,6 @@ static void fh_ext_phy_init(int addr, u32 id)
  */
 #define FH_EPHY_REG0		(FH_PMU_BASE + 0x2108)
 #define FH_PMU_SWRSTN_NSR	(FH_PMU_BASE + 0x078)
-#define FH_PMU_EPHY_PARAM	(FH_PMU_BASE + 0x340)	/* trim, from eFuse */
 
 #define FH_PHY_RESET_GPIO	29
 #define FH_PHY_RESET_PAD	64

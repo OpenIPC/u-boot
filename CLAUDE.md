@@ -119,6 +119,21 @@ size, flash offset, load, entry, type and `~crc32` of the data.
        image serves both packages;
 3. DDR is up before U-Boot runs: no SPL, an empty `lowlevel_init`.
 
+The FH885xV200 cameras' own images put a vendor ramboot (type 0x10) before
+U-Boot, as FH865x does; this tree's V200 image, from the SDK's, has none.
+That ramboot fills PMU words the 4.9 kernel reads, each written only while
+its bit is set in PMU 0x32C: 0x334 the DDR size in Mbit (bit 1), 0x33C the
+chip info `fh_chipid` matches on (bit 3: the package ID's low nibble gives
+FH8852/56/58 and the V201 parts, and a ROM word at 0xBFF4 gives V210), and
+from eFuse bytes 60-62 0x340 the internal PHY's trim (bit 4), 0x344/0x348
+the temperature sensor's calibration (bits 5, 6) and 0x364 (bit 13).
+Without them the kernel prints "unknown chip" and 0 Mbit, and OpenIPC's
+`load_fullhan` sizes the media pool for 64 MB (OpenIPC/u-boot#337).
+`board_init()` fills each one the same way when it reads 0, on V200 and on
+FH865x, where the ramboot fills all but 0x33C and keeps them. On FH8858 the
+camera's ramboot also probes the external DDR3's size; with no ramboot that
+is the ROM's type-0x43 script alone, not checked on an FH8858.
+
 `openipc/<generation>.boot` holds, as text, the header of a camera's flash
 or SDK image (`fullhan-image.py extract` wrote them; the comment at the top
 of each says which): the root header, every DDR script entry by entry, the
@@ -139,7 +154,7 @@ tool refuses one that does not, and says how much room is left:
 | FH885x V100 (2 scripts, ramboot) | 0x6000 | 232 KiB |
 | FH8626V100, FH8632 (1 script) | 0x2000 | 248 KiB |
 
-**V200 is the tight one** (about 3.3 KiB to spare on ARM1176 with LTO,
+**V200 is the tight one** (about 2.6 KiB to spare on ARM1176 with LTO and GCC 15,
 with `REGEX` off to make room for the shared layer's network console).
 Check the build's "bytes to spare" after enabling anything, and after a
 change to `shared/`.
@@ -252,6 +267,12 @@ under QEMU**.
   - the boot limit: two `reset`s, then `altbootcmd` looks for
     `recovery-<mac>.scr` and `recovery-<soc>.scr` on the server, its
     output on the network console as well, and boots with `failsafe`.
+- **The PMU words:** qemu-bench presets 0x334 and 0x33C and has no 0x32C
+  write strobe, so a stock run cannot show them. With the presets off,
+  writes taken only under their strobe and the eFuse given bytes 60-62,
+  U-Boot leaves the vendor ramboot's values (fh8856v200 with package ID
+  0x7850b: 0x400 and 0x100001), and the kernel finds its chip on
+  fh8852v200, fh8856v200 and fh8652, where the old U-Boot had it "UNKNOWN".
 - **Not checked by QEMU, and not on silicon yet:**
   - the ramboots (FH865x, V100), and the FH8632 ROM loading U-Boot
     directly (its SDK always went through the SPL);
