@@ -56,7 +56,7 @@
 #include <ubi_uboot.h>
 #endif
 
-#define SCAN_FROM (CONFIG_ENV_OFFSET + CONFIG_ENV_SIZE)
+#define SCAN_FROM (OPENIPC_ENV_OFFSET + CONFIG_ENV_SIZE)
 #define SCAN_STEP 0x10000
 /* How far to look for the kernel, and for the rootfs past the kernel's end */
 #define SCAN_LIMIT 0x400000
@@ -1121,7 +1121,7 @@ int firmware_scan(void) {
       env_set("mtdids", mtdids);
     }
     sprintf(mtds, "%dk(boot),%dk(env),%lldk(kernel),%lldk(rootfs),%lldk@0x%lx(firmware),-(rootfs_data)",
-            CONFIG_ENV_OFFSET / 1024, CONFIG_ENV_SIZE / 1024, kernel_size / 1024, rootfs_size / 1024,
+            OPENIPC_ENV_OFFSET / 1024, CONFIG_ENV_SIZE / 1024, kernel_size / 1024, rootfs_size / 1024,
             (kernel_size + rootfs_size) / 1024, kernel_off);
     env_set("mtds", mtds);
     sprintf(mtdparts, "%s:%s", mtdids ? mtdids : "", mtds);
