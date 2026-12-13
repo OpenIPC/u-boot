@@ -9,8 +9,11 @@ The tree is **mainline U-Boot v2022.10**, the same release as
 `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and `openipc-fullhan`,
 plus:
 
-- the OpenIPC boot layer, carried over from `openipc-fullhan`
-  (`common/openipc.c` is the same file);
+- the OpenIPC boot layer, which is not on this branch: `build.sh` lays
+  `shared/` from the `openipc` branch over the tree (`common/openipc.c`,
+  `include/openipc.h`, `include/configs/openipc-common.h`,
+  `openipc/common.config`, all in `.gitignore`), and Grain Media's
+  parameters for it are in `include/configs/grainmedia.h` and `gm8126.h`;
 - the Grain Media support, written from the GM8136 SDK's U-Boot 2013.01,
   nsboot and Linux 3.3, and from Longse GM8136S camera dumps;
 - the SDK's **nsboot**, the first stage, as source in
@@ -22,9 +25,9 @@ CI and user docs live on the `openipc` branch:
 
 - `.github/workflows/ci.yml` only calls `build-grainmedia.yml@openipc`.
 - `git show origin/openipc:CLAUDE.md` covers the workflow invariants.
-- `git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
-  (default environment, `common/openipc.c`, env compatibility). It applies
-  here unchanged.
+- `git show origin/openipc:shared/README.md` covers the OpenIPC layer
+  (default environment, `common/openipc.c`, env compatibility). A change
+  to it is made there, once, for every family.
 
 Adding or dropping a SoC needs both branches:
 
@@ -97,10 +100,10 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | SoC: clocks, timer, watchdog reset, DRAM size | `arch/arm/mach-grainmedia/` (`ARCH_GRAINMEDIA`; register map in `include/mach/grainmedia.h`) |
 | Board: GMAC clocks, pins and PHY reset, SD0, `mem=`/`gmmem=`, `misc_init_r` → `openipc_helper()` | `board/grainmedia/grainmedia/` |
 | nsboot, the SDK's first stage | `board/grainmedia/nsboot/` (not built by U-Boot's make; `build.sh` builds it) |
-| Memory map, console, timer | `include/configs/grainmedia.h`, ending in `#include "openipc-common.h"` |
+| Memory map, console, timer, the OpenIPC layer's parameters | `include/configs/grainmedia.h` (`gm8126.h`), ending in `#include "openipc-common.h"` |
 | Flash controller (FTSPI020), non-DM | `drivers/spi/ftspi020.c` (`FTSPI020`): takes spi-mem operations whole, so the mainline spi-nor layer drives the flash |
 | Ethernet (FTGMAC100), non-DM | `drivers/net/ftgmac100_nodm.c` (`FTGMAC100_NODM`): mainline's driver from before its DM conversion |
-| OpenIPC boot layer | `common/openipc.c`, `include/openipc.h`, `include/configs/openipc-common.h` (Grain Media values, same env commands) |
+| OpenIPC boot layer | laid over the tree by `build.sh` from `shared/` on the `openipc` branch |
 | Image layout, the build | `openipc/`, `build.sh` |
 
 **Patched mainline files**, each small:
