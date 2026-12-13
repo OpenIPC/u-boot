@@ -32,6 +32,12 @@
 /* The SPI NOR's MTD name in the AX620E kernel (its devicetree's label) */
 #define OPENIPC_SFC			"spi_nor.0"
 
+#define OPENIPC_VENDOR			"axera"
+#ifdef __has_include
+#if !__has_include("openipc-common.h")
+#error "openipc-common.h is the shared OpenIPC layer: build with build.sh, which lays it over the tree"
+#endif
+#endif
 #include "openipc-common.h"
 
 #endif
