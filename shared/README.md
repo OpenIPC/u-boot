@@ -143,6 +143,17 @@ whose 3.0 kernel has no pstore ramoops); U-Boot names them on the command
 line, and the firmware's `load_xiongmai` stops the zone there
 (OpenIPC/firmware#3224).
 
+`openipc-allwinner` came ninth (OpenIPC/u-boot#339), its parameters in
+`include/configs/openipc-sunxi.h`, among them `OPENIPC_UBFILE` from the SoC
+model, since V831 and V833 share their `PRODUCT_SOC`. Its 8 images (NOR
+and SD card for V3s, V831, V833 and V851s) build; `common/Makefile` keeps
+`openipc.o` out of the SPL, as on Ingenic and SigmaStar. The default
+environments differ only where a fix arrives. In qemu-bench, v831 and
+v833 fetch OpenIPC's release onto an empty NOR and boot it to the login,
+and v851s boots it from the flash; an environment the earlier build saved
+gets the retired commands replaced and keeps the rest; altbootcmd looks
+for both recovery scripts and boots the failsafe, which gets its address.
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -151,7 +162,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other four families (Rockchip's two branches counted once). Nothing was
+Not built: the other three families (Rockchip's two branches counted once). Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
