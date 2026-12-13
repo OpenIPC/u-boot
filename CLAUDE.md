@@ -260,10 +260,14 @@ that only reports it).
 ## Things to keep
 
 - `mem=` stays the first kernel argument, as on the other OpenIPC targets.
-- The boot counter is the DRAM word at `0x01F20000`, DDR + 0x1f20000 as on
-  the other families. The kernel has no device tree to name it, so
-  OpenIPC's `bootcount-clear` does not clear it: after two boots the boot
-  limit boots with `failsafe`.
+- The boot counter is the DDR's last page, and on GM8126 32 KiB of ramoops
+  below it (`arch/arm/mach-grainmedia/keep.c`). U-Boot relocates below
+  them, appends `bootcount=0x<addr>` at bootm and leaves `mem=` alone: the
+  kernels keep off them themselves. GM8135/GM8136's Linux 3.3 reserves the
+  page `bootcount=` names (OpenIPC/linux#492; it does not boot with a
+  `mem=` that is not a whole MiB, and has no pstore ramoops); GM8126's
+  tree reserves `ramoops@7ff7000` and `bootcount@7fff000`
+  (OpenIPC/linux#493). OpenIPC's `openipc-failsafe` clears the counter.
 - The environment is at 0x40000, 64 KiB, as OpenIPC/firmware's
   `fw_env.config` has it.
 - nsboot's first commit stays the SDK's sources as they ship: changes go

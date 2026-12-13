@@ -31,9 +31,8 @@ CONFIG_HUSH_PARSER=y
 CONFIG_CMDLINE_EDITING=y
 CONFIG_AUTO_COMPLETE=y
 
-# The boot counter (the shared layer's openipc/common.config turns it on):
-# DRAM + 0x1f20000, as on the other targets
-CONFIG_SYS_BOOTCOUNT_ADDR=0x01F20000
+# Unused, BOOTCOUNT_GENERIC needs one: the counter is past mem= (mach-grainmedia/keep.c)
+CONFIG_SYS_BOOTCOUNT_ADDR=0x07FFF000
 CONFIG_OF_LIBFDT=y
 
 # SPI NOR on the FTSPI020 through the spi-nor layer, and the environment
