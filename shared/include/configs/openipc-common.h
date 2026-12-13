@@ -48,7 +48,10 @@
  * (OPENIPC_SPI_NOR, OPENIPC_SPI_NAND or OPENIPC_MMC):
  *
  *   SPI NOR: the layout every OpenIPC NOR camera shares; the boot
- *     partition ends at CONFIG_ENV_OFFSET, ubwrite's limit.
+ *     partition ends at OPENIPC_ENV_OFFSET, ubwrite's limit.
+ *     OPENIPC_ENV_OFFSET  the environment's offset; a build that keeps
+ *                         none in flash (one started from RAM) still
+ *                         knows where it is       CONFIG_ENV_OFFSET, else 0x40000
  *     OPENIPC_KERNADDR                          0x50000
  *     OPENIPC_ROOTADDR_LITE, _ULTIMATE          0x250000, 0x350000
  *     OPENIPC_MTDPARTS                          the list below
@@ -177,6 +180,13 @@
  * whose boot partition is not 256 KiB gives its own -- as literals: they
  * are spelled into the default environment.
  */
+#ifndef OPENIPC_ENV_OFFSET
+#ifdef CONFIG_ENV_OFFSET
+#define OPENIPC_ENV_OFFSET	CONFIG_ENV_OFFSET
+#else
+#define OPENIPC_ENV_OFFSET	0x40000
+#endif
+#endif
 #ifndef OPENIPC_KERNADDR
 #define OPENIPC_KERNADDR	0x50000
 #endif
@@ -507,7 +517,7 @@
 #define OPENIPC_ROOTFS_TYPE "squashfs"
 /* ubwrite keeps to the boot partition: the environment after it stays */
 #ifndef OPENIPC_UBWRITE
-#define OPENIPC_UBWRITE "if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(CONFIG_ENV_OFFSET) "; then sf probe 0 && sf erase 0x0 " __stringify(CONFIG_ENV_OFFSET) " && sf write ${baseaddr} 0x0 ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
+#define OPENIPC_UBWRITE "if itest ${filesize} -gt 0 && itest ${filesize} -le " __stringify(OPENIPC_ENV_OFFSET) "; then sf probe 0 && sf erase 0x0 " __stringify(OPENIPC_ENV_OFFSET) " && sf write ${baseaddr} 0x0 ${filesize}; else echo ubwrite: ${filesize} bytes do not fit the boot partition, nothing written; fi"
 #endif
 
 /*
