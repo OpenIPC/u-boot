@@ -171,6 +171,22 @@ below it on GM8126; `mem=` is left alone and the kernels reserve them
 (OpenIPC/linux#492, #493), since GM8135/GM8136's Linux 3.3 boots only with
 a `mem=` in whole MiB (OpenIPC/firmware#3239).
 
+`openipc-axera` came eleventh (OpenIPC/u-boot#343), its parameters in
+`include/configs/ax620e.h`, `ax620u.h` and `ax630c.h` (NOR, SPI NAND and
+eMMC). Its own `fwglued` stays on the branch, in `board/axera/ax620u`: the
+AX620U's `OPENIPC_UBWRITE` runs it to split an update into its first stage
+and U-Boot, and `OPENIPC_RETIRED_EXTRA` retires the `ubwrite` it had before.
+Its 5 images build; the AX620U drops what the AX620E already goes without
+for room. The default environments differ only where a fix arrives, the
+AX620E's NOR list gaining the `firmware` partition. In qemu-bench, ax620e
+and ax620u fetch OpenIPC's release onto an empty flash and boot it to the
+login, and ax630c boots its SD image; an environment the earlier build
+saved gets the retired commands replaced and keeps the rest; altbootcmd
+boots the failsafe, which gets its address; `run ub` on the AX620U writes
+both stages and the new image starts. Its boot counter is the last page of
+Linux's memory, reserved by U-Boot in the tree it hands the kernel, with
+ramoops below it where that tree has none (OpenIPC/firmware#3241).
+
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
 branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
@@ -179,7 +195,7 @@ the scan, the retired commands' replacement, the checked NOR and NAND
 writes, SD recovery on NAND, the recovery script past the boot limit, a
 missing server's cost, and the network console.
 
-Not built: the other two families (Rockchip's two branches counted once). Nothing was
+Not built: the other family (Rockchip's two branches counted once). Nothing was
 run on a camera.
 
 What the unified files bring to a family that lacked it:
