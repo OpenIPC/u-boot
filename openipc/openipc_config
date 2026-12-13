@@ -48,9 +48,8 @@ CONFIG_AUTO_COMPLETE=y
 # CONFIG_DISTRO_DEFAULTS is not set
 # CONFIG_USE_PREBOOT is not set
 
-# The boot counter (the shared layer's openipc/common.config turns it on):
-# DRAM + 0x1f20000, as on the other targets
-CONFIG_SYS_BOOTCOUNT_ADDR=0x41F20000
+# Unused, BOOTCOUNT_GENERIC needs one: the counter is past mem= (board/sunxi/openipc.c)
+CONFIG_SYS_BOOTCOUNT_ADDR=0x43FFF000
 # CONFIG_FIT is not set
 
 # Kernels boot with the vendor device tree U-Boot carries (board/sunxi)
