@@ -183,7 +183,9 @@ and ax620u fetch OpenIPC's release onto an empty flash and boot it to the
 login, and ax630c boots its SD image; an environment the earlier build
 saved gets the retired commands replaced and keeps the rest; altbootcmd
 boots the failsafe, which gets its address; `run ub` on the AX620U writes
-both stages and the new image starts.
+both stages and the new image starts. Its boot counter is the last page of
+Linux's memory, reserved by U-Boot in the tree it hands the kernel, with
+ramoops below it where that tree has none (OpenIPC/firmware#3241).
 
 The other families still build from their own copies. The files were also
 laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
