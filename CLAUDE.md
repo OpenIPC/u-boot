@@ -28,6 +28,22 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 (default environment, `common/openipc.c`, env compatibility, the NOR and
 NAND layouts); it applies here unchanged.
 
+## Boot counter and ramoops
+
+`board/rockchip/rv11xx/keep.c`. The counter is the last page of Linux's
+memory (`osmem`, `mem=`), all of the DRAM by default (`rv11xx_osmem()`);
+`board_get_usable_ram_top()` keeps U-Boot 36 KiB below the top
+(`keep.h`), so it never relocates over it. Every kernel takes its device
+tree from U-Boot (a multi-file uImage on NOR, a FIT on NAND), and
+`ft_board_setup()` reserves the page there as `bootcount@<addr>`, which
+OpenIPC's `bootcount-clear` finds. Below it, where the kernel's tree has
+no ramoops node (RV1106/RV1103/RV1103B), 32 KiB for ramoops
+(`ramoops@<addr>`); the RV1126's tree has `ramoops@8000000` (1 MiB). Either
+way U-Boot sets record, console and pmsg to 4 KiB, as on the other
+families. Both regions are mapped, not `no-map`: a `no-map` region at the
+end of lowmem makes ARM end lowmem 2 MiB short. On the RV1126,
+`ft_board_setup()` also reserves OP-TEE's memory (NAND, no-map).
+
 ## Relationship to mainline
 
 ```sh
