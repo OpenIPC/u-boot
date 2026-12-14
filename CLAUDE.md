@@ -28,6 +28,20 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 (default environment, `common/openipc.c`, env compatibility, the NOR and
 NAND layouts); it applies here unchanged.
 
+## SPI NOR parts not in the table
+
+`spi-nor-core.c` (`CONFIG_OPENIPC`): a JEDEC ID that `spi-nor-ids.c` (or its
+vendor options) does not list gets a generic entry, `jedec-<id>`: SFDP sizes
+it (`SPI_FLASH_SFDP_SUPPORT`), its density accepted when a power of two from
+64 KiB to 256 MiB, else the ID's capacity byte (0x10-0x1c: 2^n, 0x20-0x22:
+64-256 MiB) with 64 KiB sectors and 4 KiB erase; neither, and the probe fails.
+Reads stay on one line whatever SFDP or the tree offers. `spi-nor-tiny.c`
+(SPL) takes any ID, sized by the capacity byte up to 16 MiB (else 16 MiB),
+plain READ: it only reads u-boot.itb near the start. qemu-bench: zb25vq64,
+p25q64h (capacity byte), is25wp256, w25q512jv (SFDP; its m25p80 gives RDSFDP
+one dummy byte where the SFC model sends eight, so SFDP only parses with
+that fixed), sst25vf016b (refused).
+
 ## Boot counter and ramoops
 
 `board/rockchip/rv11xx/keep.c`. The counter is the last page of Linux's
