@@ -14,8 +14,16 @@ SECTIONS
 		ddr_training_ctl.o (.text)
 		ddr_training_boot.o (.text)
 		ddr_training_custom.o (.text)
+		chip.o (.text)
+		timer.o (.text)
+		lowlevel_init_v300.o (.text)
+		reg_init.o (.text)
+		__uart_stage_end = .;
+		uart.o (.text)
+		*(.text.hi3536e)
 		*(.text)
 	}
+	ASSERT(__uart_stage_end - ADDR(.text) <= 0x5000, "first stage past 0x5000: a 0x5000-byte BootROM UART load would cut it")
 	__text_end = .;
 
 	. = ALIGN(4);
