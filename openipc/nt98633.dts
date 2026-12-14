@@ -76,7 +76,7 @@
 		#size-cells = <2>;
 
 		media {
-			reg = <0x0 0x0 0x0 0x57600000 0x0 0x28a00000>;
+			reg = <0x0 0x0 0x0 0x57600000 0x0 0x289f7000>;
 		};
 	};
 
@@ -202,5 +202,28 @@
 		BIN_NAME = "FW98633A";
 		EMBMEM = "EMBMEM_SPINAND";
 		NVT_LINUX_SMP = "NVT_LINUX_SMP_ON";
+	};
+};
+
+/*
+ * The last 36 KiB of the DDR, past Linux and the media pool: 32 KiB for
+ * the kernel's ramoops, then U-Boot's boot counter, which the kernel
+ * never maps. U-Boot moves both to the end of the DDR it finds, or drops
+ * them where ${osmem} reaches them (arch/arm/mach-novatek/keep.c).
+ */
+/ {
+	reserved-memory {
+		ramoops@7fff7000 {
+			compatible = "ramoops";
+			reg = <0x0 0x7fff7000 0x0 0x8000>;
+			record-size = <0x1000>;
+			console-size = <0x1000>;
+			pmsg-size = <0x1000>;
+		};
+
+		bootcount@7ffff000 {
+			reg = <0x0 0x7ffff000 0x0 0x1000>;
+			no-map;
+		};
 	};
 };

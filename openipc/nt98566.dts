@@ -24,7 +24,7 @@
 
 	hdal-memory {
 		media {
-			reg = <0x3200000 0x4e00000>;
+			reg = <0x3200000 0x4df7000>;
 		};
 	};
 
@@ -36,5 +36,32 @@
 	nvt_info {
 		BIN_NAME = "FW98566A";
 		BIN_NAME_T = "FW98566T";
+	};
+};
+
+/*
+ * The last 36 KiB of the DDR, past Linux and the media pool: 32 KiB for
+ * the kernel's ramoops, then U-Boot's boot counter, which the kernel
+ * never maps. U-Boot moves both to the end of the DDR it finds, or drops
+ * them where ${osmem} reaches them (arch/arm/mach-novatek/keep.c).
+ */
+/ {
+	reserved-memory {
+		#address-cells = <0x01>;
+		#size-cells = <0x01>;
+		ranges;
+
+		ramoops@7ff7000 {
+			compatible = "ramoops";
+			reg = <0x7ff7000 0x8000>;
+			record-size = <0x1000>;
+			console-size = <0x1000>;
+			pmsg-size = <0x1000>;
+		};
+
+		bootcount@7fff000 {
+			reg = <0x7fff000 0x1000>;
+			no-map;
+		};
 	};
 };

@@ -307,11 +307,10 @@ ulong nvt_osmem(void)
  * past ${osmem} is reserved. lmb refuses a reservation that overlaps one
  * it has (U-Boot's own, up to the end of DDR), so only the gaps are.
  */
-void board_lmb_reserve(struct lmb *lmb)
+static void nvt_lmb_reserve_gaps(struct lmb *lmb, phys_addr_t lo,
+				 phys_addr_t hi)
 {
 	struct lmb_property rsv[8];
-	phys_addr_t lo = NVT_DDR_BASE + nvt_osmem();
-	phys_addr_t hi = NVT_DDR_BASE + gd->ram_size;
 	unsigned long i, n = min_t(unsigned long, lmb->reserved.cnt,
 				   ARRAY_SIZE(rsv));
 
@@ -329,6 +328,12 @@ void board_lmb_reserve(struct lmb *lmb)
 	}
 	if (lo < hi)
 		lmb_reserve(lmb, lo, hi - lo);
+}
+
+void board_lmb_reserve(struct lmb *lmb)
+{
+	nvt_keep_lmb_reserve(lmb, NVT_DDR_BASE + nvt_osmem(),
+			     NVT_DDR_BASE + gd->ram_size, nvt_lmb_reserve_gaps);
 }
 
 /*

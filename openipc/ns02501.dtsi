@@ -1134,7 +1134,7 @@
 		#size-cells = <0x01>;
 
 		media {
-			reg = <0x00 0x2400000 0xdc00000>;
+			reg = <0x00 0x2400000 0xdbf7000>;
 		};
 
 		cfgs {

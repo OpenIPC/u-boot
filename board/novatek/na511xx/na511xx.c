@@ -117,8 +117,8 @@ static void nvt_lmb_reserve_gaps(struct lmb *lmb, phys_addr_t lo,
  */
 void board_lmb_reserve(struct lmb *lmb)
 {
-	nvt_lmb_reserve_gaps(lmb, NVT_DDR_BASE + nvt_osmem(),
-			     NVT_DDR_BASE + gd->ram_size);
+	nvt_keep_lmb_reserve(lmb, NVT_DDR_BASE + nvt_osmem(),
+			     NVT_DDR_BASE + gd->ram_size, nvt_lmb_reserve_gaps);
 }
 
 /* Write a <base size> reg in the cells of the node's parent */

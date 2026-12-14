@@ -24,6 +24,10 @@ const void *nvt_loader_fdt(void);
 #define NVT_KEEP_RAMOOPS_SIZE	0x8000
 phys_addr_t nvt_keep_base(void);
 int nvt_keep_fdt(void *blob);
+struct lmb;
+/* reserve(lo..hi) but where ${fdtaddr}'s tree has the two nodes */
+void nvt_keep_lmb_reserve(struct lmb *lmb, phys_addr_t lo, phys_addr_t hi,
+			  void (*reserve)(struct lmb *, phys_addr_t, phys_addr_t));
 /* What Linux gets of the DDR (mem=), the board's */
 ulong nvt_osmem(void);
 /* Where the media pool after ${osmem} ends: at the kept block, past Linux */

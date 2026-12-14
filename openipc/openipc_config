@@ -34,7 +34,8 @@ CONFIG_CMDLINE_EDITING=y
 CONFIG_AUTO_COMPLETE=y
 
 # The boot counter (the shared layer's openipc/common.config turns it on)
-# is in the kept block at the end of the DDR (arch/arm/mach-novatek/keep.c);
+# is in the kept block at the end of the DDR (arch/arm/mach-novatek/keep.c,
+# /reserved-memory/bootcount@<addr> in the kernel's tree);
 # the generic driver needs an address all the same
 CONFIG_SYS_BOOTCOUNT_ADDR=0x01F20000
 
