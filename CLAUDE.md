@@ -33,6 +33,19 @@ Adding or dropping a SoC needs both branches:
   the table in `README.md`;
 - there: `build-fullhan.yml`'s matrices and the README.
 
+## SPI NOR parts not in the table
+
+`drivers/mtd/spi/spi-nor-core.c` (`CONFIG_OPENIPC`): a JEDEC ID that
+`spi-nor-ids.c` (or its vendor options) does not list gets a generic entry,
+`jedec-<id>`, sized by its SFDP (`SPI_FLASH_SFDP_SUPPORT`; density accepted
+when a power of two from 64 KiB to 256 MiB), else by the ID's capacity byte
+(0x10-0x1c: 2^n, 0x20-0x22: 64-256 MiB), with 64 KiB sectors and 4 KiB
+erase; neither, and the probe fails. It reads on one line whatever SFDP
+offers. `spi-nor-tiny.c` (an SPL that loads from NOR) takes any ID, sized
+by the capacity byte up to 16 MiB. The same change is on openipc-rockchip.
+The V200/V210 builds leave SFDP off (no room): there an unknown part is
+sized by its capacity byte only.
+
 ## Targets
 
 | Image (`<soc>`) | Target | Generation | CPU | DDR |
