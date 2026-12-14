@@ -6,12 +6,12 @@
 #include <cpu_func.h>
 #include <env.h>
 #include <fdt_support.h>
-#include <malloc.h>
 #include <asm/cache.h>
 #include <asm/global_data.h>
 #include <asm/io.h>
 #include <asm/arch/hardware.h>
 #include <linux/libfdt.h>
+#include <linux/sizes.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -57,29 +57,114 @@ ulong bootcount_load(void)
 	return v & 0xffff;
 }
 
-/* The kernel's command line names both: /chosen/bootargs, once */
+/* The child of /reserved-memory named <base> or <base>@<anything> */
+static int nvt_keep_find(void *blob, int parent, const char *base)
+{
+	size_t len = strlen(base);
+	const char *name;
+	int node;
+
+	fdt_for_each_subnode(node, blob, parent) {
+		name = fdt_get_name(blob, node, NULL);
+		if (name && !strncmp(name, base, len) &&
+		    (name[len] == '@' || !name[len]))
+			return node;
+	}
+	return -FDT_ERR_NOTFOUND;
+}
+
+/* The node at <addr>, <size>: moved there (name and reg), or added */
+static int nvt_keep_node(void *blob, int parent, const char *base,
+			 phys_addr_t addr, u32 size, bool *added)
+{
+	int na = fdt_address_cells(blob, parent);
+	int ns = fdt_size_cells(blob, parent);
+	fdt32_t reg[4], *p = reg;
+	char name[32];
+	int node, ret;
+
+	if (na < 1 || na > 2 || ns < 1 || ns > 2)
+		return -FDT_ERR_BADNCELLS;
+	snprintf(name, sizeof(name), "%s@%llx", base, (unsigned long long)addr);
+	node = nvt_keep_find(blob, parent, base);
+	*added = node < 0;
+	if (node < 0)
+		node = fdt_add_subnode(blob, parent, name);
+	else if (strcmp(fdt_get_name(blob, node, NULL), name)) {
+		ret = fdt_set_name(blob, node, name);
+		if (ret)
+			return ret;
+	}
+	if (node < 0)
+		return node;
+	if (na == 2)
+		*p++ = cpu_to_fdt32(upper_32_bits(addr));
+	*p++ = cpu_to_fdt32(lower_32_bits(addr));
+	if (ns == 2)
+		*p++ = 0;
+	*p++ = cpu_to_fdt32(size);
+	ret = fdt_setprop(blob, node, "reg", reg, (p - reg) * sizeof(*reg));
+	return ret ?: node;
+}
+
+/*
+ * The trees reserve the block in /reserved-memory at the end of the DDR
+ * they describe: ramoops@<addr> (the kernel's pstore takes it) and
+ * bootcount@<addr> (no-map: the kernel never touches the counter, and
+ * bootcount-clear finds it by the name). Here they follow this board's
+ * DDR (NT98321 measures it; the trees of the NA51103 loaders have
+ * neither node, and get both). Where ${osmem} reaches the block there
+ * is no counter, and both nodes go.
+ */
 int nvt_keep_fdt(void *blob)
 {
 	phys_addr_t k = nvt_keep();
-	const char *cur;
-	char *args;
-	int node, len, n, ret;
+	int parent, node, ret;
+	bool added;
 
-	if (!k)
+	parent = fdt_path_offset(blob, "/reserved-memory");
+	if (!k) {
+		while (parent >= 0 &&
+		       ((node = nvt_keep_find(blob, parent, "ramoops")) >= 0 ||
+			(node = nvt_keep_find(blob, parent, "bootcount")) >= 0)) {
+			ret = fdt_del_node(blob, node);
+			if (ret)
+				return ret;
+			parent = fdt_path_offset(blob, "/reserved-memory");
+		}
 		return 0;
-	node = fdt_path_offset(blob, "/chosen");
-	cur = node >= 0 ? fdt_getprop(blob, node, "bootargs", &len) : NULL;
-	if (!cur || len <= 0 || strnlen(cur, len) != len - 1 ||
-	    strstr(cur, "bootcount="))
-		return 0;
-	args = malloc(len + 96);
-	if (!args)
-		return -FDT_ERR_NOSPACE;
-	n = snprintf(args, len + 96,
-		     "%s bootcount=0x%llx ramoops.mem_address=0x%llx ramoops.mem_size=0x%x",
-		     cur, (unsigned long long)k + NVT_KEEP_RAMOOPS_SIZE,
-		     (unsigned long long)k, NVT_KEEP_RAMOOPS_SIZE);
-	ret = n < len + 96 ? fdt_setprop_string(blob, node, "bootargs", args) : 0;
-	free(args);
-	return ret;
+	}
+	if (parent < 0) {
+		parent = fdt_add_subnode(blob, 0, "reserved-memory");
+		if (parent < 0)
+			return parent;
+		ret = fdt_setprop_u32(blob, parent, "#address-cells",
+				      fdt_address_cells(blob, 0)) ?:
+		      fdt_setprop_u32(blob, parent, "#size-cells",
+				      fdt_size_cells(blob, 0)) ?:
+		      fdt_setprop_empty(blob, parent, "ranges");
+		if (ret)
+			return ret;
+	}
+
+	node = nvt_keep_node(blob, parent, "ramoops", k, NVT_KEEP_RAMOOPS_SIZE,
+			     &added);
+	if (node < 0)
+		return node;
+	/* 4 KiB records: dumps, the console, pmsg (the firmware's log) */
+	if (added) {
+		ret = fdt_setprop_string(blob, node, "compatible", "ramoops") ?:
+		      fdt_setprop_u32(blob, node, "record-size", SZ_4K) ?:
+		      fdt_setprop_u32(blob, node, "console-size", SZ_4K) ?:
+		      fdt_setprop_u32(blob, node, "pmsg-size", SZ_4K);
+		if (ret)
+			return ret;
+	}
+
+	parent = fdt_path_offset(blob, "/reserved-memory");
+	node = nvt_keep_node(blob, parent, "bootcount",
+			     k + NVT_KEEP_RAMOOPS_SIZE, SZ_4K, &added);
+	if (node < 0)
+		return node;
+	return added ? fdt_setprop_empty(blob, node, "no-map") : 0;
 }
