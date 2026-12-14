@@ -43,6 +43,13 @@
  *                                                       PHYS_SDRAM_1_SIZE
  *   OPENIPC_STALE_MTDIDS  a saved mtdids value of an earlier U-Boot that
  *                         the kernel no longer knows; replaced at boot
+ *   OPENIPC_FLASH_READ_HZ  the SPI flash read clock's cap, whatever the
+ *                         device tree or a chip table allows        50000000
+ *   OPENIPC_FLASH_WRITE_HZ  the cap for everything else: program, erase,
+ *                         status and ID                             25000000
+ *   OPENIPC_FLASH_WIDTH   data lines a read may use: 1, or 2 for dual output
+ *                         (0x3B) where the chip and controller have it and a
+ *                         read compares equal; never quad               1
  *
  * The medium is where the environment is, unless the header names one
  * (OPENIPC_SPI_NOR, OPENIPC_SPI_NAND or OPENIPC_MMC):
@@ -154,6 +161,16 @@
  * before altbootcmd runs in bootcmd's place. 0 where the counter cannot
  * work, which U-Boot takes for no limit.
  */
+#ifndef OPENIPC_FLASH_READ_HZ
+#define OPENIPC_FLASH_READ_HZ	50000000
+#endif
+#ifndef OPENIPC_FLASH_WRITE_HZ
+#define OPENIPC_FLASH_WRITE_HZ	25000000
+#endif
+#ifndef OPENIPC_FLASH_WIDTH
+#define OPENIPC_FLASH_WIDTH	1
+#endif
+
 #ifndef OPENIPC_BOOTLIMIT
 #define OPENIPC_BOOTLIMIT 2
 #endif
