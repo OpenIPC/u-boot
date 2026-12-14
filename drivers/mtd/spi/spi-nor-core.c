@@ -1361,6 +1361,40 @@ static int stm_is_unlocked(struct spi_nor *nor, loff_t ofs, uint64_t len)
 }
 #endif /* CONFIG_SPI_FLASH_STMICRO */
 
+#ifdef CONFIG_OPENIPC
+/* A part not in the table: sized by its capacity byte, unless SFDP says */
+static struct flash_info spi_nor_generic;
+static char spi_nor_generic_name[16];
+
+static const struct flash_info *spi_nor_generic_info(struct spi_nor *nor,
+						     const u8 *id)
+{
+	struct flash_info *info = &spi_nor_generic;
+	u8 cap = id[2];
+	u64 size = 0;
+
+	if (cap >= 0x14 && cap <= 0x1c)
+		size = 1ULL << cap;
+	else if (cap >= 0x20 && cap <= 0x22)
+		size = 1ULL << (cap - 6);
+	snprintf(spi_nor_generic_name, sizeof(spi_nor_generic_name),
+		 "jedec-%02x%02x%02x", id[0], id[1], id[2]);
+	memset(info, 0, sizeof(*info));
+	info->name = spi_nor_generic_name;
+	memcpy(info->id, id, 3);
+	info->id_len = 3;
+	info->sector_size = SZ_64K;
+	info->n_sectors = size >> 16;
+	info->page_size = 256;
+	info->flags = SECT_4K;
+	if (size > SZ_16M)
+		info->flags |= SPI_NOR_4B_OPCODES;
+	printf("SF: JEDEC id %02x%02x%02x is not in the table, probing it\n",
+	       id[0], id[1], id[2]);
+	return info;
+}
+#endif
+
 static const struct flash_info *spi_nor_read_id(struct spi_nor *nor)
 {
 	int			tmp;
@@ -1381,6 +1415,10 @@ static const struct flash_info *spi_nor_read_id(struct spi_nor *nor)
 		}
 	}
 
+#ifdef CONFIG_OPENIPC
+	if (memchr_inv(id, 0x00, 3) && memchr_inv(id, 0xff, 3))
+		return spi_nor_generic_info(nor, id);
+#endif
 	dev_err(nor->dev, "unrecognized JEDEC id bytes: %02x, %02x, %02x\n",
 		id[0], id[1], id[2]);
 	return ERR_PTR(-ENODEV);
@@ -2692,6 +2730,21 @@ static void spi_nor_default_init_fixups(struct spi_nor *nor)
 		nor->fixups->default_init(nor);
 }
 
+#ifdef CONFIG_OPENIPC
+#define spi_nor_is_generic(info)	((info) == &spi_nor_generic)
+/* What SFDP says is taken if U-Boot and the environment can live with it */
+static bool spi_nor_generic_sfdp_ok(struct spi_nor *nor, u64 size)
+{
+	u32 erase = nor->mtd.erasesize;
+
+	return size >= SZ_1M && size <= SZ_256M && !(size & (size - 1)) &&
+	       (!erase || (erase >= SZ_4K && erase <= SZ_64K && erase <= size));
+}
+#else
+#define spi_nor_is_generic(info)	false
+#define spi_nor_generic_sfdp_ok(nor, size)	true
+#endif
+
 static int spi_nor_init_params(struct spi_nor *nor,
 			       const struct flash_info *info,
 			       struct spi_nor_flash_parameter *params)
@@ -2801,17 +2854,25 @@ static int spi_nor_init_params(struct spi_nor *nor,
 	nor->addr_width = 0;
 	nor->mtd.erasesize = 0;
 	if ((info->flags & (SPI_NOR_DUAL_READ | SPI_NOR_QUAD_READ |
-	     SPI_NOR_OCTAL_DTR_READ)) &&
+	     SPI_NOR_OCTAL_DTR_READ) || spi_nor_is_generic(info)) &&
 	    !(info->flags & SPI_NOR_SKIP_SFDP)) {
 		struct spi_nor_flash_parameter sfdp_params;
 
 		memcpy(&sfdp_params, params, sizeof(sfdp_params));
-		if (spi_nor_parse_sfdp(nor, &sfdp_params)) {
+		if (spi_nor_parse_sfdp(nor, &sfdp_params) ||
+		    (spi_nor_is_generic(info) &&
+		     !spi_nor_generic_sfdp_ok(nor, sfdp_params.size))) {
 			nor->addr_width = 0;
 			nor->mtd.erasesize = 0;
 		} else {
 			memcpy(params, &sfdp_params, sizeof(*params));
+			if (spi_nor_is_generic(info))
+				printf("SF: sized by its SFDP\n");
 		}
+	}
+	if (spi_nor_is_generic(info) && !params->size) {
+		printf("SF: no SFDP and no size in the JEDEC id\n");
+		return -ENODEV;
 	}
 
 	spi_nor_post_sfdp_fixups(nor, params);
