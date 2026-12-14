@@ -187,16 +187,23 @@ both stages and the new image starts. Its boot counter is the last page of
 Linux's memory, reserved by U-Boot in the tree it hands the kernel, with
 ramoops below it where that tree has none (OpenIPC/firmware#3241).
 
-The other families still build from their own copies. The files were also
-laid over `openipc-rockchip` (rv1106, rv1126; NOR and NAND) and the rk35xx
-branch (rk3568, eMMC, mainline 2026.10), with the family parameters moved
-to the family's header: all build. In qemu-bench on hi3516cv300 and rv1106:
-the scan, the retired commands' replacement, the checked NOR and NAND
-writes, SD recovery on NAND, the recovery script past the boot limit, a
-missing server's cost, and the network console.
+Rockchip's two branches came last: `openipc-rockchip` (RV1106/RV1103,
+RV1103B, RV1126/RV1109; NOR and SPI NAND; OpenIPC/u-boot#348) and
+`openipc-rk35xx` (RK3568, RK3588; eMMC and SD, mainline 2026.10;
+OpenIPC/u-boot#349), their parameters in `include/configs/rv1106.h`,
+`rv1103b.h`, `rv1126.h` and `openipc_rk35xx.h`. Every target's `.config`
+is unchanged; the default environments differ only where a fix arrives,
+the NOR list gaining the `firmware` partition. In qemu-bench every RV11xx
+image passes the CI smoke test, and rv1106 (NOR, NAND) and rv1126 (NAND)
+fetch OpenIPC's release onto an empty flash and boot it to the login; an
+environment the earlier build saved gets the retired commands replaced
+and keeps the rest. The RK35xx images are built only: qemu-bench has no
+such machine. The boot counter is the last page of Linux's memory, of the
+first DRAM bank on RK35xx, reserved by U-Boot in the tree it hands the
+kernel (`no-map` on RK35xx, whose kernels have `STRICT_DEVMEM`), with
+ramoops below it where that tree has none (OpenIPC/firmware#3246).
 
-Not built: the other family (Rockchip's two branches counted once). Nothing was
-run on a camera.
+Every family builds with these files now. Nothing was run on a camera.
 
 What the unified files bring to a family that lacked it:
 
