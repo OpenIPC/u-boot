@@ -3,9 +3,10 @@
 # CONFIG_PRODUCT_SOC, then runs olddefconfig; a later line overrides an
 # earlier one.
 
-# The boot counter: DRAM + 0x1f20000, as on the other targets: between
-# U-Boot (2 MiB) and the kernel (0x2200000)
+# Unused, BOOTCOUNT_GENERIC needs one: the counter is the top of the first
+# bank (arch/arm/mach-rockchip/openipc.c), reserved in the kernel's tree
 CONFIG_SYS_BOOTCOUNT_ADDR=0x01F20000
+CONFIG_OF_BOARD_SETUP=y
 # board, soc and vendor are OpenIPC's (openipc-common.h), not mainline's
 # CONFIG_ENV_VARS_UBOOT_CONFIG is not set
 

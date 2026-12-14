@@ -298,8 +298,12 @@ phys_addr_t board_get_usable_ram_top(phys_size_t total_size)
 {
 	/* Make sure U-Boot only uses the space below the 4G address boundary */
 	u64 usable_top = min_t(u64, CFG_SYS_SDRAM_BASE + SDRAM_MAX_SIZE, SZ_4G);
+	u64 top = (gd->ram_top > usable_top) ? usable_top : gd->ram_top;
 
-	return (gd->ram_top > usable_top) ? usable_top : gd->ram_top;
+#ifdef OPENIPC_RK_KEEP_SIZE
+	top -= OPENIPC_RK_KEEP_SIZE;
+#endif
+	return top;
 }
 
 int dram_init_banksize(void)

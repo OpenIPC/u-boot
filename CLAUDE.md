@@ -142,6 +142,21 @@ rkusbboot output/u-boot-rk3588-usb471.bin output/u-boot-rk3588-usb472.bin
 That build keeps the environment off the board (`ENV_IS_NOWHERE` only, `arch/arm/mach-rockchip/openipc.c`).
 Never flash a lab board.
 
+## Boot counter and ramoops
+
+`arch/arm/mach-rockchip/openipc.c`. The counter is the last page of
+Linux's memory in the first DRAM bank, the one U-Boot runs in: `osmem`
+counts every bank and may reach past 4 GiB, so the page is the top of
+the first bank unless `osmem` ends lower. `board_get_usable_ram_top()`
+(`sdram.c`) keeps U-Boot `OPENIPC_RK_KEEP_SIZE` (36 KiB,
+`openipc_rk35xx.h`) below it. `ft_board_setup()` reserves the page in
+the kernel's tree as `bootcount@<addr>`, **no-map**: the kernels have
+`STRICT_DEVMEM`, which lets `devmem` (`bootcount-clear`) reach only
+memory that is not System RAM, and arm64 has no lowmem to lose. The
+tree's own ramoops (`ramoops@110000` on the RK3588) gets 4 KiB record,
+console and pmsg; a tree with none gets 32 KiB below the counter. Built
+only: qemu-bench has no RK35xx machine.
+
 ## Conventions
 
 - Commit subjects `<area>: <what changed>`; bodies say why and what was
