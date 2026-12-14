@@ -9,7 +9,8 @@ CONFIG_SYS_MALLOC_LEN=0x400000
 CONFIG_SYS_MALLOC_F_LEN=0x2000
 CONFIG_DEBUG_UART_BASE=0x20540000
 
-# DRAM + 0x1f20000, as on the other targets
+# Unused, BOOTCOUNT_GENERIC needs one: the counter is the top of Linux's
+# memory (board/rockchip/rv11xx/keep.c)
 CONFIG_SYS_BOOTCOUNT_ADDR=0x01F20000
 # The SPL: after init, its stack at 9 MiB and a 1 MiB simple heap below
 # it, for the FIT and LZMA buffers, clear of the SPL, the ATAGs, and
@@ -30,9 +31,7 @@ CONFIG_DM_RESET=y
 CONFIG_RESET_ROCKCHIP=y
 CONFIG_CMD_NET=y
 CONFIG_CMD_TFTPBOOT=y
-CONFIG_CMD_TFTPPUT=y
 CONFIG_CMD_DHCP=y
-CONFIG_CMD_PING=y
 CONFIG_NET_RANDOM_ETHADDR=y
 # The SD card, for recovery and srcmmc (common/openipc.c): the DW MMC at
 # 0x20d20000 and its pins; the SPL boots only from the flash it came from

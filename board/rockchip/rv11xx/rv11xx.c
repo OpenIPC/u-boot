@@ -18,6 +18,7 @@
 #include <asm/io.h>
 #include <linux/delay.h>
 #include <linux/sizes.h>
+#include "keep.h"
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -77,10 +78,14 @@ int dram_init(void)
 	return 0;
 }
 
-/* All of it: U-Boot relocates to its top (mainline's Rockchip SPL asks too) */
+/*
+ * All of it but the boot counter's block (keep.h): U-Boot relocates to its
+ * top (mainline's Rockchip SPL asks too)
+ */
 ulong board_get_usable_ram_top(ulong total_size)
 {
-	return gd->ram_base + gd->ram_size;
+	return gd->ram_base + gd->ram_size -
+	       (IS_ENABLED(CONFIG_OPENIPC) ? RV11XX_KEEP_SIZE : 0);
 }
 
 #if defined(CONFIG_SYS_NAND_SELF_INIT) && !defined(CONFIG_SPL_BUILD)
@@ -172,7 +177,7 @@ void board_lmb_reserve(struct lmb *lmb)
  * for exactly this range is made no-map too (fdtdec_add_reserved_memory()
  * leaves an existing one as it is). Failing here stops the boot.
  */
-int ft_board_setup(void *blob, struct bd_info *bd)
+static int rv1126_optee_fdt(void *blob)
 {
 	struct resource res;
 	struct fdt_memory optee;
@@ -206,6 +211,21 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 		}
 	}
 	return 0;
+}
+#endif
+
+#if defined(CONFIG_OF_BOARD_SETUP) && !defined(CONFIG_SPL_BUILD)
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	if (IS_ENABLED(CONFIG_OPENIPC) && rv11xx_keep_fdt(blob)) {
+		printf("bootcount: cannot reserve it in the kernel's devicetree\n");
+		return -1;
+	}
+#ifdef CONFIG_ROCKCHIP_RV1126
+	return rv1126_optee_fdt(blob);
+#else
+	return 0;
+#endif
 }
 #endif
 
