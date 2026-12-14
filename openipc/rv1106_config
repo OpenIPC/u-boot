@@ -30,9 +30,7 @@ CONFIG_DM_RESET=y
 CONFIG_RESET_ROCKCHIP=y
 CONFIG_CMD_NET=y
 CONFIG_CMD_TFTPBOOT=y
-CONFIG_CMD_TFTPPUT=y
 CONFIG_CMD_DHCP=y
-CONFIG_CMD_PING=y
 CONFIG_NET_RANDOM_ETHADDR=y
 # The SD card, for recovery and srcmmc (common/openipc.c): the DW MMC at
 # 0xffaa0000 and its pins; the SPL boots only from the flash it came from
