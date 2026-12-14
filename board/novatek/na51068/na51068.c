@@ -214,8 +214,8 @@ void board_lmb_reserve(struct lmb *lmb)
 				     nvt_disp_buf() + NVT_DISP_BUF_SIZE);
 #endif
 #endif
-	nvt_lmb_reserve_gaps(lmb, NVT_DDR_BASE + nvt_osmem(),
-			     NVT_DDR_BASE + gd->ram_size);
+	nvt_keep_lmb_reserve(lmb, NVT_DDR_BASE + nvt_osmem(),
+			     NVT_DDR_BASE + gd->ram_size, nvt_lmb_reserve_gaps);
 }
 
 #ifdef CONFIG_NVT_DDR_PROBE

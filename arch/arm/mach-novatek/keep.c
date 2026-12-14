@@ -6,6 +6,7 @@
 #include <cpu_func.h>
 #include <env.h>
 #include <fdt_support.h>
+#include <lmb.h>
 #include <asm/cache.h>
 #include <asm/global_data.h>
 #include <asm/io.h>
@@ -167,4 +168,33 @@ int nvt_keep_fdt(void *blob)
 	if (node < 0)
 		return node;
 	return added ? fdt_setprop_empty(blob, node, "no-map") : 0;
+}
+
+/*
+ * The board's reservation of lo..hi, past ${osmem}, without the range the
+ * tree bootm passes (${fdtaddr}) gives the two nodes: bootm reserves that
+ * tree's /reserved-memory after board_lmb_reserve(), and lmb refuses a
+ * reservation overlapping one it has ("ERROR: reserving fdt memory region
+ * failed", once a node, on every boot). A tree without them, or with them
+ * outside lo..hi, changes nothing.
+ */
+void nvt_keep_lmb_reserve(struct lmb *lmb, phys_addr_t lo, phys_addr_t hi,
+			  void (*reserve)(struct lmb *, phys_addr_t, phys_addr_t))
+{
+	void *fdt = (void *)env_get_hex("fdtaddr", 0);
+	struct fdt_resource r, b;
+	int parent, n1, n2;
+
+	parent = fdt && !fdt_check_header(fdt) ?
+		 fdt_path_offset(fdt, "/reserved-memory") : -1;
+	n1 = parent >= 0 ? nvt_keep_find(fdt, parent, "ramoops") : -1;
+	n2 = parent >= 0 ? nvt_keep_find(fdt, parent, "bootcount") : -1;
+	if (n1 < 0 || n2 < 0 || fdt_get_resource(fdt, n1, "reg", 0, &r) ||
+	    fdt_get_resource(fdt, n2, "reg", 0, &b) || b.start != r.end + 1 ||
+	    r.start < lo || b.end >= hi) {
+		reserve(lmb, lo, hi);
+		return;
+	}
+	reserve(lmb, lo, r.start);
+	reserve(lmb, b.end + 1, hi);
 }
