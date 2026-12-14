@@ -217,8 +217,10 @@ static int rv1126_optee_fdt(void *blob)
 #if defined(CONFIG_OF_BOARD_SETUP) && !defined(CONFIG_SPL_BUILD)
 int ft_board_setup(void *blob, struct bd_info *bd)
 {
-	if (IS_ENABLED(CONFIG_OPENIPC) && rv11xx_keep_fdt(blob))
+	if (IS_ENABLED(CONFIG_OPENIPC) && rv11xx_keep_fdt(blob)) {
+		printf("bootcount: cannot reserve it in the kernel's devicetree\n");
 		return -1;
+	}
 #ifdef CONFIG_ROCKCHIP_RV1126
 	return rv1126_optee_fdt(blob);
 #else

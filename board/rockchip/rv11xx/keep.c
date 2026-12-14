@@ -7,9 +7,11 @@
 
 #include <common.h>
 #include <bootcount.h>
+#include <cpu_func.h>
 #include <env.h>
 #include <fdtdec.h>
 #include <vsprintf.h>
+#include <asm/cache.h>
 #include <asm/global_data.h>
 #include <asm/io.h>
 #include <linux/libfdt.h>
@@ -31,8 +33,11 @@ static ulong rv11xx_bootcount_word(void)
 
 void bootcount_store(ulong a)
 {
-	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff),
-	       rv11xx_bootcount_word());
+	ulong w = rv11xx_bootcount_word();
+
+	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff), w);
+	flush_dcache_range(w & ~(ARCH_DMA_MINALIGN - 1),
+			   (w & ~(ARCH_DMA_MINALIGN - 1)) + ARCH_DMA_MINALIGN);
 }
 
 ulong bootcount_load(void)
