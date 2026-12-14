@@ -6,12 +6,18 @@
  * addresses from the OTP), so that a recovery over the network has its
  * MAC addresses.
  */
+#include <bootcount.h>
+#include <cpu_func.h>
 #include <env.h>
 #include <env_internal.h>
+#include <fdtdec.h>
 #include <init.h>
 #include <openipc.h>
 #include <vsprintf.h>
+#include <asm/cache.h>
 #include <asm/global_data.h>
+#include <asm/io.h>
+#include <linux/libfdt.h>
 #include <linux/sizes.h>
 
 DECLARE_GLOBAL_DATA_PTR;
@@ -72,3 +78,69 @@ enum env_location env_get_location(enum env_operation op, int prio)
 	return prio ? ENVL_UNKNOWN : ENVL_NOWHERE;
 }
 #endif
+
+/* The last page of Linux's memory in the first bank, U-Boot's */
+static ulong openipc_bootcount_word(void)
+{
+	const char *s = env_get("osmem");
+	char *end;
+	u64 mem = s ? ustrtoull(s, &end, 0) : 0;
+	u64 base = gd->dram[0].size ? gd->dram[0].start : gd->ram_base;
+	u64 top = gd->ram_base + gd->ram_size;
+
+	/* mem= counts from the first bank's start, past BL31's 2 MiB */
+	if (mem && base + mem < top)
+		top = base + mem;
+	return top - SZ_4K;
+}
+
+void bootcount_store(ulong a)
+{
+	ulong w = openipc_bootcount_word();
+
+	writel((CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000) | (a & 0xffff), w);
+	flush_dcache_range(w & ~(ARCH_DMA_MINALIGN - 1),
+			   (w & ~(ARCH_DMA_MINALIGN - 1)) + ARCH_DMA_MINALIGN);
+}
+
+ulong bootcount_load(void)
+{
+	u32 v = readl(openipc_bootcount_word());
+
+	if ((v & 0xffff0000) != (CONFIG_SYS_BOOTCOUNT_MAGIC & 0xffff0000))
+		return 0;
+	return v & 0xffff;
+}
+
+/* no-map: under STRICT_DEVMEM devmem reaches no System RAM */
+int ft_board_setup(void *blob, struct bd_info *bd)
+{
+	static const char *ramoops[] = { "ramoops" };
+	struct fdt_memory r = {
+		.start = openipc_bootcount_word() -
+			 (OPENIPC_RK_KEEP_SIZE - SZ_4K)
+	};
+	char path[48];
+	int off;
+
+	r.end = r.start + OPENIPC_RK_KEEP_SIZE - SZ_4K - 1;
+	off = fdt_node_offset_by_compatible(blob, -1, "ramoops");
+	if (off < 0 &&
+	    !fdtdec_add_reserved_memory(blob, "ramoops", &r, ramoops, 1, NULL, 0)) {
+		snprintf(path, sizeof(path), "/reserved-memory/ramoops@%llx",
+			 (unsigned long long)r.start);
+		off = fdt_path_offset(blob, path);
+	}
+	r.start = openipc_bootcount_word();
+	r.end = r.start + SZ_4K - 1;
+	if (off < 0 ||
+	    fdt_setprop_u32(blob, off, "record-size", SZ_4K) ||
+	    fdt_setprop_u32(blob, off, "console-size", SZ_4K) ||
+	    fdt_setprop_u32(blob, off, "pmsg-size", SZ_4K) ||
+	    fdtdec_add_reserved_memory(blob, "bootcount", &r, NULL, 0, NULL,
+				       FDTDEC_RESERVED_MEMORY_NO_MAP)) {
+		printf("bootcount: cannot reserve it in the kernel's devicetree\n");
+		return -1;
+	}
+	return 0;
+}

@@ -55,6 +55,15 @@
 #define OPENIPC_MMC_ROOT_PART		4
 #define OPENIPC_MMC_ROOT_BLK		0x18000
 
+/* Ramoops and the boot counter atop the first bank (mach-rockchip/openipc.c) */
+#define OPENIPC_RK_KEEP_SIZE		0x9000
+
+#define OPENIPC_VENDOR			"rockchip"
+#ifdef __has_include
+#if !__has_include("openipc-common.h")
+#error "openipc-common.h is the shared OpenIPC layer: build with build.sh, which lays it over the tree"
+#endif
+#endif
 #include "openipc-common.h"
 
 #endif

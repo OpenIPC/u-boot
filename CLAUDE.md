@@ -8,10 +8,14 @@ OpenIPC's U-Boot for Rockchip's NVR-class SoCs, the RK3588 and RK3568, for
 OpenIPC's NVR software (vigil). Unlike every other `openipc-*` branch,
 which are mainline v2022.10, the tree is **mainline v2026.10**, plus:
 
-- the OpenIPC boot layer, `common/openipc.c`, `include/openipc.h`,
-  `include/configs/openipc-common.h`, as `openipc-rockchip` has them, with
-  only what mainline renamed since v2022.10 changed (`git show bc7c6a8cd71`
-  lists it), and the boot logo's environment hunk of `openipc-hisilicon`;
+- the OpenIPC boot layer, which is not in this tree: `build.sh` lays
+  `shared/` from the `openipc` branch over it before building
+  (`common/openipc.c`, `include/openipc.h`, the default environment in
+  `include/configs/openipc-common.h` and `openipc/common.config`, appended
+  last; `OPENIPC_SHARED_REF` names another revision, `OPENIPC_SHARED` a
+  local `shared/` to take instead). Edit it there, not here; it builds on
+  both v2022.10 and this release. `include/configs/openipc_rk35xx.h`
+  holds its parameters (`OPENIPC_VENDOR`, the eMMC/SD layout, the console);
 - the RK3568 VOP2 and HDMI series under review on the U-Boot list (Dang
   Huynh's "Rockchip VOP2 support", reposted with fixes by Daniel Golle in
   July 2026, patchwork series 514476), as its authors' commits;
@@ -138,10 +142,25 @@ rkusbboot output/u-boot-rk3588-usb471.bin output/u-boot-rk3588-usb472.bin
 That build keeps the environment off the board (`ENV_IS_NOWHERE` only, `arch/arm/mach-rockchip/openipc.c`).
 Never flash a lab board.
 
+## Boot counter and ramoops
+
+`arch/arm/mach-rockchip/openipc.c`. The counter is the last page of
+Linux's memory in the first DRAM bank, the one U-Boot runs in: `osmem`
+counts every bank and may reach past 4 GiB, so the page is the top of
+the first bank unless `osmem` ends lower. `board_get_usable_ram_top()`
+(`sdram.c`) keeps U-Boot `OPENIPC_RK_KEEP_SIZE` (36 KiB,
+`openipc_rk35xx.h`) below it. `ft_board_setup()` reserves the page in
+the kernel's tree as `bootcount@<addr>`, **no-map**: the kernels have
+`STRICT_DEVMEM`, which lets `devmem` (`bootcount-clear`) reach only
+memory that is not System RAM, and arm64 has no lowmem to lose. The
+tree's own ramoops (`ramoops@110000` on the RK3588) gets 4 KiB record,
+console and pmsg; a tree with none gets 32 KiB below the counter. Built
+only: qemu-bench has no RK35xx machine.
+
 ## Conventions
 
 - Commit subjects `<area>: <what changed>`; bodies say why and what was
   checked (built, run where, or not run).
-- Keep `common/openipc.c` and `openipc-common.h` in step with
-  `openipc-rockchip`/`openipc-hisilicon`: renames for mainline only.
+- The OpenIPC layer is `shared/` on the `openipc` branch: change it
+  there, for every family, not in this tree.
 - Keep `CMD_LOADB` (loady) on.
