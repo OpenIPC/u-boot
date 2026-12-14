@@ -7,13 +7,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 OpenIPC's U-Boot for Rockchip's camera SoCs. The tree is **mainline U-Boot
 v2022.10**, the same release as the other `openipc-*` branches, plus:
 
-- the OpenIPC boot layer: `common/openipc.c` and `include/openipc.h` as
-  `openipc-axera` has them (the copy kept in step with `openipc-hisilicon`
-  that also drives mainline's SPI NAND, `CONFIG_MTD_SPI_NAND`);
-- `include/configs/openipc-common.h`, the OpenIPC default environment,
-  with the per-SoC values taken from `include/configs/<soc>.h`. It gained
-  `OPENIPC_CONSOLE` (the kernel's `console=`, `ttyS0,115200` unless the SoC
-  says otherwise);
+- the OpenIPC boot layer, which is not in this tree: `build.sh` lays
+  `shared/` from the `openipc` branch over it before building
+  (`common/openipc.c`, `include/openipc.h`, the default environment in
+  `include/configs/openipc-common.h` and `openipc/common.config`;
+  `OPENIPC_SHARED_REF` names another revision, `OPENIPC_SHARED` a local
+  `shared/` to take instead). Edit it there, not here. The SoC headers
+  `include/configs/<soc>.h` hold its parameters (`OPENIPC_VENDOR`,
+  `OPENIPC_CONSOLE`, `OPENIPC_SFC`, the NAND layout);
 - the SoC support under `arch/arm/mach-rockchip/<soc>/`,
   `board/rockchip/rv11xx/`, `arch/arm/dts/<soc>-openipc*.dts*`.
 
@@ -23,9 +24,25 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 | RV1103B / RV1106B (Cortex-A7, 64 MiB in package, peripherals from 0x20000000) | `rv1103b` (NOR and NAND images) | qemu-bench `-M rv1103b`: the same checks; **no silicon** |
 | RV1126 / RV1109 (4 / 2 Cortex-A7, DDR3 up to 2 GiB) | `rv1126`, `rv1109` (NOR and NAND images) | qemu-bench `-M rv1126`: SPL, U-Boot, env across reset, Ethernet, SD, recovery; **silicon**: the NAND image on an Ebaina EB-RV1126-BC-191 boots OpenIPC through OP-TEE (below) |
 
-`git show origin/openipc-hisilicon:CLAUDE.md` covers the OpenIPC layer
+`git show origin/openipc:shared/README.md` covers the OpenIPC layer
 (default environment, `common/openipc.c`, env compatibility, the NOR and
 NAND layouts); it applies here unchanged.
+
+## Boot counter and ramoops
+
+`board/rockchip/rv11xx/keep.c`. The counter is the last page of Linux's
+memory (`osmem`, `mem=`), all of the DRAM by default (`rv11xx_osmem()`);
+`board_get_usable_ram_top()` keeps U-Boot 36 KiB below the top
+(`keep.h`), so it never relocates over it. Every kernel takes its device
+tree from U-Boot (a multi-file uImage on NOR, a FIT on NAND), and
+`ft_board_setup()` reserves the page there as `bootcount@<addr>`, which
+OpenIPC's `bootcount-clear` finds. Below it, where the kernel's tree has
+no ramoops node (RV1106/RV1103/RV1103B), 32 KiB for ramoops
+(`ramoops@<addr>`); the RV1126's tree has `ramoops@8000000` (1 MiB). Either
+way U-Boot sets record, console and pmsg to 4 KiB, as on the other
+families. Both regions are mapped, not `no-map`: a `no-map` region at the
+end of lowmem makes ARM end lowmem 2 MiB short. On the RV1126,
+`ft_board_setup()` also reserves OP-TEE's memory (NAND, no-map).
 
 ## Relationship to mainline
 
@@ -118,7 +135,7 @@ dt_soc); only CONFIG_PRODUCT_SOC differs.
 As on `openipc-hisilicon`, `build.sh` assembles `.config` from
 `openipc/openipc_config`, `openipc/<soc>_config`, `openipc/nand_config`
 (NAND only), the device tree and `CONFIG_PRODUCT_SOC`, then runs
-`olddefconfig` and `make`. Binman needs swig, python3-dev, pyelftools and
+`olddefconfig` and `make`. The shared `openipc/common.config` goes last. Binman needs swig, python3-dev, pyelftools and
 `lzma_alone` (`lzma-alone` on Debian). The toolchain is
 `arm-linux-gnueabi-` (`CROSS_COMPILE`).
 
@@ -141,8 +158,8 @@ The image, written at flash 0, is the boot partition:
   loader for the SPL), skipping bad blocks.
 
 `build.sh` refuses an image whose ID block overruns `u-boot.itb` or whose
-`u-boot.itb` overruns the boot partition. The NOR images are tight (6 to
-10 KiB to spare). U-Boot has no gzip (`openipc/openipc_config`): OpenIPC's
+`u-boot.itb` overruns the boot partition. The NOR images are tight (4 KiB
+to spare on the RV1126/RV1109, 8 to 9 KiB on the others). U-Boot has no gzip (`openipc/openipc_config`): OpenIPC's
 Rockchip kernels are self-decompressing zImages, held uncompressed in a
 FIT or uImage, so a gzip-compressed kernel image will not boot. The NAND
 build keeps zlib for UBIFS. Also the device tree is `rv1106-openipc.dtsi`, the SoC as U-Boot sees
