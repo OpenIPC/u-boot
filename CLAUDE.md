@@ -30,6 +30,17 @@ on `openipc` (both targets built, the AX620E image smoke-tested on
 qemu-bench `-M ax620e`, release by hand to the `axera` tag; no publish to
 OpenIPC/firmware); `git show origin/openipc:CLAUDE.md` describes it.
 
+## SPI NOR parts not in the table
+
+`drivers/mtd/spi/spi-nor-core.c` (`CONFIG_OPENIPC`): a JEDEC ID that
+`spi-nor-ids.c` (or its vendor options) does not list gets a generic entry,
+`jedec-<id>`, sized by its SFDP (`SPI_FLASH_SFDP_SUPPORT`; density accepted
+when a power of two from 64 KiB to 256 MiB), else by the ID's capacity byte
+(0x10-0x1c: 2^n, 0x20-0x22: 64-256 MiB), with 64 KiB sectors and 4 KiB
+erase; neither, and the probe fails. Its read width is decided as for
+any other part. `spi-nor-tiny.c` (an SPL that loads from NOR) takes any ID, sized
+by the capacity byte up to 16 MiB. The same change is on openipc-rockchip.
+
 ## Relationship to mainline
 
 ```sh
