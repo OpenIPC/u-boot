@@ -214,7 +214,8 @@ void ddrc_enable_scramble(unsigned int reg)
 #define REG_SC_SYSID0		0xee0
 #define HI3536E_SYSID0		0x02000000
 
-static void hi3536e_ddr_config(void)
+static void __attribute__((noinline, section(".text.hi3536e")))
+hi3536e_ddr_config(void)
 {
 	/* APLL, DDR PLL and the PLL at 0x18 */
 	writel(0x010061f4, CRG_REG_BASE + 0x04);
