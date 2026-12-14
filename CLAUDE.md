@@ -28,6 +28,20 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 (default environment, `common/openipc.c`, env compatibility, the NOR and
 NAND layouts); it applies here unchanged.
 
+## Flash clock, read width and write protection
+
+The shared layer's `OPENIPC_FLASH_READ_HZ` (50 MHz), `OPENIPC_FLASH_WRITE_HZ`
+(25 MHz) and `OPENIPC_FLASH_WIDTH` (1) cap what the device trees allow
+(75 MHz, `spi-rx-bus-width = <4>`), which stay as the board's limits.
+`spi-nor-core.c` reads with FAST READ (0x0B, plain READ capped at 33 MHz),
+everything else at the write clock, never quad; `spi-nor-tiny.c` (SPL) reads
+on one line at 33 MHz; `nand/spi/core.c` skips x2/x4 and dual-I/O variants.
+At probe `spi_nor_openipc_unlock()` clears write protection for every maker
+(SR1 SRP0/SEC/TB/BP, SR2 CMP/SRP1, SR3 WPS with 0x98, Macronix WPSEL,
+SST), QE kept, and the `SF: Detected` line ends with the read width,
+opcode and both clocks. qemu-bench's m25p80 gives GigaDevice fast reads no
+dummy cycles, so a `gd25q*` flash-type does not boot there; real parts do.
+
 ## Boot counter and ramoops
 
 `board/rockchip/rv11xx/keep.c`. The counter is the last page of Linux's
