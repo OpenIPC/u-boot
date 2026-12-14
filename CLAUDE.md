@@ -178,11 +178,14 @@ ships no Hi3531A register table, so `openipc/hi3531a_reginfo.bin` is the one
 in the flash of XiongMai's AHB7016T-MH-V2 (its 1 GiB, two DDR PHYs, pad mux).
 `hi3536dv100` also covers the Hi3536E (Hi3536ERBCV100), a die variant that reads
 0x02000000 at SYSCTRL+0xEE0 (plain boards read 0x01000000). Its first stage runs
-`hi3536e_ddr_config()` (`lowlevel_init_v300.c`, inlined into
-`start_ddr_training()`) before DDR training, with the E's PLL, DMC and PHY
-values from the upstream 2010.06 tree. The first stage ends past 0x5000
-(`init_registers()` to about 0x50e4), so a BootROM UART download must send
-0x6000 bytes (defib does).
+`hi3536e_ddr_config()` (`lowlevel_init_v300.c`) before DDR training, with the
+E's PLL, DMC and PHY values from the upstream 2010.06 tree. The chip-ID check
+stays in `start_ddr_training()`; the function itself is in `.text.hi3536e`,
+which `mini-boot.lds` places after `init_registers()`, behind `uart.o` (used
+only by the flash-boot flow). Everything a plain die runs before returning to
+the BootROM must fit the first 0x5000 bytes, the limit burn's profile sends,
+and the link fails if it does not; with gcc 15 it ends at 0x4f54. On an E die
+a BootROM UART download must send more (to about 0x51c8; defib sends 0x6000).
 
 Several SoCs share one board and binary and differ only in fragment and
 reginfo. For example, `hi3516cv100`/`hi3518*v100` all build
