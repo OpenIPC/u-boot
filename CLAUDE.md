@@ -8,10 +8,14 @@ OpenIPC's U-Boot for Rockchip's NVR-class SoCs, the RK3588 and RK3568, for
 OpenIPC's NVR software (vigil). Unlike every other `openipc-*` branch,
 which are mainline v2022.10, the tree is **mainline v2026.10**, plus:
 
-- the OpenIPC boot layer, `common/openipc.c`, `include/openipc.h`,
-  `include/configs/openipc-common.h`, as `openipc-rockchip` has them, with
-  only what mainline renamed since v2022.10 changed (`git show bc7c6a8cd71`
-  lists it), and the boot logo's environment hunk of `openipc-hisilicon`;
+- the OpenIPC boot layer, which is not in this tree: `build.sh` lays
+  `shared/` from the `openipc` branch over it before building
+  (`common/openipc.c`, `include/openipc.h`, the default environment in
+  `include/configs/openipc-common.h` and `openipc/common.config`, appended
+  last; `OPENIPC_SHARED_REF` names another revision, `OPENIPC_SHARED` a
+  local `shared/` to take instead). Edit it there, not here; it builds on
+  both v2022.10 and this release. `include/configs/openipc_rk35xx.h`
+  holds its parameters (`OPENIPC_VENDOR`, the eMMC/SD layout, the console);
 - the RK3568 VOP2 and HDMI series under review on the U-Boot list (Dang
   Huynh's "Rockchip VOP2 support", reposted with fixes by Daniel Golle in
   July 2026, patchwork series 514476), as its authors' commits;
@@ -142,6 +146,6 @@ Never flash a lab board.
 
 - Commit subjects `<area>: <what changed>`; bodies say why and what was
   checked (built, run where, or not run).
-- Keep `common/openipc.c` and `openipc-common.h` in step with
-  `openipc-rockchip`/`openipc-hisilicon`: renames for mainline only.
+- The OpenIPC layer is `shared/` on the `openipc` branch: change it
+  there, for every family, not in this tree.
 - Keep `CMD_LOADB` (loady) on.
