@@ -723,6 +723,11 @@ int spi_nor_scan(struct spi_nor *nor)
 	nor->read_proto = SNOR_PROTO_1_1_1;
 	nor->write_proto = SNOR_PROTO_1_1_1;
 
+#if defined(CONFIG_OPENIPC) && defined(OPENIPC_FLASH_READ_HZ)
+	spi->mode &= ~(SPI_RX_QUAD | SPI_TX_QUAD | SPI_RX_DUAL | SPI_TX_DUAL);
+	if (!spi->max_hz || spi->max_hz > min(OPENIPC_FLASH_READ_HZ, 33000000))
+		spi->max_hz = min(OPENIPC_FLASH_READ_HZ, 33000000);
+#endif
 	if (spi->mode & SPI_RX_QUAD)
 		hwcaps.mask |= SNOR_HWCAPS_READ_1_1_4;
 
