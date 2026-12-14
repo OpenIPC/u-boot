@@ -48,6 +48,17 @@ static void boot_flag_init(void)
 	}
 }
 
+void board_higmac_pinctrl(int gmac, int phy_intf)
+{
+	if (gmac != 0)
+		return;
+
+	if (phy_intf == 1) /* INTERFACE_MODE_RMII */
+		writel(0x3, IO_CONFIG_REG_BASE + 0x140);
+	else if (phy_intf == 2) /* INTERFACE_MODE_RGMII */
+		writel(0x2, IO_CONFIG_REG_BASE + 0x140);
+}
+
 int board_eth_init(struct bd_info *bis)
 {
 	int rc = 0;
