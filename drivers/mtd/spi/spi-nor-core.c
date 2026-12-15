@@ -2737,8 +2737,13 @@ static bool spi_nor_generic_sfdp_ok(struct spi_nor *nor, u64 size)
 {
 	u32 erase = nor->mtd.erasesize;
 
-	return size >= SZ_1M && size <= SZ_256M && !(size & (size - 1)) &&
-	       (!erase || (erase >= SZ_4K && erase <= SZ_64K && erase <= size));
+	if (!(size >= SZ_1M && size <= SZ_256M && !(size & (size - 1)) &&
+	      (!erase || (erase >= SZ_4K && erase <= SZ_64K && erase <= size))))
+		return false;
+	/* 4-byte opcodes, not 4-byte mode, which the SPL would not expect */
+	if (size > SZ_16M)
+		spi_nor_generic.flags |= SPI_NOR_4B_OPCODES;
+	return true;
 }
 #else
 #define spi_nor_is_generic(info)	false
