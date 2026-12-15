@@ -88,7 +88,7 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 | SoC: SPL, PLL, clocks, DDR, timer, reset, caches, GPIO, UART | `arch/mips/mach-ingenic/` (`ARCH_INGENIC`; `<soc>/` per SoC; `xburst2/` the T40's CPU, G-OST timer, GPIO, SFC and DDR code), headers `arch/mips/include/asm/arch-<soc>/` (vendor), `include/mach/` |
 | DDR register values, computed on the build host | `arch/mips/mach-ingenic/ddr_params_creator.c`, `ddr2_params.c`, `ddr3_params.c` (vendor `tools/ingenic-tools`; XBurst2's in `xburst2/`), chip timings `xburst{,2}/include/ddr/` (the vendor changed them between the generations) |
 | Board: pins, clock parents, quirks of OpenIPC cameras | `board/ingenic/isvp/isvp.c` |
-| SPI NOR on the SFC, non-DM | `drivers/mtd/spi/jz_sfc_nor.c` (`JZ_SFC_NOR`), providing `spi_flash_probe()` |
+| SPI NOR on the SFC, non-DM | `drivers/mtd/spi/jz_sfc_nor.c` (`JZ_SFC_NOR`), providing `spi_flash_probe()`; clears block protection at probe (`sfc_unlock()`), reads (plain READ) at `OPENIPC_FLASH_READ_HZ` capped at 33 MHz, everything else at `OPENIPC_FLASH_WRITE_HZ` |
 | SD card on MSC0, non-DM | `drivers/mmc/jz_mmc_legacy.c` (`JZ_MMC`); the T40's SDHCI: `drivers/mmc/jz_sdhci.c` (`JZ_SDHCI`, on mainline's SDHCI core) |
 | Ethernet (Synopsys GMAC), non-DM | `drivers/net/jz_gmac.c`, `synop_gmac.c` (`JZ_GMAC`) |
 | Memory map, the OpenIPC layer's parameters | `include/configs/ingenic-isvp.h`, ending in `#include "openipc-common.h"` |
