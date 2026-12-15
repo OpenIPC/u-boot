@@ -401,6 +401,7 @@ static u32 sn_column(int page)
 
 static void sn_clock(u32 div)
 {
+	div = min_t(u32, div, 0x3f);
 	clrsetbits_le32(NVT_CG_FLASH_DIV, 0x3f << CG_FLASH_DIV_SHIFT,
 			div << CG_FLASH_DIV_SHIFT);
 }
@@ -727,6 +728,9 @@ static void sn_fallback(void)
 	struct nand_flash_dev *d;
 	const struct openipc_spinand *g;
 
+	fl_cmd(SN_RESET, 0, 0);
+	mdelay(1);
+	sn_wait();
 	memset(sn.id, 0, sizeof(sn.id));
 	fl_xfer(SN_READ_ID, 1, 0, sn.id, NULL, sizeof(sn.id));
 	for (d = nvt_spinand_ids; d->name; d++)
@@ -735,7 +739,8 @@ static void sn_fallback(void)
 	g = openipc_spinand_find(sn.id, 5, 0);
 	if (!g && !sn_onfi_read())
 		g = &sn_onfi;
-	if (!g)
+	if (!g || g->page != SZ_2K || (g->oob != 64 && g->oob != 128) ||
+	    g->ppb != 64)
 		return;
 	memset(d, 0, sizeof(*d));
 	d->name = g->name;
