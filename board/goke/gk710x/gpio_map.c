@@ -570,14 +570,29 @@ static void gk_gpio_apply(const struct gk_gpio_map *m,
  * image's default map; gk_gpio_map_apply() applies the one gpiomap names
  * once it is. On the GK7101/GK7102, UART0 TX also goes out on GPIO 30,
  * the v1 layout's TX pin (absent from the v2 table), so that a v1 board
- * has a console before gpiomap=v1 is set.
+ * has a console before gpiomap=v1 is set. On the GK710xS only the console
+ * pins are set here (below).
  */
 void gk_gpio_map_early(void)
 {
 	const struct gk_gpio_map *m = gk_map_by_name(GK_GPIO_MAP_DEFAULT);
+#ifdef CONFIG_GK710X_S
+	u32 i;
 
+	/*
+	 * The gk7102s image boots GK7102C (map c, the default) and GK7102S
+	 * boards (gpiomap=v1/v2), and which one is not known until the
+	 * environment is read. Until then only the console is set up: UART0
+	 * on GPIO 25/26 is the same pins and the same registers on both. The
+	 * rest of the default map, in the GK7102C's pad layout, would land on
+	 * other pins of a GK7102S that its own map leaves alone.
+	 */
+	for (i = 0; i < m->npins; i++)
+		if (m->pins[i].type == GK_GPIO_UART0_TX ||
+		    m->pins[i].type == GK_GPIO_UART0_RX)
+			gk_gpio_config(m->pins[i].pin, m->pins[i].type);
+#else
 	gk_gpio_apply(m, m->pins, m->npins);
-#ifndef CONFIG_GK710X_S
 	gk_gpio_config(30, GK_GPIO_UART0_TX);
 #endif
 	gk_gpio_init();
