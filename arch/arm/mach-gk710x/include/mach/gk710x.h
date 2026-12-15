@@ -113,6 +113,8 @@
 /* Pad control words count down from GPIO 55 (gk7101s_gpio.c) */
 #define GK_RCT_IOCTRL_GPIO(n)	(GK_RCT_BASE + 0x230 + 4 * \
 				 ((n) < 56 ? (55 - (n)) / 4 : (n) / 4))
+/* ... and on the GK7102C, counting up from GPIO 0 at word 3 (gk7102c_gpio.c) */
+#define GK_RCT_IOCTRL_GPIO_C(n)	(GK_RCT_BASE + 0x230 + 4 * ((n) / 4 + 3))
 
 #define GK_PLL_AUDIO_EPHY	0x00124020
 #define GK_PLL_AUDIO_EXTPHY	0x00124021
@@ -157,11 +159,13 @@
 
 /* The vendor's GPIO_TYPE_OUTPUT_UART0_TX, GPIO_TYPE_OUTPUT_0 and _1 */
 #define GK_GPIO_UART0_TX	0x90000009
+#define GK_GPIO_UART0_RX	0x50010900
 #define GK_GPIO_OUTPUT_0	0xa0000000
 #define GK_GPIO_OUTPUT_1	0xa0000001
 
 #ifndef __ASSEMBLY__
 void gk_gpio_config(unsigned int pin, unsigned int type);
+void gk_gpio_config_c(unsigned int pin, unsigned int type);
 void gk_gpio_init(void);
 /* board/goke/gk710x/gpio_map.c */
 void gk_gpio_map_early(void);
