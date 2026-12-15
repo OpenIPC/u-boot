@@ -36,6 +36,7 @@
 #include <linux/libfdt.h>
 #include <linux/mtd/rawnand.h>
 #include <linux/sizes.h>
+#include <openipc-spinand.h>
 
 #define FL_MODULE0		(NVT_FLASH_BASE + 0x00)
 #define FL_DLL1			(NVT_FLASH_BASE + 0x08)
@@ -163,8 +164,12 @@ static struct nand_flash_dev nvt_spinand_ids[] = {
 	 64, NAND_ECC_INFO(1, SZ_512) },
 	{"F35SQA512M", {.id = {0xcd, 0x70} }, SZ_2K, 64, SZ_128K, 0, 2,
 	 64, NAND_ECC_INFO(1, SZ_512) },
+	{NULL},
 	{NULL}
 };
+/* A part none of the above: an entry of the shared table, or its parameter page */
+static const struct openipc_spinand *sn_gen;
+static struct openipc_spinand sn_onfi;
 
 static struct {
 	struct nand_chip chip;
@@ -175,6 +180,8 @@ static struct {
 	u8 status;		/* NAND_CMD_STATUS: the last program/erase */
 	u8 ecc;			/* STS_ECC_* of the last page read */
 	u8 id[8];
+	u32 div_read;		/* the clock divider for reads, and for the rest */
+	u32 div_write;
 } sn;
 
 /* ---- the controller, as nvt_sflash.c runs it ---- */
@@ -381,6 +388,24 @@ static int sn_wait(void)
 }
 
 /* PAGE DATA READ, then the cache: the page and its spare area */
+/* The plane of the page's block, in the column address, on a two-plane part */
+static u32 sn_column(int page)
+{
+	struct mtd_info *mtd = nand_to_mtd(&sn.chip);
+
+	if (!sn_gen || sn_gen->planes < 2)
+		return 0;
+	return (page / (mtd->erasesize / mtd->writesize) & 1) <<
+	       (mtd->writesize == SZ_4K ? 13 : 12);
+}
+
+static void sn_clock(u32 div)
+{
+	div = min_t(u32, div, 0x3f);
+	clrsetbits_le32(NVT_CG_FLASH_DIV, 0x3f << CG_FLASH_DIV_SHIFT,
+			div << CG_FLASH_DIV_SHIFT);
+}
+
 static int sn_read_page(int page)
 {
 	struct mtd_info *mtd = nand_to_mtd(&sn.chip);
@@ -394,8 +419,12 @@ static int sn_read_page(int page)
 	if (sts < 0)
 		return sts;
 	sn.ecc = sts & STS_ECC_MASK;
-	/* Column 0, then a dummy byte */
-	if (fl_xfer(SN_READ_CACHE, 3, 0, sn.buf, NULL, len))
+	if (sn_gen)
+		sn.ecc = openipc_spinand_uncorrectable(sn_gen, sts) ? STS_ECC_FAILED :
+			 sts >> sn_gen->ecc_shift & ((1 << sn_gen->ecc_bits) - 1) ?
+			 STS_ECC_CORRECTED : 0;
+	/* Column 0 (the plane bit), then a dummy byte */
+	if (fl_xfer(SN_READ_CACHE, 3, sn_column(page) << 8, sn.buf, NULL, len))
 		return -EIO;
 	sn.page = page;
 	return 0;
@@ -409,11 +438,14 @@ static int sn_program(int page)
 	int sts;
 
 	sn.page = -1;
+	sn_clock(sn.div_write);
 	if (fl_cmd(SN_WREN, 0, 0) ||
-	    fl_xfer(SN_PROG_LOAD, 2, 0, NULL, sn.buf, len) ||
+	    fl_xfer(SN_PROG_LOAD, 2, sn_column(page), NULL, sn.buf, len) ||
 	    fl_cmd(SN_PROG_EXEC, 3, page))
-		return -EIO;
-	sts = sn_wait();
+		sts = -EIO;
+	else
+		sts = sn_wait();
+	sn_clock(sn.div_read);
 	if (sts < 0)
 		return sts;
 	return sts & STS_P_FAIL ? -EIO : 0;
@@ -424,9 +456,12 @@ static int sn_erase(int page)
 	int sts;
 
 	sn.page = -1;
+	sn_clock(sn.div_write);
 	if (fl_cmd(SN_WREN, 0, 0) || fl_cmd(SN_BLOCK_ERASE, 3, page))
-		return -EIO;
-	sts = sn_wait();
+		sts = -EIO;
+	else
+		sts = sn_wait();
+	sn_clock(sn.div_read);
 	if (sts < 0)
 		return sts;
 	return sts & STS_E_FAIL ? -EIO : 0;
@@ -600,8 +635,15 @@ static void sn_hw_init(void)
 		pins |= BIT(2);
 	setbits_le32(NVT_TOP_FLASH_EN, pins);
 	clrbits_le32(NVT_TOP_GPIO_C, 0x3f | (pins & BIT(2) ? BIT(6) : 0));
-	clrsetbits_le32(NVT_CG_FLASH_DIV, 0x3f << CG_FLASH_DIV_SHIFT,
-			(NVT_FLASH_SRC_HZ / hz - 1) << CG_FLASH_DIV_SHIFT);
+#ifdef OPENIPC_FLASH_READ_HZ
+	hz = min_t(u32, hz, OPENIPC_FLASH_READ_HZ);
+	sn.div_write = DIV_ROUND_UP(NVT_FLASH_SRC_HZ,
+				    min_t(u32, hz, OPENIPC_FLASH_WRITE_HZ)) - 1;
+#else
+	sn.div_write = NVT_FLASH_SRC_HZ / hz - 1;
+#endif
+	sn.div_read = DIV_ROUND_UP(NVT_FLASH_SRC_HZ, hz) - 1;
+	sn_clock(sn.div_read);
 	drv = hz <= 24000000 ? 0x0111101 : hz <= 60000000 ? 0x0222202 :
 	      0x0222203;
 	clrsetbits_le32(NVT_PAD_FLASH_DRV, 0xfffffff, drv);
@@ -636,8 +678,15 @@ static void sn_hw_init(void)
 	writel(0x7f0f, FL_TIME1);
 	setbits_le32(NVT_TOP_FLASH_EN, TOP_FLASH_EN);
 	clrbits_le32(NVT_TOP_GPIO_C, 0x50f);
-	clrsetbits_le32(NVT_CG_FLASH_DIV, 0x3f << CG_FLASH_DIV_SHIFT,
-			(NVT_FLASH_SRC_HZ / hz - 1) << CG_FLASH_DIV_SHIFT);
+#ifdef OPENIPC_FLASH_READ_HZ
+	hz = min_t(u32, hz, OPENIPC_FLASH_READ_HZ);
+	sn.div_write = DIV_ROUND_UP(NVT_FLASH_SRC_HZ,
+				    min_t(u32, hz, OPENIPC_FLASH_WRITE_HZ)) - 1;
+#else
+	sn.div_write = NVT_FLASH_SRC_HZ / hz - 1;
+#endif
+	sn.div_read = DIV_ROUND_UP(NVT_FLASH_SRC_HZ, hz) - 1;
+	sn_clock(sn.div_read);
 	clrbits_le32(NVT_TOP_SRAM_SD, TOP_SRAM_SD_FLASH);
 	clrsetbits_le32(NVT_PAD_FLASH_DRV, 0x3f00ff, 0x150055);
 	setbits_le32(FL_MODULE0, MOD_NOR);
@@ -658,6 +707,54 @@ static void sn_hw_init(void)
 			CFG_PULL_WPHLD);
 }
 #endif
+
+static int sn_onfi_read(void)
+{
+	u8 b0 = sn_get_feature(FEAT_CFG);
+	int ret;
+
+	if (sn_set_feature(FEAT_CFG, b0 | 0x40))
+		return -EIO;
+	ret = fl_cmd(SN_PAGE_READ, 3, 1) || sn_wait() < 0 ||
+	      fl_xfer(SN_READ_CACHE, 3, 0, sn.buf, NULL, 768);
+	if (sn_set_feature(FEAT_CFG, b0) || ret)
+		return -EIO;
+	return openipc_spinand_onfi(sn.buf, 768, &sn_onfi);
+}
+
+/* A part the table above lacks: one more entry, for nand_scan_ident */
+static void sn_fallback(void)
+{
+	struct nand_flash_dev *d;
+	const struct openipc_spinand *g;
+
+	fl_cmd(SN_RESET, 0, 0);
+	mdelay(1);
+	sn_wait();
+	memset(sn.id, 0, sizeof(sn.id));
+	fl_xfer(SN_READ_ID, 1, 0, sn.id, NULL, sizeof(sn.id));
+	for (d = nvt_spinand_ids; d->name; d++)
+		if (!memcmp(d->id, sn.id, d->id_len))
+			return;
+	g = openipc_spinand_find(sn.id, 5, 0);
+	if (!g && !sn_onfi_read())
+		g = &sn_onfi;
+	if (!g || g->page != SZ_2K || (g->oob != 64 && g->oob != 128) ||
+	    g->ppb != 64)
+		return;
+	memset(d, 0, sizeof(*d));
+	d->name = g->name;
+	memcpy(d->id, sn.id, 5);
+	d->id_len = g == &sn_onfi ? 2 : g->id_len;
+	d->pagesize = g->page;
+	d->oobsize = g->oob;
+	d->erasesize = g->page * g->ppb;
+	d->chipsize = (d->erasesize >> 10) * g->blocks >> 10;
+	sn_gen = g;
+	printf("NAND: %s (%02x %02x) is not in the table, %s\n", g->name,
+	       sn.id[0], sn.id[1], g == &sn_onfi ? "from its parameter page" :
+	       "from the shared one");
+}
 
 void board_nand_init(void)
 {
@@ -684,6 +781,7 @@ void board_nand_init(void)
 	chip->chip_delay = 0;
 	chip->options = NAND_NO_SUBPAGE_WRITE;
 
+	sn_fallback();
 	ret = nand_scan_ident(mtd, 1, nvt_spinand_ids);
 	if (ret) {
 		printf("NAND: no SPI NAND known here (ID %02x %02x %02x)\n",
@@ -701,7 +799,7 @@ void board_nand_init(void)
 	chip->ecc.mode = NAND_ECC_HW;
 	chip->ecc.size = mtd->writesize;
 	chip->ecc.bytes = 0;
-	chip->ecc.strength = chip->ecc_strength_ds ?: 1;
+	chip->ecc.strength = chip->ecc_strength_ds ?: sn_gen ? 4 : 1;
 	chip->ecc.read_page = sn_read_page_ecc;
 	chip->ecc.write_page = sn_write_page_ecc;
 
