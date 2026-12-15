@@ -33,6 +33,15 @@
 
 /* The vendor's clock for the SFC in U-Boot */
 #define JZ_SFC_RATE		50000000
+#ifdef OPENIPC_FLASH_READ_HZ
+/* Reads are plain READ (0x03), which parts rate at 33 MHz */
+#define JZ_SFC_READ_RATE	(OPENIPC_FLASH_READ_HZ < 33000000 ? \
+				 OPENIPC_FLASH_READ_HZ : 33000000)
+#define JZ_SFC_WRITE_RATE	OPENIPC_FLASH_WRITE_HZ
+#else
+#define JZ_SFC_READ_RATE	JZ_SFC_RATE
+#define JZ_SFC_WRITE_RATE	JZ_SFC_RATE
+#endif
 
 #ifdef CONFIG_CPU_XBURST2
 /*
@@ -294,18 +303,23 @@ static void sfc_wait_ready(void)
 	} while (sr & CMD_SR_WIP);
 }
 
+static void sfc_rate(unsigned long hz)
+{
+#ifdef CONFIG_T41
+	/* both SFCs, as the T41 SDK with SFC0_NOR and SFC1_NOR */
+	clk_set_rate(SFC0, hz);
+	clk_set_rate(SFC1, hz);
+#else
+	clk_set_rate(SFC_CLK_ID, hz);
+#endif
+}
+
 /* The vendor's sfc_init(), run at every probe */
 static void sfc_init(void)
 {
 	int i;
 
-#ifdef CONFIG_T41
-	/* both SFCs, as the T41 SDK with SFC0_NOR and SFC1_NOR */
-	clk_set_rate(SFC0, JZ_SFC_RATE);
-	clk_set_rate(SFC1, JZ_SFC_RATE);
-#else
-	clk_set_rate(SFC_CLK_ID, JZ_SFC_RATE);
-#endif
+	sfc_rate(JZ_SFC_WRITE_RATE);
 
 #ifdef CONFIG_CPU_XBURST2
 	/* The T40's: write protect off, no sample delay, no burst mode */
@@ -375,6 +389,7 @@ static int jz_sfc_read(struct mtd_info *mtd, loff_t from, size_t len,
 
 	jz_sfc_writel(T_FLUSH, SFC_TRIG);
 	sfc_address_mode(flash, 1);
+	sfc_rate(JZ_SFC_READ_RATE);
 
 	whole = IS_ALIGNED((ulong)buf, 4) ? len & ~3 : 0;
 	if (whole)
@@ -386,6 +401,7 @@ static int jz_sfc_read(struct mtd_info *mtd, loff_t from, size_t len,
 		memcpy(buf + n, sfc_bounce, chunk);
 	}
 
+	sfc_rate(JZ_SFC_WRITE_RATE);
 	sfc_address_mode(flash, 0);
 	*retlen = len;
 	return 0;
@@ -490,6 +506,62 @@ static int jz_sfc_erase(struct mtd_info *mtd, struct erase_info *instr)
 static struct spi_flash jz_flash;
 static int jz_announced;
 
+static u8 sfc_read_reg(u8 cmd)
+{
+	u32 w;
+
+	sfc_send_cmd(cmd, 1, 0, 0, 1, 0);
+	sfc_read_data(&w, 1);
+	return w & 0xff;
+}
+
+static void sfc_write_reg(u8 cmd, const u8 *buf, unsigned int len)
+{
+	u32 w = 0;
+
+	memcpy(&w, buf, len);
+	sfc_send_cmd(CMD_WREN, 0, 0, 0, 0, 1);
+	sfc_send_cmd(cmd, len, 0, 0, len ? 1 : 0, 1);
+	if (len)
+		sfc_write_data(&w, 1);
+	sfc_wait_ready();
+}
+
+/* Clear block protection, as the other OpenIPC flash drivers do */
+static void sfc_unlock(u32 id)
+{
+	const u8 mfr = id >> 16, dev = id >> 8;
+	const int xmc = mfr == 0x20 && (dev == 0x40 || dev == 0x60 || dev == 0x70);
+	const int sr2 = mfr == 0xef || mfr == 0xc8 || xmc || mfr == 0x5e ||
+			mfr == 0x68 || mfr == 0x85 || mfr == 0x0b || mfr == 0xa1;
+	const u8 mask = sr2 ? 0xfc : 0xbc;
+	u8 sr[2], r = 0;
+
+	if (((mfr == 0xef || xmc) && (r = sfc_read_reg(0x15)) != 0xff &&
+	     r & BIT(2)) ||
+	    (mfr == 0xc2 && (r = sfc_read_reg(0x2b)) != 0xff && r & BIT(7)) ||
+	    mfr == 0xbf) {
+		sfc_write_reg(0x98, NULL, 0);
+		if (mfr != 0xc2 && mfr != 0xbf) {
+			r &= ~BIT(2);
+			sfc_write_reg(0x11, &r, 1);
+		}
+	}
+	sr[0] = sfc_read_reg(CMD_RDSR);
+	sr[1] = sr2 ? sfc_read_reg(0x35) : 0;
+	if (sr[0] == 0xff || (!(sr[0] & mask) && !(sr[1] & 0x41)))
+		return;
+	printf("SF: write protection (SR %02x %02x), clearing\n", sr[0], sr[1]);
+	sr[0] &= ~mask;
+	sr[1] &= ~0x41;
+	sfc_write_reg(CMD_WRSR, sr, sr2 ? 2 : 1);
+	sr[0] = sfc_read_reg(CMD_RDSR);
+	sr[1] = sr2 ? sfc_read_reg(0x35) : 0;
+	if ((sr[0] & mask) || (sr[1] & 0x41))
+		printf("SF: write protection still set (SR %02x %02x): WP# held low?\n",
+		       sr[0], sr[1]);
+}
+
 struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 				  unsigned int max_hz, unsigned int spi_mode)
 {
@@ -535,6 +607,8 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 		unknown.addr_size = unknown.size > SZ_16M ? 4 : 3;
 		info = &unknown;
 	}
+
+	sfc_unlock(id);
 
 	memset(flash, 0, sizeof(*flash));
 	flash->name = info->name;
