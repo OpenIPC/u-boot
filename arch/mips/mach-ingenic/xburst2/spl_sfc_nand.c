@@ -212,7 +212,8 @@ read_oob:
 	if (curr_generic ? curr_generic->planes > 1 :
 	    curr_device->device_id == 0x20 || curr_device->device_id == 0x22 ||
 	    curr_device->device_id == 0x24)
-		column |= (((page >> 6) & 1) << 12);
+		column |= (((page >> 6) & 1) <<
+			   (curr_generic && curr_generic->page == 4096 ? 13 : 12));
 
 #ifndef CONFIG_SPI_STANDARD
 	SFC_SEND_COMMAND(&sfc, CMD_FR_CACHE_QUAD, len, column,

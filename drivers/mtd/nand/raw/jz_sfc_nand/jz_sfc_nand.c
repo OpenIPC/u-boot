@@ -613,12 +613,12 @@ static int jz_generic_onfi(struct sfc_flash *flash,
 	jz_generic.ecc_bits = 2;
 	jz_generic.ecc_uncor = 1 << 2;
 	nand_desc->ops = &jz_generic_ops;
-	sfc_nand_get_feature(flash, 0xb0, &b0);
-	sfc_nand_set_feature(flash, 0xb0, (u8)b0 | 0x40);
+	if (sfc_nand_get_feature(flash, 0xb0, &b0) ||
+	    sfc_nand_set_feature(flash, 0xb0, (u8)b0 | 0x40))
+		return -EIO;
 	ret = jz_sfc_nand_read(flash, 1, 0, buf, sizeof(buf));
-	sfc_nand_set_feature(flash, 0xb0, (u8)b0);
-	if (ret < 0)
-		return ret;
+	if (sfc_nand_set_feature(flash, 0xb0, (u8)b0) || ret < 0)
+		return -EIO;
 	return openipc_spinand_onfi(buf, sizeof(buf), &jz_generic);
 }
 
@@ -645,7 +645,7 @@ static int jz_generic_probe(struct sfc_flash *flash,
 	nand_desc->param.tHOLD = 5;
 	nand_desc->param.tSHSL_R = 20;
 	nand_desc->param.tSHSL_W = 20;
-	nand_desc->param.ecc_max = 1;
+	nand_desc->param.ecc_max = 4;
 	nand_desc->param.need_quad = 0;
 	nand_desc->ops = &jz_generic_ops;
 	printf("SFC NAND: %s (%02x %02x), not in the chip drivers: %u MiB, %u+%u byte pages%s\n",
