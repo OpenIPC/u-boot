@@ -23,6 +23,11 @@
 #define THREE_BYTE_ADDR_BOOT 0
 /*****************************************************************************/
 /* Don't change the follow config */
+#ifdef OPENIPC_FLASH_READ_HZ
+#define HISFC350_SUPPORT_READ (SPI_IF_READ_STD | SPI_IF_READ_FAST \
+	| (OPENIPC_FLASH_WIDTH > 1 ? SPI_IF_READ_DUAL : 0))
+#define HISFC350_SUPPORT_WRITE SPI_IF_WRITE_STD
+#else
 #define HISFC350_SUPPORT_READ (SPI_IF_READ_STD \
 	| SPI_IF_READ_FAST \
 	| SPI_IF_READ_DUAL \
@@ -31,6 +36,7 @@
 #define HISFC350_SUPPORT_WRITE (SPI_IF_WRITE_STD \
 	| SPI_IF_WRITE_DUAL \
 	| SPI_IF_WRITE_DUAL_ADDR)
+#endif
 
 #define HISFC350_SUPPORT_MAX_DUMMY        (7)
 
@@ -43,6 +49,10 @@ static struct hisfc_host hisfc_host;
 static struct mtd_info_ex spi_info_ex = {.type = 0, };
 
 extern struct spi_info hisfc350_spi_info_table[];
+#ifdef OPENIPC_FLASH_READ_HZ
+extern struct spi_info *hisfc350_generic_info(const unsigned char *ids);
+extern u_char spi_general_get_flash_register(struct hisfc_spi *spi, u_char cmd);
+#endif
 
 
 #ifdef CONFIG_HI3518
@@ -118,6 +128,31 @@ static void hisfc350_shutdown(void)
 }
 
 /*****************************************************************************/
+#ifdef OPENIPC_FLASH_READ_HZ
+/* Fastest step under the cap; under a 50+ MHz cap a fast read may take 56 */
+static void hisfc350_cap_clock(unsigned int *clock, unsigned int cap, int fast)
+{
+	unsigned int want = min(*clock, cap), low = 0, got = want;
+
+	hisfc350_get_best_clock(&low);
+	hisfc350_get_best_clock(&got);
+	if (fast && got == low && *clock >= 56 && cap >= 50)
+		want = 56;
+	*clock = want;
+}
+
+static void hisfc350_cap_clocks(struct hisfc_spi *spi)
+{
+	const unsigned int r = OPENIPC_FLASH_READ_HZ / 1000000;
+	const unsigned int w = OPENIPC_FLASH_WRITE_HZ / 1000000;
+	const int std = spi->read->iftype == SPI_IF_READ_STD;
+
+	hisfc350_cap_clock(&spi->read->clock, std ? min(r, 33U) : r, !std);
+	hisfc350_cap_clock(&spi->write->clock, w, 0);
+	hisfc350_cap_clock(&spi->erase->clock, w, 0);
+}
+#endif
+
 static void hisfc350_map_iftype_and_clock(struct hisfc_spi *spi)
 {
 	int ix;
@@ -139,6 +174,9 @@ static void hisfc350_map_iftype_and_clock(struct hisfc_spi *spi)
 		0, 0,
 	};
 
+#ifdef OPENIPC_FLASH_READ_HZ
+	hisfc350_cap_clocks(spi);
+#endif
 	for (ix = 0; iftype_write[ix]; ix += 2) {
 		if (spi->write->iftype == iftype_write[ix]) {
 			spi->write->iftype = iftype_write[ix + 1];
@@ -918,6 +956,79 @@ static int hisfc350_map_chipsize(unsigned long long chipsize)
 }
 
 /*****************************************************************************/
+#ifdef OPENIPC_FLASH_READ_HZ
+static void hisfc350_cmd(struct hisfc_spi *spi, u_char cmd, const u_char *buf,
+			 int len)
+{
+	struct hisfc_host *host = spi->host;
+	unsigned int val = 0;
+
+	if (len) {
+		memcpy(&val, buf, len);
+		hisfc_write(host, HISFC350_CMD_DATABUF0, val);
+	}
+	hisfc_write(host, HISFC350_CMD_INS, cmd);
+	hisfc_write(host, HISFC350_CMD_CONFIG,
+		    HISFC350_CMD_CONFIG_SEL_CS(spi->chipselect)
+		    | (len ? HISFC350_CMD_CONFIG_DATA_EN
+			     | HISFC350_CMD_CONFIG_DATA_CNT(len) : 0)
+		    | HISFC350_CMD_CONFIG_START);
+	HISFC350_CMD_WAIT_CPU_FINISH(host);
+	if (cmd != SPI_CMD_WREN)
+		spi->driver->wait_ready(spi);
+}
+
+static void hisfc350_unlock(struct hisfc_spi *spi, const u_char *id)
+{
+	const u_char mfr = id[0], dev = id[1];
+	const int xmc = mfr == 0x20 &&
+			(dev == 0x40 || dev == 0x41 || dev == 0x60 || dev == 0x70);
+	const int sr2 = mfr == 0xef || mfr == 0xc8 || xmc || mfr == 0x5e ||
+			mfr == 0x68 || mfr == 0x85 || mfr == 0x0b || mfr == 0xa1;
+	const u_char mask = sr2 ? 0xfc : 0xbc;
+	struct hisfc_host *host = spi->host;
+	u_char sr[2], r = 0;
+
+	hisfc_write(host, HISFC350_GLOBAL_CONFIG,
+		    hisfc_read(host, HISFC350_GLOBAL_CONFIG) &
+		    ~HISFC350_GLOBAL_CONFIG_WRITE_PROTECT);
+	spi->driver->wait_ready(spi);
+	if (((mfr == 0xef || xmc) &&
+	     (r = spi_general_get_flash_register(spi, SPI_CMD_RDSR3)) != 0xff &&
+	     r & BIT(2)) ||
+	    (mfr == 0xc2 && (r = spi_general_get_flash_register(spi, 0x2b)) != 0xff &&
+	     r & BIT(7)) || mfr == 0xbf) {
+		hisfc350_cmd(spi, SPI_CMD_WREN, NULL, 0);
+		hisfc350_cmd(spi, 0x98, NULL, 0);
+		if (mfr != 0xc2 && mfr != 0xbf) {
+			r &= ~BIT(2);
+			hisfc350_cmd(spi, SPI_CMD_WREN, NULL, 0);
+			hisfc350_cmd(spi, SPI_CMD_WRSR3, &r, 1);
+		}
+	}
+	sr[0] = spi_general_get_flash_register(spi, SPI_CMD_RDSR);
+	sr[1] = sr2 ? spi_general_get_flash_register(spi, SPI_CMD_RDSR2) : 0;
+	if (sr[0] == 0xff || (!(sr[0] & mask) && !(sr[1] & 0x41)))
+		return;
+	printf("SF: write protection (SR %02x %02x), clearing\n", sr[0], sr[1]);
+	sr[0] &= ~mask;
+	sr[1] &= ~0x41;
+	hisfc350_cmd(spi, SPI_CMD_WREN, NULL, 0);
+	hisfc350_cmd(spi, SPI_CMD_WRSR, sr, sr2 ? 2 : 1);
+	r = sr[1];
+	sr[0] = spi_general_get_flash_register(spi, SPI_CMD_RDSR);
+	sr[1] = sr2 ? spi_general_get_flash_register(spi, SPI_CMD_RDSR2) : 0;
+	if (sr[1] & 0x41) {
+		hisfc350_cmd(spi, SPI_CMD_WREN, NULL, 0);
+		hisfc350_cmd(spi, SPI_CMD_WRSR2, &r, 1);
+		sr[1] = spi_general_get_flash_register(spi, SPI_CMD_RDSR2);
+	}
+	if ((sr[0] & mask) || (sr[1] & 0x41))
+		printf("SF: write protection still set (SR %02x %02x): WP# held low?\n",
+		       sr[0], sr[1]);
+}
+#endif
+
 static int hisfc350_spi_probe(struct hisfc_host *host)
 {
 	unsigned int regval = 0;
@@ -944,6 +1055,10 @@ static int hisfc350_spi_probe(struct hisfc_host *host)
 			ids[0], ids[1], ids[2], ids[3], ids[4], ids[5]);
 
 		spiinfo = spi_serach_ids(hisfc350_spi_info_table, ids);
+#ifdef OPENIPC_FLASH_READ_HZ
+		if (!spiinfo)
+			spiinfo = hisfc350_generic_info(ids);
+#endif
 
 		if (spiinfo) {
 			spi->name = spiinfo->name;
@@ -960,6 +1075,9 @@ static int hisfc350_spi_probe(struct hisfc_host *host)
 			hisfc350_map_iftype_and_clock(spi);
 
 			spi->driver->qe_enable(spi);
+#ifdef OPENIPC_FLASH_READ_HZ
+			hisfc350_unlock(spi, ids);
+#endif
 
 			spi_search_rw(spiinfo, spi->read,
 				HISFC350_SUPPORT_READ,

@@ -2140,3 +2140,47 @@ struct spi_info hisfc350_spi_info_table[] = {
 
 	{0, {0}, 0, 0, 0, 0, {0}, {0}, {0}, NULL},
 };
+
+#ifdef OPENIPC_FLASH_READ_HZ
+static int spi_generic_qe_enable(struct hisfc_spi *spi)
+{
+	return 0;
+}
+
+static struct spi_driver spi_driver_generic = {
+	.wait_ready   = spi_general_wait_ready,
+	.write_enable = spi_general_write_enable,
+	.entry_4addr  = spi_general_entry_4addr,
+	.bus_prepare  = spi_general_bus_prepare,
+	.qe_enable    = spi_generic_qe_enable,
+};
+
+static char spi_generic_name[16];
+static struct spi_info spi_info_generic = {
+	spi_generic_name, {0}, 3, 0, _64K, 3,
+	{ &READ_STD(0, INFINITE, 33), &READ_FAST(1, INFINITE, 64), 0 },
+	{ &WRITE_STD(0, 256, 80), 0 },
+	{ &ERASE_SECTOR_64K(0, _64K, 80), 0 },
+	&spi_driver_generic,
+};
+
+/* A part not in the table: sized by its capacity byte, read on one line */
+struct spi_info *hisfc350_generic_info(const unsigned char *ids)
+{
+	const unsigned char cap = ids[2];
+	unsigned long size = 0;
+
+	if (cap >= 0x14 && cap <= 0x19)
+		size = 1UL << cap;
+	printf("Spi: JEDEC id %02x%02x%02x is not in the table, %s\n",
+	       ids[0], ids[1], ids[2], size ? "probing it" : "no size in it");
+	if (!size)
+		return NULL;
+	snprintf(spi_generic_name, sizeof(spi_generic_name), "jedec-%02x%02x%02x",
+		 ids[0], ids[1], ids[2]);
+	memcpy(spi_info_generic.id, ids, 3);
+	spi_info_generic.chipsize = size;
+	spi_info_generic.addrcycle = size > _16M ? 4 : 3;
+	return &spi_info_generic;
+}
+#endif
