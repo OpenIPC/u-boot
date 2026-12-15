@@ -35,6 +35,17 @@ Adding or dropping a SoC needs both branches:
   the table in `README.md`;
 - there: `build-grainmedia.yml`'s matrices and the README.
 
+## SPI NOR parts not in the table
+
+`drivers/mtd/spi/spi-nor-core.c` (`CONFIG_OPENIPC`): a JEDEC ID that
+`spi-nor-ids.c` (or its vendor options) does not list gets a generic entry,
+`jedec-<id>`, sized by its SFDP (`SPI_FLASH_SFDP_SUPPORT`; density accepted
+when a power of two from 64 KiB to 256 MiB), else by the ID's capacity byte
+(0x14-0x1c: 2^n, 0x20-0x22: 64-256 MiB), with 64 KiB sectors and 4 KiB
+erase; neither, and the probe fails. Its read width is decided as for
+any other part. `spi-nor-tiny.c` (an SPL that loads from NOR) takes any ID, sized
+by the capacity byte up to 16 MiB. The same change is on openipc-rockchip.
+
 ## Targets
 
 One die, a Faraday FA626TE (ARMv5TE; U-Boot builds it as ARM926EJ-S), in
