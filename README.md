@@ -325,7 +325,7 @@ Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
   `0x10000`, and U-Boot (xz uImage) at `0x20000`. From infinity2m on, the
   IPL is at `0` and the table at `0xF000` (infinity6c: `0x9000`).
 - The infinity6, Iford, Ifado, Ifliegen and Mercury6 images have **not run on silicon**, only
-  under qemu: CI boots every leg, NOR and NAND, on its own qemu-hisilicon machine.
+  under qemu: CI boots every leg, NOR and NAND, on its own qemu-bench machine.
   The NOR images of the SoCs openipc.org installs (`publish_targets`) are
   published to OpenIPC/firmware `latest`; the SPI NAND ones only to this
   repository's `sigmastar` release, since the `u-boot-*-nand.bin` on `latest`
