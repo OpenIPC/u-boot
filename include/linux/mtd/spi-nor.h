@@ -528,6 +528,7 @@ struct spi_nor {
 	struct mtd_info		mtd;
 	struct udevice		*dev;
 	struct spi_slave	*spi;
+	u32			dt_hz;
 	const struct flash_info	*info;
 	u8			*manufacturer_sfdp;
 	u32			page_size;
