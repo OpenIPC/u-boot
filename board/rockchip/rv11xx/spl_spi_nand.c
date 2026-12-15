@@ -41,6 +41,10 @@
 #define XTX_ECC_UNCOR		0xf
 
 static struct spi_slave *spinand;
+
+#ifndef OPENIPC_FLASH_READ_HZ
+#define OPENIPC_FLASH_READ_HZ	50000000
+#endif
 /* ECCS[3:0] in bits 7:4, 1111b uncorrectable (XTX's C series) */
 static bool spinand_eccs4;
 
@@ -196,7 +200,7 @@ static int spl_spi_nand_load_image(struct spl_image_info *spl_image,
 	u8 id[2];
 	int ret, i;
 
-	ret = _spi_get_bus_and_cs(0, 0, 50000000, SPI_MODE_0,
+	ret = _spi_get_bus_and_cs(0, 0, OPENIPC_FLASH_READ_HZ, SPI_MODE_0,
 				  "spi_generic_drv", "spinand", &bus,
 				  &spinand);
 	if (ret) {

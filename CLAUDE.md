@@ -28,6 +28,33 @@ v2022.10**, the same release as the other `openipc-*` branches, plus:
 (default environment, `common/openipc.c`, env compatibility, the NOR and
 NAND layouts); it applies here unchanged.
 
+## Flash clock, read width and write protection
+
+The shared layer's `OPENIPC_FLASH_READ_HZ` (50 MHz), `OPENIPC_FLASH_WRITE_HZ`
+(25 MHz) and `OPENIPC_FLASH_WIDTH` (1) cap what the device trees allow
+(75 MHz, `spi-rx-bus-width = <4>`), which stay as the board's limits.
+`spi-nor-core.c` reads with FAST READ (0x0B, plain READ capped at 33 MHz),
+everything else at the write clock, never quad; `spi-nor-tiny.c` (SPL) reads
+on one line at 33 MHz; `nand/spi/core.c` skips x2/x4 and dual-I/O variants.
+At probe `spi_nor_openipc_unlock()` clears write protection for every maker
+(SR1 SRP0/SEC/TB/BP, SR2 CMP/SRP1, SR3 WPS with 0x98, Macronix WPSEL,
+SST), QE kept, and the `SF: Detected` line ends with the read width,
+opcode and both clocks. qemu-bench's m25p80 gives GigaDevice fast reads no
+dummy cycles, so a `gd25q*` flash-type does not boot there; real parts do.
+## SPI NOR parts not in the table
+
+`spi-nor-core.c` (`CONFIG_OPENIPC`): a JEDEC ID that `spi-nor-ids.c` (or its
+vendor options) does not list gets a generic entry, `jedec-<id>`: SFDP sizes
+it (`SPI_FLASH_SFDP_SUPPORT`), its density accepted when a power of two from
+64 KiB to 256 MiB, else the ID's capacity byte (0x10-0x1c: 2^n, 0x20-0x22:
+64-256 MiB) with 64 KiB sectors and 4 KiB erase; neither, and the probe fails.
+Its read width is OPENIPC_FLASH_WIDTH's, as for any other part. `spi-nor-tiny.c`
+(SPL) takes any ID, sized by the capacity byte up to 16 MiB (else 16 MiB),
+plain READ: it only reads u-boot.itb near the start. qemu-bench: zb25vq64,
+p25q64h (capacity byte), is25wp256, w25q512jv (SFDP; its m25p80 gives RDSFDP
+one dummy byte where the SFC model sends eight, so SFDP only parses with
+that fixed), sst25vf016b (refused).
+
 ## Boot counter and ramoops
 
 `board/rockchip/rv11xx/keep.c`. The counter is the last page of Linux's

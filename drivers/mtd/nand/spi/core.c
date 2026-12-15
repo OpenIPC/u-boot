@@ -35,6 +35,20 @@
 /* SPI NAND index visible in MTD names */
 static int spi_nand_idx;
 
+#if defined(CONFIG_OPENIPC) && defined(OPENIPC_FLASH_READ_HZ)
+#define OPENIPC_FLASH
+/* The device tree's clock is what the board can take; OpenIPC caps it */
+static void spinand_cap_hz(struct spinand_device *spinand, u32 hz)
+{
+	if (spinand->dt_hz && spinand->dt_hz < hz)
+		hz = spinand->dt_hz;
+	spinand->slave->max_hz = hz;
+}
+#define SPINAND_HZ(s, which)	spinand_cap_hz(s, OPENIPC_FLASH_##which##_HZ)
+#else
+#define SPINAND_HZ(s, which)	do { } while (0)
+#endif
+
 static void spinand_cache_op_adjust_colum(struct spinand_device *spinand,
 					  const struct nand_page_io_req *req,
 					  u16 *column)
@@ -286,7 +300,9 @@ static int spinand_read_from_cache_op(struct spinand_device *spinand,
 		if (ret)
 			return ret;
 
+		SPINAND_HZ(spinand, READ);
 		ret = spi_mem_exec_op(spinand->slave, &op);
+		SPINAND_HZ(spinand, WRITE);
 		if (ret)
 			return ret;
 
@@ -882,6 +898,11 @@ spinand_select_op_variant(struct spinand_device *spinand,
 		unsigned int nbytes;
 		int ret;
 
+#ifdef OPENIPC_FLASH
+		if (op.data.buswidth > OPENIPC_FLASH_WIDTH ||
+		    op.addr.buswidth > 1 || op.dummy.buswidth > 1)
+			continue;
+#endif
 		nbytes = nanddev_per_page_oobsize(nand) +
 			 nanddev_page_size(nand);
 
@@ -1171,10 +1192,21 @@ static int spinand_probe(struct udevice *dev)
 	spinand->slave = slave;
 	spinand_set_ofnode(spinand, dev_ofnode(dev));
 #endif
+#ifdef OPENIPC_FLASH
+	spinand->dt_hz = slave->max_hz;
+	SPINAND_HZ(spinand, WRITE);
+#endif
 
 	ret = spinand_init(spinand);
 	if (ret)
 		return ret;
+#ifdef OPENIPC_FLASH
+	printf("SPI NAND: %ux reads @ %u MHz, writes %ux @ %u MHz\n",
+	       spinand->op_templates.read_cache->data.buswidth,
+	       min_not_zero(spinand->dt_hz, (u32)OPENIPC_FLASH_READ_HZ) / 1000000,
+	       spinand->op_templates.write_cache->data.buswidth,
+	       min_not_zero(spinand->dt_hz, (u32)OPENIPC_FLASH_WRITE_HZ) / 1000000);
+#endif
 
 #ifndef __UBOOT__
 	ret = mtd_device_register(mtd, NULL, 0);
