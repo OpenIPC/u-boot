@@ -41,6 +41,19 @@ At probe `spi_nor_openipc_unlock()` clears write protection for every maker
 SST), QE kept, and the `SF: Detected` line ends with the read width,
 opcode and both clocks. qemu-bench's m25p80 gives GigaDevice fast reads no
 dummy cycles, so a `gd25q*` flash-type does not boot there; real parts do.
+## SPI NOR parts not in the table
+
+`spi-nor-core.c` (`CONFIG_OPENIPC`): a JEDEC ID that `spi-nor-ids.c` (or its
+vendor options) does not list gets a generic entry, `jedec-<id>`: SFDP sizes
+it (`SPI_FLASH_SFDP_SUPPORT`), its density accepted when a power of two from
+1 MiB to 256 MiB with a 4-64 KiB erase, else the ID's capacity byte (0x14-0x1c: 2^n, 0x20-0x22:
+64-256 MiB) with 64 KiB sectors and 4 KiB erase; neither, and the probe fails.
+Its read width is OPENIPC_FLASH_WIDTH's, as for any other part. `spi-nor-tiny.c`
+(SPL) takes any ID, sized by the capacity byte up to 16 MiB (else 16 MiB),
+plain READ: it only reads u-boot.itb near the start. qemu-bench: zb25vq64,
+p25q64h (capacity byte), is25wp256, w25q512jv (SFDP; its m25p80 gives RDSFDP
+one dummy byte where the SFC model sends eight, so SFDP only parses with
+that fixed), sst25vf016b (refused).
 
 ## Boot counter and ramoops
 

@@ -385,6 +385,20 @@ static const struct flash_info *spi_nor_read_id(struct spi_nor *nor)
 				return info;
 		}
 	}
+#ifdef CONFIG_OPENIPC
+	if (memchr_inv(id, 0x00, 3) && memchr_inv(id, 0xff, 3)) {
+		static struct flash_info generic;
+
+		memcpy(generic.id, id, 3);
+		generic.id_len = 3;
+		generic.sector_size = SZ_64K;
+		generic.n_sectors = (id[2] >= 0x10 && id[2] <= 0x18 ?
+				     1U << id[2] : SZ_16M) >> 16;
+		generic.page_size = 256;
+		generic.flags = SPI_NOR_NO_FR;
+		return &generic;
+	}
+#endif
 	dev_dbg(nor->dev, "unrecognized JEDEC id bytes: %02x, %02x, %02x\n",
 		id[0], id[1], id[2]);
 	return ERR_PTR(-EMEDIUMTYPE);
