@@ -254,6 +254,8 @@ build_soc() {
         ssc377|ssc377d|ssc377de|ssc377qe|ssc378de|ssc378qe)
             build_die "${soc}" infinity6c I6C \
                 "--gcis openipc/infinity6c-gcis.bin" ;;
+        ssc359g)
+            build_die "${soc}" mercury6 M6 "${mxp}" ;;
         ssc029a|ssc029b|ssc029c)
             build_iford "${soc}" ;;
         ssc375|ssc373)
@@ -285,7 +287,7 @@ build_soc() {
 NOR_SOCS="msc313e msc316dc msc316dm ssd201 ssd202d ssr621q ssc325 ssc325de
     ssc327de ssc333 ssc335 ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q
     ssc377 ssc377d ssc377de ssc377qe ssc378de ssc378qe ssc029a ssc029b
-    ssc029c ssc375 ssc373 ssc034a ssc034b"
+    ssc029c ssc375 ssc373 ssc034a ssc034b ssc359g"
 NAND_SOCS="ssd201 ssd202d ssr621q ssc325 ssc325de ssc327de ssc333 ssc335
     ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q ssc377 ssc377d ssc377de
     ssc377qe ssc378de ssc378qe"

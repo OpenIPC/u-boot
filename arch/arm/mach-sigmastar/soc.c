@@ -162,6 +162,13 @@ static const struct ss_mem_row ss_mem_table[] = {
 	{ 256,  "0xFFE0000",  "0x9E9C000" },
 	{ 128,  "0x7FE0000",  "0x4E9C000" },
 	{ 0,    "0x3FE0000",  "0x1E9C000" },
+#elif defined(CONFIG_SS_MERCURY6)
+	/* 1 GiB: the Anjoy MC-D80's vendor U-Boot; below it infinity6e's rows */
+	{ 1024, "0x1FFE0000", "0x1A000000" },
+	{ 512,  "0x1FFE0000", "0x0FE9C000" },
+	{ 256,  "0xFFE0000",  "0x9E9C000" },
+	{ 128,  "0x7FE0000",  "0x4E9C000" },
+	{ 0,    "0x3FE0000",  "0x1E9C000" },
 #elif defined(CONFIG_SS_IFORD)
 	/* The Iford SDK's own images (set_config) by DDR size; 64 MiB has none */
 	{ 512, "0x1FC00000", "0x10000000" },
