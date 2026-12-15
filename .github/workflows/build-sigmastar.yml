@@ -208,12 +208,12 @@ jobs:
       # The QEMU build is minutes of every run and its source rarely moves.
       # Keyed on the source commit and the runner image, it is built once
       # and restored after that; caches written by the dispatches on openipc
-      # are visible to every branch's runs. Source: https://github.com/dimerr/qemu-hisilicon at QEMU_REF.
+      # are visible to every branch's runs. Source: https://github.com/OpenIPC/qemu-bench at QEMU_REF.
       - name: QEMU source and runner image
         id: qsrc
         run: |
           echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "rev=1689faa5474894185d34eaea9c41506b5f6ae358" >> "$GITHUB_OUTPUT"
+          echo "rev=23a9b145f5d807c05f895f9d576410f7c3bd9712" >> "$GITHUB_OUTPUT"
 
       - name: Cache the QEMU build
         id: qcache
@@ -234,18 +234,14 @@ jobs:
 
       - name: Build qemu-system-arm
         if: steps.qcache.outputs.cache-hit != 'true'
-        # Pinned to the commit of OpenIPC/qemu-bench#242, which adds the
-        # ssc029a/b, ssc327de and ssc034a/b machines and Ifliegen's NAND and
-        # SD; back to OpenIPC/qemu-bench master once it is merged
         env:
-          QEMU_REPO: https://github.com/dimerr/qemu-hisilicon
-          QEMU_REF: 1689faa5474894185d34eaea9c41506b5f6ae358
+          QEMU_REPO: https://github.com/OpenIPC/qemu-bench
+          QEMU_REF: 23a9b145f5d807c05f895f9d576410f7c3bd9712
         run: |
           git init -q qemu-hisilicon
           cd qemu-hisilicon
           git remote add origin "$QEMU_REPO"
-          git fetch -q --depth 1 origin "$QEMU_REF" || \
-            { git fetch -q origin sigmastar-ifliegen-nand; }
+          git fetch -q --depth 1 origin "$QEMU_REF"
           git checkout -q "$QEMU_REF"
           bash qemu/setup.sh
           cp qemu-src/build/qemu-system-arm "$GITHUB_WORKSPACE/qemu-arm"

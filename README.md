@@ -315,6 +315,7 @@ firmware. Remove the card and the camera boots from flash.
 | `ssc375` | Cortex-A7 | up to 128 MiB, probed | NOR | Ifado, Dahua's IPL chain |
 | `ssc373` | Cortex-A7 | up to 64 MiB, probed | NOR | Ifado, Dahua's IPL chain (Tiandy TC-C320N v2) |
 | `ssc034a` `ssc034b` | Cortex-A55 (AArch32) | up to 128 MiB, probed | NOR, SPI NAND | Ifliegen, after TF-A's SP_MIN |
+| `ssc359g` | Cortex-A53 (AArch32) | from the MIU | NOR | Mercury6, the Anjoy MC-D80's IPL chain |
 
 Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
 `./build.sh <soc>-nand`.
@@ -323,7 +324,7 @@ Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
   partition table at `0x3000`, the vendor IPL at `0x4000`, IPL_CUST at
   `0x10000`, and U-Boot (xz uImage) at `0x20000`. From infinity2m on, the
   IPL is at `0` and the table at `0xF000` (infinity6c: `0x9000`).
-- The infinity6, Iford, Ifado and Ifliegen images have **not run on silicon**, only
+- The infinity6, Iford, Ifado, Ifliegen and Mercury6 images have **not run on silicon**, only
   under qemu: CI boots every leg, NOR and NAND, on its own qemu-hisilicon machine.
   The NOR images of the SoCs openipc.org installs (`publish_targets`) are
   published to OpenIPC/firmware `latest`; the SPI NAND ones only to this
