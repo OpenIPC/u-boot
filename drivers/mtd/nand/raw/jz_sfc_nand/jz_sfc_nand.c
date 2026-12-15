@@ -35,6 +35,7 @@
 #include "jz_sfc_nand.h"
 #include "jz_sfc_common.h"
 #include "chips/nand_common.h"
+#include <openipc-spinand.h>
 
 static LIST_HEAD(nand_list);
 static struct sfc_flash *flash;
@@ -522,6 +523,138 @@ static struct jz_nand_device *jz_sfc_nand_match(const uint8_t *id,
 	return NULL;
 }
 
+/* A part in none of the chip drivers: the shared table or its parameter page */
+static struct openipc_spinand jz_generic;
+
+static int32_t jz_generic_read_feature(struct flash_operation_message *op_info)
+{
+	struct sfc_flash *flash = op_info->flash;
+	struct sfc_transfer transfer;
+	struct sfc_message message;
+	struct cmd_info cmd;
+	uint8_t st;
+
+	memset(&transfer, 0, sizeof(transfer));
+	memset(&cmd, 0, sizeof(cmd));
+	sfc_message_init(&message);
+	cmd.cmd = SPINAND_CMD_GET_FEATURE;
+	transfer.sfc_mode = TM_STD_SPI;
+	transfer.addr = SPINAND_ADDR_STATUS;
+	transfer.addr_len = 1;
+	cmd.dataen = DISABLE;
+	cmd.sta_exp = 0;
+	cmd.sta_msk = SPINAND_IS_BUSY;
+	transfer.cmd_info = &cmd;
+	transfer.ops_mode = CPU_OPS;
+	sfc_message_add_tail(&transfer, &message);
+	if (sfc_sync(flash->sfc, &message))
+		return -EIO;
+	st = sfc_get_sta_rt(flash->sfc);
+	if (openipc_spinand_uncorrectable(&jz_generic, st))
+		return -EBADMSG;
+	return (st >> jz_generic.ecc_shift) & ((1 << jz_generic.ecc_bits) - 1) ?
+	       1 : 0;
+}
+
+static uint32_t jz_generic_column(struct flash_operation_message *op_info)
+{
+	uint32_t col = op_info->columnaddr;
+
+	if (jz_generic.planes > 1)
+		col |= (op_info->pageaddr / jz_generic.ppb & 1) <<
+		       (jz_generic.page == 4096 ? 13 : 12);
+	return col;
+}
+
+static void jz_generic_single_read(struct sfc_transfer *transfer,
+				   struct cmd_info *cmd,
+				   struct flash_operation_message *op_info)
+{
+	uint32_t col = op_info->columnaddr;
+
+	op_info->columnaddr = jz_generic_column(op_info);
+	nand_single_read(transfer, cmd, op_info, jz_generic.addr3 ? 3 : 2);
+	op_info->columnaddr = col;
+}
+
+static void jz_generic_single_load(struct sfc_transfer *transfer,
+				   struct cmd_info *cmd,
+				   struct flash_operation_message *op_info)
+{
+	uint32_t col = op_info->columnaddr;
+
+	op_info->columnaddr = jz_generic_column(op_info);
+	nand_single_load(transfer, cmd, op_info);
+	op_info->columnaddr = col;
+}
+
+static struct jz_nand_ops jz_generic_ops = {
+	.nand_read_ops.get_feature = jz_generic_read_feature,
+	.nand_read_ops.single_read = jz_generic_single_read,
+	.nand_write_ops.single_load = jz_generic_single_load,
+	.nand_write_ops.get_feature = nand_get_program_feature,
+	.nand_erase_ops.get_feature = nand_get_erase_feature,
+};
+
+static int sfc_nand_get_feature(struct sfc_flash *flash, unsigned char addr,
+				char *val);
+static int sfc_nand_set_feature(struct sfc_flash *flash, int addr, int val);
+
+static int jz_generic_onfi(struct sfc_flash *flash,
+			   struct jz_nand_descriptor *nand_desc)
+{
+	static u8 buf[768] __aligned(4);
+	char b0 = 0;
+	int ret;
+
+	memset(&jz_generic, 0, sizeof(jz_generic));
+	jz_generic.planes = 1;
+	jz_generic.ecc_shift = 4;
+	jz_generic.ecc_bits = 2;
+	jz_generic.ecc_uncor = 1 << 2;
+	nand_desc->ops = &jz_generic_ops;
+	sfc_nand_get_feature(flash, 0xb0, &b0);
+	sfc_nand_set_feature(flash, 0xb0, (u8)b0 | 0x40);
+	ret = jz_sfc_nand_read(flash, 1, 0, buf, sizeof(buf));
+	sfc_nand_set_feature(flash, 0xb0, (u8)b0);
+	if (ret < 0)
+		return ret;
+	return openipc_spinand_onfi(buf, sizeof(buf), &jz_generic);
+}
+
+static int jz_generic_probe(struct sfc_flash *flash,
+			    struct jz_nand_descriptor *nand_desc,
+			    const uint8_t ids[2][8])
+{
+	const struct openipc_spinand *g = openipc_spinand_find(ids[1], 5, 0);
+
+	if (!g)
+		g = openipc_spinand_find(ids[0], 5, 1);
+	if (g)
+		jz_generic = *g;
+	else if (jz_generic_onfi(flash, nand_desc))
+		return -ENODEV;
+	nand_desc->id_manufactory = ids[g && g->nodummy ? 0 : 1][0];
+	nand_desc->id_device = ids[g && g->nodummy ? 0 : 1][1];
+	nand_desc->param.pagesize = jz_generic.page;
+	nand_desc->param.oobsize = jz_generic.oob;
+	nand_desc->param.blocksize = jz_generic.page * jz_generic.ppb;
+	nand_desc->param.flashsize = nand_desc->param.blocksize *
+				     jz_generic.blocks;
+	nand_desc->param.tSETUP = 5;
+	nand_desc->param.tHOLD = 5;
+	nand_desc->param.tSHSL_R = 20;
+	nand_desc->param.tSHSL_W = 20;
+	nand_desc->param.ecc_max = 1;
+	nand_desc->param.need_quad = 0;
+	nand_desc->ops = &jz_generic_ops;
+	printf("SFC NAND: %s (%02x %02x), not in the chip drivers: %u MiB, %u+%u byte pages%s\n",
+	       jz_generic.name, nand_desc->id_manufactory, nand_desc->id_device,
+	       nand_desc->param.flashsize >> 20, jz_generic.page, jz_generic.oob,
+	       jz_generic.planes > 1 ? ", two planes" : "");
+	return 0;
+}
+
 static int32_t jz_sfc_nand_try_id(struct sfc_flash *flash,
 				  struct jz_nand_descriptor *nand_desc)
 {
@@ -531,11 +664,12 @@ static int32_t jz_sfc_nand_try_id(struct sfc_flash *flash,
 	struct sfc_message message;
 	struct cmd_info cmd;
 	uint8_t addr_len[2] = {0, 1};
-	uint8_t id_buf[2] = {0};
+	uint8_t ids[2][8] __aligned(4) = {{0}};
+	uint8_t *id_buf;
 	uint8_t i = 0;
 
 	for (i = 0; i < sizeof(addr_len); i++) {
-		memset(id_buf, 0, 2);
+		id_buf = ids[i];
 		memset(&transfer, 0, sizeof(transfer));
 		memset(&cmd, 0, sizeof(cmd));
 		sfc_message_init(&message);
@@ -546,7 +680,7 @@ static int32_t jz_sfc_nand_try_id(struct sfc_flash *flash,
 		transfer.addr_len = addr_len[i];
 		cmd.dataen = ENABLE;
 		transfer.data = (unsigned char *)id_buf;
-		transfer.len = sizeof(id_buf);
+		transfer.len = 5;
 		transfer.direction = GLB_TRAN_DIR_READ;
 		transfer.data_dummy_bits = 0;
 		transfer.cmd_info = &cmd;
@@ -566,6 +700,8 @@ static int32_t jz_sfc_nand_try_id(struct sfc_flash *flash,
 	}
 
 	if (!nand_device) {
+		if (!jz_generic_probe(flash, nand_desc, ids))
+			return 0;
 		printf("ERROR: unsupported SPI NAND, id_manufactory = 0x%02x, id_device = 0x%02x\n",
 		       id_buf[0], id_buf[1]);
 		return -ENODEV;
