@@ -132,8 +132,10 @@ Most SoCs bypass mainline's DM SPI/MTD stack:
   (dual only with `OPENIPC_FLASH_WIDTH` 2), writes STD, clocks capped at
   `OPENIPC_FLASH_READ_HZ`/`_WRITE_HZ`. A part not in
   `fmc_spi_nand_ids.c` is taken from the shared layer's
-  `include/openipc-spinand.h` (geometry only: the FMC does the ECC);
-  two-plane parts are refused, the driver has no plane select.
+  `include/openipc-spinand.h` (geometry only: the FMC does the ECC), 2 or
+  4 KiB pages, three ID bytes (what the FMC reads); a two-plane part is
+  not taken from there, the driver has no plane select (the table's own
+  two-plane entries are as the vendor listed them).
 - **The Ethernet MACs** are legacy non-DM drivers.
 - **Kernels are booted with ATAGs**, not a DTB (`CONFIG_SUPPORT_PASSING_ATAGS`
   in `openipc-hisilicon.h`).

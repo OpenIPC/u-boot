@@ -2475,10 +2475,10 @@ static struct spi_nand_info spi_nand_generic = {
 
 static struct spi_nand_info *spi_nand_generic_info(const unsigned char *id)
 {
-	const struct openipc_spinand *g = openipc_spinand_find(id, 5, 0);
+	const struct openipc_spinand *g = openipc_spinand_find(id, 3, 0);
 	struct spi_nand_info *d = &spi_nand_generic;
 
-	if (!g)
+	if (!g || (g->page != _2K && g->page != _4K))
 		return NULL;
 	if (g->planes > 1) {
 		printf("SPI Nand: %s (%02x %02x) has two planes, which this driver cannot address\n",
