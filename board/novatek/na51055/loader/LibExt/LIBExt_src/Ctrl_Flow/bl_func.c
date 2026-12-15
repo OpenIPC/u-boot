@@ -779,7 +779,9 @@ _THUMB2 static int bl_flash_open(void)
 	//=  User define SPI-NAND id table sample code							   =
 	//=  You can remove // to use it										   =
 	//==========================================================================
-	//int_strg_obj->flash_setConfig(FLASH_CFG_ID_SPI_IDENTIFY_CB, (UINT32)nand_identify);
+#if __has_include("openipc_nand_ids.h")
+	int_strg_obj->flash_setConfig(FLASH_CFG_ID_SPI_IDENTIFY_CB, (UINT32)nand_identify);
+#endif
 
 	//==========================================================================
 	//=  User define SPI-NOR id table sample code							   =
