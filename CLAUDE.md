@@ -115,6 +115,19 @@ Most SoCs bypass mainline's DM SPI/MTD stack:
   `spi_flash`. `fmc_common.c`/`fmc100` serve every FMC SoC. One
   `drivers/mtd/fmc_<soc>.c` per SoC supplies clocks and IO; register-layout
   differences are `#ifdef CONFIG_TARGET_<SOC>` blocks in `fmc_common.h`.
+- **HISFC350** (`drivers/mtd/spi/hisfc350`, the V1 parts: hi3518ev100/
+  cv100/av100, hi3516cv100/av100/dv100, hi3520d family, hi3535, hi3536v100)
+  takes the shared layer's flash settings (`OPENIPC_FLASH_*`):
+  - reads STD or FAST (0x0B), dual output only with `OPENIPC_FLASH_WIDTH`
+    2, writes STD only;
+  - each op gets the fastest controller step at or under its cap (read
+    `OPENIPC_FLASH_READ_HZ`, 33 MHz for plain READ; program and erase
+    `OPENIPC_FLASH_WRITE_HZ`). The 12/56 MHz SoCs (hi3518, hi3516cv100)
+    keep FAST READ at 56 MHz rather than drop to 12;
+  - a part not in the table (`hisfc350_generic_info()`) is sized by its
+    capacity byte, 1-32 MiB, else refused; no SFDP;
+  - `hisfc350_unlock()` clears BP/TB/SEC/CMP/SRP (WPS and Macronix WPSEL
+    by 0x98) on every probe and says so if a bit survives.
 - **The Ethernet MACs** are legacy non-DM drivers.
 - **Kernels are booted with ATAGs**, not a DTB (`CONFIG_SUPPORT_PASSING_ATAGS`
   in `openipc-hisilicon.h`).
