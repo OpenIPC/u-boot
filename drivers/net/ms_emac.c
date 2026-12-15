@@ -293,6 +293,11 @@ static void ms_emac_clk_init(void)
 		riu_writeb(val, ms_albany_init[i].bank, ms_albany_init[i].reg);
 	}
 
+#ifdef CONFIG_SS_MERCURY6
+	/* Mercury6's MHal_EMAC_Power_On_Clk() in MII mode */
+	riu_writeb((riu_readb(SS_BANK_PADTOP, 0xc6) & 0x77) | 0x22,
+		   SS_BANK_PADTOP, 0xc6);
+#endif
 	/* CHIPTOP allpad_in off */
 	riu_writeb(riu_readb(SS_BANK_CHIPTOP, 0xa1) & 0x7f, SS_BANK_CHIPTOP,
 		   0xa1);

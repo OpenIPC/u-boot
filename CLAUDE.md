@@ -28,6 +28,7 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |
 | Ifado | `ssc375` `ssc373` | Dahua IPC-HDW1433V-A-IL2 NOR (IPL, CIS, IPL_CUST) | **no silicon**; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
 | Ifliegen | `ssc034a` `ssc034b`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
+| Mercury6 | `ssc359g` | Anjoy MC-D80 NOR (IPL, IPL_CUST) | **no silicon**; qemu `ssc359g`, to the vendor kernel's userspace |
 | SPI NAND | `<soc>-nand` for every infinity2m, 6, 6b0, 6e, 6c part, `ssc029a`, `ssc034a/b` | the dies' NAND IPLs (published images, i2m, Maruko, Iford and Ifliegen SDKs) | **no silicon**; qemu, openipc-hisilicon's 768k/256k/UBIFS layout |
 
 OpenIPC/u-boot-sigmastar, the vendor's U-Boot 2015.01 with OpenIPC's
@@ -59,8 +60,9 @@ Adding or dropping a SoC needs both branches:
 - there: `build-sigmastar.yml`'s matrices and the README.
 
 Not covered: the dies with no OpenIPC use or no IPL in the SDKs at hand
-(infinity5, infinity7, pioneer3, mercury6, souffle); Iford's 029b/029c SPI
-NAND (only RTOS/dual-OS sets in the SDK); Mercury6 (no IPL at hand).
+(infinity5, infinity7, pioneer3, mercury6p, souffle); Iford's 029b/029c SPI
+NAND (only RTOS/dual-OS sets in the SDK); Mercury6's SPI NAND and its second
+SD host.
 
 ## Relationship to mainline
 
@@ -311,6 +313,54 @@ for its rootfs). SD (mstar-06's model): detect, 4-bit, FAT load CRC, raw
 write and read-back. NAND: the chain, `nand` erase/write/read against the
 raw file, env across reset, the SDK kernel from an OpenIPC UBI to a shell
 with the `ubiblock` override.
+
+### Mercury6
+
+`ssc359g` (Mercury6; sold as MSC359G too), two Cortex-A53s in AArch32 and
+1 GiB of DDR3 on the Anjoy MC-D80 (DTB model "MERCURY6 SSC016A-S01A-S"). No SDK with its IPL: the
+stages are the MC-D80's, from its NOR (`openipc/mercury6-ipl.bin`, the
+flash's first `0x7400` bytes, its header's size; `mercury6-ipl-cust.bin`,
+`0x8000` on for its header's `0x5C90`; the bytes after that, up to the MXP
+table, are a stale image's). The camera's own layout (IPL_CUST at `0x8000`,
+the environment at `0x3F000`, the kernel at `0x40000`) is not used: the
+image is the later dies' (`build_die`, `sigmastar-mxp.bin`), whose MXP table
+this IPL reads at `0xF000` and whose uImage, load address 0, its IPL_CUST
+unpacks to `0x23E00000`. The die is a mix (`SS_MERCURY6`, not
+`SS_I6C_FAMILY`), from the Maruko SDK's U-Boot and kernel `mercury6`
+sources:
+
+- the DDR size is MIU reg `0x69`'s, as on infinity6e (the IPL writes
+  `0xA000`; bank `0x1659` reg `0x0D` stays 0);
+- the flash is infinity6e's: the PM FSP, no chip select in software, the
+  plain OUT_SIZE (`flash_isp/mercury6` is infinity6c's `flash_isp` to the
+  byte, not the published infinity6c U-Boot's `drvSPINOR`);
+- the PHY at bank `0x1518` as infinity6c's, the MAC clocks at SCGPCTRL
+  `0x44`/`0x46` (MII mode) and PADTOP `0xc6` set as its
+  `MHal_EMAC_Power_On_Clk()` does;
+- SD: the board's slot 0 (its DTB: IP 0, pad order 0, card detect pad 25,
+  power pad 145), host `0x1413` on PAD_SD_MD1, after the kernel's
+  `sdmmc/src/mercury6`: the clock as infinity6c's plus SDPLL bank `0x1419`
+  reg `0x1A` bit 10, PADGPIO `0x00` card detect, `0x01`-`0x06` D1, D0, CLK,
+  CMD, D3, D2, PADTOP `0x67` bits 8 and 10, power on PADGPIO `0x78`, low
+  active; `DDR_MOD` `0x6400` (that kernel's advance mode with C2). The Maruko
+  U-Boot's SD glue has no Mercury6 case. Slot 1 (host `0x1410`, PADGPIO
+  `0x7B`-) is not driven.
+- Machine 1399 (MERCURY6), ATAGs at `0x20000000`; the 4.9.227 kernel names the
+  NOR `NOR_FLASH`, and without a `mtdparts` for that name it takes the MXP
+  table's partitions. `memlx`/`memsz` at 1 GiB are the MC-D80 U-Boot's
+  (`LX_MEM=0x1FFE0000`, a `0x1A000000` heap); below 1 GiB, with no Mercury6
+  part seen, infinity6e's rows. The kept block is the DDR's last 36 KiB,
+  above `LX_MEM`.
+
+qemu `ssc359g` (OpenIPC/qemu-bench#491): the chain, 1 GiB, env across
+reset, ping, TFTP CRC, `mii`, `sf` unaligned write/read and the raw file;
+SD: 4-bit high speed, FAT load CRC, raw write and read-back against the card
+file, no card, recovery of `uImage.ssc359g.img` and
+`rootfs.squashfs.ssc359g.img` from the card onto an empty flash (skipped on
+the next boot); the MC-D80's kernel and squashfs at OpenIPC's offsets by the
+default `bootcmd`, the six partitions, to its userspace's `login:` with
+`extras=init=/linuxrc`. The MC-D80 dump is for tests and reverse
+engineering only.
 
 ### SPI NAND on infinity6c and Iford
 

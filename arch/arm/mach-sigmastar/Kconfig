@@ -190,6 +190,13 @@ config TARGET_SSC378QE
 	  infinity6c. The IPL sets up the DDR; dram_init() reads its size
 	  from the MIU.
 
+config TARGET_SSC359G
+	bool "SSC359G"
+	select SS_MERCURY6
+	help
+	  Mercury6, two Cortex-A53s in AArch32, 1 GiB of DDR3 on the
+	  Anjoy MC-D80. Sold as MSC359G too.
+
 config TARGET_SSD201
 	bool "SSD201"
 	select SS_INFINITY2M
@@ -225,6 +232,9 @@ config SS_INFINITY6C
 config SS_IFORD
 	bool
 
+config SS_MERCURY6
+	bool
+
 config SS_IFADO
 	bool
 
@@ -257,7 +267,7 @@ config SS_KEEP_BLOCK
 # The dies booted with OpenIPC's LX_MEM/mma_heap arguments, whose values
 # depend on the DDR size
 config SS_MMA_BOOTARGS
-	def_bool SS_INFINITY2M || SS_INFINITY6 || SS_INFINITY6B0 || SS_INFINITY6E || SS_I6C_FAMILY || SS_IFADO
+	def_bool SS_INFINITY2M || SS_INFINITY6 || SS_INFINITY6B0 || SS_INFINITY6E || SS_I6C_FAMILY || SS_IFADO || SS_MERCURY6
 
 config SYS_SOC
 	default "sigmastar"

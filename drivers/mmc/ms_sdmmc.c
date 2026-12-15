@@ -155,7 +155,7 @@
 #define SD_CLKGEN_BOOT		BIT(6)
 #define SD_CLKGEN_ON		BIT(7)
 #define SCGP_SD_BOOTCLK		BIT(7)
-#elif defined(CONFIG_SS_I6C_FAMILY)
+#elif defined(CONFIG_SS_I6C_FAMILY) || defined(CONFIG_SS_MERCURY6)
 #define SD_CLKGEN		SS_REG(SS_BANK_CLKGEN0, 0x43)
 #define SD_CLKGEN_MASK		0x7f
 #define SD_CLKGEN_BOOT		BIT(6)
@@ -678,6 +678,84 @@ static void sd_power(bool on, unsigned int ms)
 		clrbits_le16(PADGPIO(SD6C_POWER), SD6C_OUT);
 	else
 		setbits_le16(PADGPIO(SD6C_POWER), SD6C_OUT);
+	mdelay(ms);
+}
+
+#elif defined(CONFIG_SS_MERCURY6)
+
+/* PADGPIO: CDZ, D1, D0, CLK, CMD, D3, D2; power on PAD_SD_GPIO0 */
+#define SDM6_CDZ		0x00
+#define SDM6_PAD_FIRST		0x01
+#define SDM6_PAD_LAST		0x06
+#define SDM6_PAD_CLK		0x03
+#define SDM6_PULL		BIT(4)
+#define SDM6_OEN		BIT(2)
+#define SDM6_OUT		BIT(1)
+#define SDM6_DRV		BIT(7)
+#define SDM6_CDZ_IN		BIT(0)
+#define SDM6_POWER		0x78
+#define SDM6_POWER_MODE		(BIT(2) | BIT(1) | BIT(0))
+#define SDM6_MODE		0x67
+#define SDM6_MODE_SD		BIT(8)
+#define SDM6_MODE_CDZ		BIT(10)
+#define SDM6_MODE2		0x68
+#define SDM6_SDPLL_TEST		SS_REG(0x1419, 0x1A)
+
+static int sd_card_in(void)
+{
+	setbits_le16(PADGPIO(SDM6_CDZ), SDM6_OEN);
+	return !(readw(PADGPIO(SDM6_CDZ)) & SDM6_CDZ_IN);
+}
+
+static void sd_plat_init(void)
+{
+	unsigned int r;
+
+	writew(BIT(10), SDM6_SDPLL_TEST);
+	setbits_le16(SCGP_SD_CLK, SCGP_SD_BOOTCLK);
+	clrsetbits_le16(SD_CLKGEN, SD_CLKGEN_MASK, SD_CLKGEN_BOOT);
+	clrsetbits_le16(PADTOP(SDM6_MODE),
+			BIT(14) | BIT(13) | BIT(12) | BIT(10) | BIT(9) | BIT(8),
+			SDM6_MODE_SD | SDM6_MODE_CDZ);
+	clrbits_le16(PADTOP(SDM6_MODE2), BIT(14) | BIT(13) | BIT(12));
+	setbits_le16(PADGPIO(SDM6_CDZ), SDM6_PULL | BIT(5));
+	for (r = SDM6_PAD_FIRST; r <= SDM6_PAD_LAST; r++) {
+		if (r != SDM6_PAD_CLK)
+			setbits_le16(PADGPIO(r), SDM6_PULL);
+		setbits_le16(PADGPIO(r), SDM6_DRV);
+	}
+	clrsetbits_le16(PADGPIO(SDM6_POWER), SDM6_POWER_MODE, SDM6_OUT);
+}
+
+static void sd_pads(bool on)
+{
+	unsigned int r;
+
+	for (r = SDM6_PAD_FIRST; r <= SDM6_PAD_LAST; r++) {
+		if (r != SDM6_PAD_CLK) {
+			if (on)
+				setbits_le16(PADGPIO(r), SDM6_PULL);
+			else
+				clrbits_le16(PADGPIO(r), SDM6_PULL);
+		}
+		if (on)
+			setbits_le16(PADGPIO(r), SDM6_OEN);
+		else
+			clrbits_le16(PADGPIO(r), SDM6_OEN | SDM6_OUT);
+	}
+	if (on)
+		setbits_le16(PADTOP(SDM6_MODE), SDM6_MODE_SD);
+	else
+		clrbits_le16(PADTOP(SDM6_MODE), BIT(9) | SDM6_MODE_SD);
+}
+
+/* Card power, low active */
+static void sd_power(bool on, unsigned int ms)
+{
+	if (on)
+		clrbits_le16(PADGPIO(SDM6_POWER), SDM6_OEN | SDM6_OUT);
+	else
+		clrsetbits_le16(PADGPIO(SDM6_POWER), SDM6_OEN, SDM6_OUT);
 	mdelay(ms);
 }
 
