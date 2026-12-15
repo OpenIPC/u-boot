@@ -151,6 +151,16 @@ offset 0:
   528 model. U-Boot: `openipc/nand_config` after the SoC's fragment
   (`nvt_spinand.c`, UBI, UBIFS, an 8 MiB malloc), the NAND env from
   the shared layer and the offsets in `novatek.h` (`OPENIPC_NAND_*`).
+- **A SPI NAND part none of the tables list.** U-Boot (`nvt_spinand.c`
+  `sn_fallback()`) adds it from the shared layer's
+  `include/openipc-spinand.h`, else from its ONFI parameter page, with its
+  ECC status field and plane select. The NA51089 and NA51055 NAND loaders'
+  `nand_identify()` (Ctrl_Flow/nand_ids.c) fall back to
+  `openipc_nand_ids.h`, which build.sh writes into the loader's copy with
+  `openipc/nvt-nand-ids.py` for NAND builds only (NA51055's NOR loader
+  has no room; it installs the callback only with that list). NAND clock:
+  the tree's, capped at `OPENIPC_FLASH_READ_HZ`, and
+  `OPENIPC_FLASH_WRITE_HZ` for program and erase.
 - `CONFIG_SYS_TEXT_BASE` is `/nvt_memory_cfg/uboot`; the HEADINFO's
   CodeEntry is the same constant (`arch/arm/mach-novatek/soc.c`).
 - **The device tree** is a Xiongmai NT98562 camera's

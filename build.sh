@@ -41,7 +41,7 @@ mkdir -p output
 overlay_shared() {
     # The last run's copies go first: if this one fails to bring the files,
     # there are none, not stale ones
-    rm -f common/openipc.c include/openipc.h \
+    rm -f common/openipc.c include/openipc.h include/openipc-spinand.h \
         include/configs/openipc-common.h openipc/common.config
     if [ -n "${OPENIPC_SHARED}" ]; then
         echo "OpenIPC layer: ${OPENIPC_SHARED}"
@@ -85,6 +85,12 @@ build_loader() {
 
     rm -rf "${loaderdir}"
     cp -a "${BOOT_SRCDIR}/board/novatek/${die}/loader" "${loaderdir}"
+    if [ "${FLASH}" = nand ]; then
+        python3 "${BOOT_SRCDIR}/openipc/nvt-nand-ids.py" \
+            "${BOOT_SRCDIR}/include/openipc-spinand.h" \
+            >"${loaderdir}/LibExt/LIBExt_src/Ctrl_Flow/openipc_nand_ids.h" ||
+            return 1
+    fi
     if ! make -C "${loaderdir}/MakeCommon" release \
             CROSS_COMPILE="${LOADER_CROSS_COMPILE}" "$@" \
             >"${loaderdir}.log" 2>&1 </dev/null; then
