@@ -75,6 +75,7 @@ cpu_init_crit:
 	 */
 	mov	r0, #0
 	mcr	p15, 0, r0, c7, c7, 0	/* flush v3/v4 cache */
+	mcr	p15, 0, r0, c7, c5, 6	/* flush the branch target cache */
 	mcr	p15, 0, r0, c8, c7, 0	/* flush v4 TLB */
 
 	/*
@@ -113,7 +114,19 @@ mmu_disable_phys:
 
 	.globl	c_runtime_cpu_setup
 c_runtime_cpu_setup:
-
+	/*
+	 * The code was just copied to its new address, through the data side.
+	 * ARMv6 wants the instruction cache and the branch target cache
+	 * invalidated once instructions at an address change. After a reset
+	 * both are empty, but a U-Boot started from a running one (loady/
+	 * tftpboot, go) finds them full of the old U-Boot, which ran from the
+	 * very address this one relocates to.
+	 */
+	mov	r0, #0
+	mcr	p15, 0, r0, c7, c10, 4	/* drain the write buffer */
+	mcr	p15, 0, r0, c7, c5, 0	/* invalidate the instruction cache */
+	mcr	p15, 0, r0, c7, c5, 6	/* flush the branch target cache */
+	mcr	p15, 0, r0, c7, c5, 4	/* flush the prefetch buffer */
 	mov	pc, lr
 
 WEAK(save_boot_params)
