@@ -3,6 +3,7 @@
 #ifndef __OPENIPC_SPINAND_H
 #define __OPENIPC_SPINAND_H
 
+#include <linux/kernel.h>
 #include <linux/types.h>
 #include <linux/string.h>
 
@@ -195,18 +196,20 @@ static inline u16 openipc_onfi_crc(const u8 *p, int len)
 static inline int openipc_spinand_onfi(const u8 *buf, int len,
 				       struct openipc_spinand *g)
 {
-	const u8 *p;
+	int i;
 
-	for (p = buf; p + 256 <= buf + len; p += 256) {
-		u32 page = p[80] | p[81] << 8 | p[82] << 16 | p[83] << 24;
-		u32 ppb = p[92] | p[93] << 8 | p[94] << 16 | p[95] << 24;
-		u32 bpl = p[96] | p[97] << 8 | p[98] << 16 | p[99] << 24;
+	for (i = 0; i + 256 <= len; i += 256) {
+		const u8 *p = buf + i;
+		u32 page = p[80] | p[81] << 8 | p[82] << 16 | (u32)p[83] << 24;
+		u32 ppb = p[92] | p[93] << 8 | p[94] << 16 | (u32)p[95] << 24;
+		u32 bpl = p[96] | p[97] << 8 | p[98] << 16 | (u32)p[99] << 24;
 
 		if (memcmp(p, "ONFI", 4) ||
 		    openipc_onfi_crc(p, 254) != (p[254] | p[255] << 8))
 			continue;
 		if ((page != 2048 && page != 4096) || p[100] != 1 ||
-		    !ppb || ppb > 256 || !bpl || bpl > 16384)
+		    !ppb || ppb > 256 || !bpl || bpl > 16384 ||
+		    (p[113] & 0x0f) > 1)
 			return -1;
 		memset(g, 0, sizeof(*g));
 		g->name = "ONFI";

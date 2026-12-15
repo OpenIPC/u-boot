@@ -18,6 +18,10 @@ ECC = {
     'xt26g0xa_ecc_get_status': (2, 4, [8]),
     'f35sqa002g_ecc_get_status': (4, 2, [2, 3]),
 }
+ECC.update((d, ECC[None]) for d in (
+    'macronix_ecc_get_status', 'tx58cxgxsxraix_ecc_get_status', 'w25n02kv_ecc_get_status',
+    'gd5fxgq4uexxg_ecc_get_status', 'gd5fxgq5xexxg_ecc_get_status', 'gd5fxgq4xa_ecc_get_status',
+    'xt26xxxd_ecc_get_status', 'pn26g0xa_ecc_get_status', 'am_ecc_get_status'))
 
 # name, ID (after a dummy byte unless nodummy), page, oob, ppb, blocks,
 # planes, (ecc shift, bits, uncorrectable values), nodummy, addr3
@@ -62,6 +66,8 @@ def mainline(d):
                 continue
             dec = re.search(r'SPINAND_ECCINFO\(\s*&\w+\s*,\s*(\w+)\s*\)', e.group(6))
             dec = dec.group(1) if dec and dec.group(1) != 'NULL' else None
+            if dec not in ECC:
+                sys.exit(f'{e.group(1)}: ECC decoder {dec} is not mapped in ECC')
             out.append((e.group(1), [mid] + [int(x, 16) for x in e.group(3).split(',') if x.strip()],
                         mo[1], mo[2], mo[3], mo[4], mo[6], ECC.get(dec, ECC[None]),
                         int(e.group(2) == 'OPCODE'), int('read_cache_variants_f' in e.group(6))))
@@ -69,6 +75,8 @@ def mainline(d):
 
 
 rows = mainline(sys.argv[1])
+if len(rows) < 100:
+    sys.exit(f'{sys.argv[1]}: {len(rows)} parts; give the drivers/mtd/nand/spi directory')
 have = {tuple(r[1]) for r in rows}
 rows += [r[:7] + (r[7] or ECC[None],) + r[8:] for r in EXTRA if tuple(r[1]) not in have]
 rows.sort(key=lambda r: (r[1], r[0]))
@@ -78,6 +86,7 @@ print('''/* SPDX-License-Identifier: GPL-2.0+ */
 #ifndef __OPENIPC_SPINAND_H
 #define __OPENIPC_SPINAND_H
 
+#include <linux/kernel.h>
 #include <linux/types.h>
 #include <linux/string.h>
 
@@ -145,18 +154,20 @@ static inline u16 openipc_onfi_crc(const u8 *p, int len)
 static inline int openipc_spinand_onfi(const u8 *buf, int len,
 				       struct openipc_spinand *g)
 {
-	const u8 *p;
+	int i;
 
-	for (p = buf; p + 256 <= buf + len; p += 256) {
-		u32 page = p[80] | p[81] << 8 | p[82] << 16 | p[83] << 24;
-		u32 ppb = p[92] | p[93] << 8 | p[94] << 16 | p[95] << 24;
-		u32 bpl = p[96] | p[97] << 8 | p[98] << 16 | p[99] << 24;
+	for (i = 0; i + 256 <= len; i += 256) {
+		const u8 *p = buf + i;
+		u32 page = p[80] | p[81] << 8 | p[82] << 16 | (u32)p[83] << 24;
+		u32 ppb = p[92] | p[93] << 8 | p[94] << 16 | (u32)p[95] << 24;
+		u32 bpl = p[96] | p[97] << 8 | p[98] << 16 | (u32)p[99] << 24;
 
 		if (memcmp(p, "ONFI", 4) ||
 		    openipc_onfi_crc(p, 254) != (p[254] | p[255] << 8))
 			continue;
 		if ((page != 2048 && page != 4096) || p[100] != 1 ||
-		    !ppb || ppb > 256 || !bpl || bpl > 16384)
+		    !ppb || ppb > 256 || !bpl || bpl > 16384 ||
+		    (p[113] & 0x0f) > 1)
 			return -1;
 		memset(g, 0, sizeof(*g));
 		g->name = "ONFI";
