@@ -421,6 +421,7 @@ static const struct gk_gpio_pin c_xref[] = {
 
 struct gk_gpio_map {
 	const char *name;
+	bool c;		/* a GK7102C's: programmed by gk_gpio_config_c() */
 	const struct gk_gpio_pin *pins, *intphy, *extphy;
 	u32 npins, nintphy, nextphy;
 	/* the pins the kernel drives itself, in gpio_cfg_t order */
@@ -460,7 +461,7 @@ static const struct gk_gpio_map gk_maps[] = {
 #ifdef CONFIG_GK710X_S
 	{
 		/* 63: none, as the vendor U-Boot hands them over */
-		.name = "c",
+		.name = "c", .c = true,
 		.pins = c_xref, .npins = ARRAY_SIZE(c_xref),
 		.ir_led_ctl = 63, .ir_cut1 = 63, .ir_cut2 = 63,
 		.sensor_reset = 1, .phy_reset = 63, .phy_speed_led = 63,
@@ -520,12 +521,47 @@ static const struct gk_gpio_map *gk_map(void)
 	return gk_map_by_name(name ? name : GK_GPIO_MAP_DEFAULT);
 }
 
-static void gk_gpio_apply(const struct gk_gpio_pin *pins, u32 n)
+#ifdef CONFIG_GK710X_S
+/*
+ * The c map hands the kernel GK7101 pin types (above), and for its plain
+ * outputs and inputs, I2C0 and UART0 those program a GK7102C exactly as its
+ * vendor U-Boot does. Its SD0 functions sit elsewhere on the GK7102C: the
+ * output, output-enable and input selectors below are those of the SDK
+ * v2.1.0 arch-gk7102c/gpio.h, written in the same GK7101 encoding. The
+ * words handed to the kernel stay as they are: a GK7102C kernel maps them
+ * back to functions (OpenIPC/linux#507), a gk7102s one takes them as they
+ * are.
+ */
+static u32 gk_gpio_c_type(u32 type)
+{
+	switch (type) {
+	case 0x9000001f: return 0x90000017;	/* output_sd0_clk */
+	case 0xd090181e: return 0xd08c1116;	/* inout_sd0_cmd */
+	case 0x50010f00: return 0x50010c00;	/* input_sd0_cd_n */
+	case 0xd0881016: return 0xd0880d12;	/* inout_sd0_data_0 */
+	case 0xd0891117: return 0xd0890e13;	/* inout_sd0_data_1 */
+	case 0xd08a1218: return 0xd08a0f14;	/* inout_sd0_data_2 */
+	case 0xd08b1319: return 0xd08b1015;	/* inout_sd0_data_3 */
+	default: return type;
+	}
+}
+#endif
+
+static void gk_gpio_apply(const struct gk_gpio_map *m,
+			  const struct gk_gpio_pin *pins, u32 n)
 {
 	u32 i;
 
-	for (i = 0; i < n; i++)
-		gk_gpio_config(pins[i].pin, pins[i].type);	/* 0: left alone */
+	for (i = 0; i < n; i++) {		/* a type of 0: left alone */
+#ifdef CONFIG_GK710X_S
+		if (m->c) {
+			gk_gpio_config_c(pins[i].pin,
+					 gk_gpio_c_type(pins[i].type));
+			continue;
+		}
+#endif
+		gk_gpio_config(pins[i].pin, pins[i].type);
+	}
 }
 
 /*
@@ -534,14 +570,29 @@ static void gk_gpio_apply(const struct gk_gpio_pin *pins, u32 n)
  * image's default map; gk_gpio_map_apply() applies the one gpiomap names
  * once it is. On the GK7101/GK7102, UART0 TX also goes out on GPIO 30,
  * the v1 layout's TX pin (absent from the v2 table), so that a v1 board
- * has a console before gpiomap=v1 is set.
+ * has a console before gpiomap=v1 is set. On the GK710xS only the console
+ * pins are set here (below).
  */
 void gk_gpio_map_early(void)
 {
 	const struct gk_gpio_map *m = gk_map_by_name(GK_GPIO_MAP_DEFAULT);
+#ifdef CONFIG_GK710X_S
+	u32 i;
 
-	gk_gpio_apply(m->pins, m->npins);
-#ifndef CONFIG_GK710X_S
+	/*
+	 * The gk7102s image boots GK7102C (map c, the default) and GK7102S
+	 * boards (gpiomap=v1/v2), and which one is not known until the
+	 * environment is read. Until then only the console is set up: UART0
+	 * on GPIO 25/26 is the same pins and the same registers on both. The
+	 * rest of the default map, in the GK7102C's pad layout, would land on
+	 * other pins of a GK7102S that its own map leaves alone.
+	 */
+	for (i = 0; i < m->npins; i++)
+		if (m->pins[i].type == GK_GPIO_UART0_TX ||
+		    m->pins[i].type == GK_GPIO_UART0_RX)
+			gk_gpio_config(m->pins[i].pin, m->pins[i].type);
+#else
+	gk_gpio_apply(m, m->pins, m->npins);
 	gk_gpio_config(30, GK_GPIO_UART0_TX);
 #endif
 	gk_gpio_init();
@@ -552,7 +603,7 @@ void gk_gpio_map_apply(void)
 {
 	const struct gk_gpio_map *m = gk_map();
 
-	gk_gpio_apply(m->pins, m->npins);
+	gk_gpio_apply(m, m->pins, m->npins);
 	gk_gpio_init();
 }
 
@@ -567,9 +618,9 @@ void gk_gpio_map_phy(int phytype)
 	const struct gk_gpio_map *m = gk_map();
 
 	if (phytype)
-		gk_gpio_apply(m->extphy, m->nextphy);
+		gk_gpio_apply(m, m->extphy, m->nextphy);
 	else
-		gk_gpio_apply(m->intphy, m->nintphy);
+		gk_gpio_apply(m, m->intphy, m->nintphy);
 }
 
 /* The external PHY's reset pin, or 63: none */
