@@ -724,7 +724,7 @@ static void sd_plat_init(void)
 			setbits_le16(PADGPIO(r), SDM6_PULL);
 		setbits_le16(PADGPIO(r), SDM6_DRV);
 	}
-	clrbits_le16(PADGPIO(SDM6_POWER), SDM6_POWER_MODE);
+	clrsetbits_le16(PADGPIO(SDM6_POWER), SDM6_POWER_MODE, SDM6_OUT);
 }
 
 static void sd_pads(bool on)
@@ -752,11 +752,10 @@ static void sd_pads(bool on)
 /* Card power, low active */
 static void sd_power(bool on, unsigned int ms)
 {
-	clrbits_le16(PADGPIO(SDM6_POWER), SDM6_OEN);
 	if (on)
-		clrbits_le16(PADGPIO(SDM6_POWER), SDM6_OUT);
+		clrbits_le16(PADGPIO(SDM6_POWER), SDM6_OEN | SDM6_OUT);
 	else
-		setbits_le16(PADGPIO(SDM6_POWER), SDM6_OUT);
+		clrsetbits_le16(PADGPIO(SDM6_POWER), SDM6_OEN, SDM6_OUT);
 	mdelay(ms);
 }
 
