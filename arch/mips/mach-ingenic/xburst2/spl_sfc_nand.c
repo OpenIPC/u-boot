@@ -24,8 +24,13 @@
 #include <asm/arch/spi_nand.h>
 #include "sfc_timing_val.h"
 #include "sfc_nand_params.h"
+#include <openipc-spinand.h>
 
 static struct spl_nand_param *curr_device;
+/* A part not in sfc_nand_params.h: the shared table's entry, or its ONFI page */
+static const struct openipc_spinand *curr_generic;
+static struct openipc_spinand spl_onfi;
+static struct spl_nand_param spl_generic;
 
 static inline void sfc_writel(unsigned int value, unsigned short offset)
 {
@@ -189,6 +194,8 @@ read_oob:
 	} while (read_buf & 0x1);
 
 	/* ecc check */
+	if (curr_generic && openipc_spinand_uncorrectable(curr_generic, read_buf))
+		return -1;
 	for (i = 0; i < curr_device->eccstat_count; i++) {
 		if (((read_buf >> curr_device->ecc_bit) &
 		     (~(0xff << curr_device->bit_counts))) ==
@@ -202,9 +209,11 @@ read_oob:
 	 * XTX   XT26G02E        DID : 0x24
 	 * ESMT  F50L2G41XA      DID : 0x24
 	 */
-	if (curr_device->device_id == 0x20 || curr_device->device_id == 0x22 ||
+	if (curr_generic ? curr_generic->planes > 1 :
+	    curr_device->device_id == 0x20 || curr_device->device_id == 0x22 ||
 	    curr_device->device_id == 0x24)
-		column |= (((page >> 6) & 1) << 12);
+		column |= (((page >> 6) & 1) <<
+			   (curr_generic && curr_generic->page == 4096 ? 13 : 12));
 
 #ifndef CONFIG_SPI_STANDARD
 	SFC_SEND_COMMAND(&sfc, CMD_FR_CACHE_QUAD, len, column,
@@ -251,17 +260,52 @@ static int spinand_probe_id(struct jz_sfc *sfc)
 	 * cmd-->addr-->pid
 	 */
 	unsigned char addrlen[] = {0, 1};
-	unsigned char id[4] = {0};
+	unsigned int idw[2][2];
+	unsigned char *id;
 	unsigned char i;
 
 	for (i = 0; i < sizeof(addrlen); i++) {
-		SFC_SEND_COMMAND(sfc, CMD_RDID, 2, 0, addrlen[i], 0, 1, 0);
-		sfc_read_data((unsigned int *)id, 2);
+		id = (unsigned char *)idw[i];
+		SFC_SEND_COMMAND(sfc, CMD_RDID, 5, 0, addrlen[i], 0, 1, 0);
+		sfc_read_data(idw[i], 5);
 		if (!probe_id_list(id))
-			break;
+			return 0;
 	}
-	if (i == sizeof(addrlen))
+	curr_generic = openipc_spinand_find((unsigned char *)idw[1], 5, 0);
+	if (!curr_generic)
+		curr_generic = openipc_spinand_find((unsigned char *)idw[0], 5, 1);
+	return curr_generic ? 0 : -ENODEV;
+}
+
+static void spinand_generic(void)
+{
+	spl_generic.pagesize = curr_generic->page;
+	spl_generic.addrlen = curr_generic->addr3 ? 3 : 2;
+	spl_generic.eccstat_count = 0;
+	curr_device = &spl_generic;
+}
+
+/* The part's ONFI parameter page, read with OTP access on (feature 0xB0 bit 6) */
+static int spinand_onfi(void)
+{
+	static unsigned int buf[768 / 4];
+	struct jz_sfc sfc;
+	unsigned int x;
+
+	spl_onfi.page = 2048;
+	spl_onfi.planes = 1;
+	curr_generic = &spl_onfi;
+	spinand_generic();
+	x = BITS_ECC_EN | 0x40;
+	SFC_SEND_COMMAND(&sfc, CMD_SET_FEATURE, 1, FEATURE_REG_FEATURE1, 1, 0,
+			 1, 1);
+	sfc_write_data(&x, 1);
+	x = spinand_read_page(1, 0, (unsigned char *)buf, sizeof(buf), 2048);
+	if (x || openipc_spinand_onfi((unsigned char *)buf, sizeof(buf), &spl_onfi)) {
+		curr_generic = NULL;
 		return -ENODEV;
+	}
+	spinand_generic();
 	return 0;
 }
 
@@ -282,10 +326,15 @@ static int spinand_init(void)
 		sfc_dcr |= tmp << DEV_CONF_SMP_DELAY_OFFSET;
 		sfc_writel(sfc_dcr, SFC_DEV_CONF);
 		if (tmp > 10) {
+			sfc_writel(sfc_dcr & ~DEV_CONF_SMP_DELAY_MSK, SFC_DEV_CONF);
+			if (!spinand_onfi())
+				break;
 			printf("ERR: don`t support this kind of nand device,please add it\n");
 			return -ENODEV;
 		}
 	}
+	if (curr_generic && curr_device != &spl_generic)
+		spinand_generic();
 
 	/* disable write protect */
 	x = 0;
@@ -293,7 +342,11 @@ static int spinand_init(void)
 			 1, 1);
 	sfc_write_data(&x, 1);
 
+#ifdef CONFIG_SPI_STANDARD
+	x = BITS_ECC_EN | BITS_BUF_EN;
+#else
 	x = BITS_QUAD_EN | BITS_ECC_EN | BITS_BUF_EN;
+#endif
 	SFC_SEND_COMMAND(&sfc, CMD_SET_FEATURE, 1, FEATURE_REG_FEATURE1, 1, 0,
 			 1, 1);
 	sfc_write_data(&x, 1);

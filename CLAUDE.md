@@ -202,6 +202,13 @@ builds its NAND images; `NAND_SOCS` in build.sh names the targets.
   (`sfc_nand_params.h`) and the timing are made on the build host from
   the vendor's tools/ingenic-tools/nand_device, both byte-identical to the
   vendor build's.
+- A part in neither chip list (SPL `sfc_nand_params.h`, U-Boot `chips/`)
+  is looked up in the shared layer's `include/openipc-spinand.h` (ID after
+  the dummy byte, then without), else read from its ONFI parameter page
+  (OTP page 1); the SPL tries that after the sample-delay sweep. Such a
+  part reads single-line with the entry's ECC status field (an
+  uncorrectable page still stops the SPL), its 3-byte cache-read address
+  and plane select. QE is set only when `CONFIG_SPI_STANDARD` is not.
 - `SFC_NOR` is off on these, as in the vendor's NAND builds: clk_init()
   leaves the SFC clock gate as the boot ROM set it.
 - U-Boot: `drivers/mtd/nand/raw/jz_sfc_nand/` (`JZ_SFC_NAND`), the vendor's
