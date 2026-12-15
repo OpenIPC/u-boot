@@ -2,8 +2,8 @@
 /*
  * SigmaStar (MStar) camera SoCs: infinity3 (MSC313E, MSC316DC, MSC316DM),
  * infinity2m (SSD201, SSD202D), infinity6 (SSC325), infinity6b0 (SSC333,
- * SSC335, SSC337), infinity6e (SSC30K, SSC338Q) and infinity6c (SSC377,
- * SSC378). They share the memory map and most of the register map; what
+ * SSC335, SSC337), infinity6e (SSC30K, SSC338Q), infinity6c (SSC377,
+ * SSC378) and Mercury6 (SSC359G). They share the memory map and most of the register map; what
  * differs is under the die's name below.
  *
  * Every peripheral sits on the RIU, a bus of 16-bit registers: bank B
@@ -32,7 +32,7 @@
 #define SS_BANK_PMTOP		0x001E
 #define SS_BANK_TIMER0		0x0030	/* the PIU timers, timer 0 at reg 0x10 */
 /* The internal Ethernet PHY */
-#if defined(CONFIG_SS_I6C_FAMILY)
+#if defined(CONFIG_SS_I6C_FAMILY) || defined(CONFIG_SS_MERCURY6)
 #define SS_BANK_ALBANY0		0x1518
 #define SS_BANK_ALBANY1		0x1519
 #define SS_BANK_ALBANY2		0x151A
