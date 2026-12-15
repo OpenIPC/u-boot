@@ -34,6 +34,23 @@
  *************************************************************************
  */
 
+
+/*
+ * ARM1176 erratum 411920: "Invalidate Entire Instruction Cache" can leave
+ * lines valid. Linux issues it four times, then waits 11 instructions
+ * (arch/arm/mm/cache-v6.S, CONFIG_ARM_ERRATA_411920). Interrupts are off
+ * wherever U-Boot runs this. r0 must be 0.
+ */
+.macro	invalidate_icache_411920
+	mcr	p15, 0, r0, c7, c5, 0
+	mcr	p15, 0, r0, c7, c5, 0
+	mcr	p15, 0, r0, c7, c5, 0
+	mcr	p15, 0, r0, c7, c5, 0
+	.rept	11
+	nop
+	.endr
+.endm
+
 	.globl reset
 
 reset:
@@ -75,6 +92,7 @@ cpu_init_crit:
 	 */
 	mov	r0, #0
 	mcr	p15, 0, r0, c7, c7, 0	/* flush v3/v4 cache */
+	invalidate_icache_411920
 	mcr	p15, 0, r0, c7, c5, 6	/* flush the branch target cache */
 	mcr	p15, 0, r0, c8, c7, 0	/* flush v4 TLB */
 
@@ -124,7 +142,7 @@ c_runtime_cpu_setup:
 	 */
 	mov	r0, #0
 	mcr	p15, 0, r0, c7, c10, 4	/* drain the write buffer */
-	mcr	p15, 0, r0, c7, c5, 0	/* invalidate the instruction cache */
+	invalidate_icache_411920
 	mcr	p15, 0, r0, c7, c5, 6	/* flush the branch target cache */
 	mcr	p15, 0, r0, c7, c5, 4	/* flush the prefetch buffer */
 	mov	pc, lr
