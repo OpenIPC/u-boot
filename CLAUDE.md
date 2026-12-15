@@ -53,10 +53,10 @@ lives on its own branch:
   `CLAUDE.md` covers nsboot, the image layout and the kernel hand-off.
 - `openipc-sigmastar`: U-Boot for SigmaStar infinity3 (MSC313E, MSC316DC,
   MSC316DM), infinity2m (SSD201, SSD202D, SSR621Q), infinity6, 6b0, 6e, 6c
-  (SSC3xx), Iford (SSC029A/B/C), Ifado (SSC375) and Ifliegen (SSC034A/B),
-  NOR and SPI NAND, on the same mainline release with the same
-  OpenIPC layer, behind the vendor's IPL and IPL_CUST, carried as
-  binaries. CI: `build-sigmastar.yml`, called from that branch's
+  (SSC3xx), Iford (SSC029A/B/C), Ifado (SSC375), Ifliegen (SSC034A/B)
+  and Mercury6 (SSC359G, NOR only), NOR and SPI NAND, on the same
+  mainline release with the same OpenIPC layer, behind the vendor's IPL
+  and IPL_CUST, carried as binaries. CI: `build-sigmastar.yml`, called from that branch's
   `ci.yml`. Its own `CLAUDE.md` covers the boot chain, the image layout
   and the kernel hand-off.
 - `openipc-ingenic`: U-Boot for Ingenic T10/T20/T21/T23/T30/T31 (XBurst) and
@@ -330,9 +330,9 @@ their wall clock queued, not building.
   limit on every die.
 - **Every image a machine:** each leg, NOR and NAND, boots on its own
   machine (`ssc029b` as `ssc029,bond=0x10`, `ssc029c` as `ssc029`; the
-  infinity6e NAND legs at `bond=0x10`). The `qemu` job builds a pinned
-  commit, OpenIPC/qemu-bench#242's, for ssc029a/b, ssc327de and ssc034a/b,
-  until it merges. Keep the build matrix, the smoke matrix and the README's
+  infinity6e NAND legs at `bond=0x10`). The `qemu` job builds
+  OpenIPC/qemu-bench at the workflow's `QEMU_REF`; reproduce a smoke run
+  on that commit. Keep the build matrix, the smoke matrix and the README's
   list in step.
 - **Smoke test:** two boots of the image in an erased flash: 8 MiB NOR
   (infinity3) or 16 MiB, or 128 MiB of SPI NAND pages with their spares.
