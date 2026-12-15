@@ -13,6 +13,7 @@ it.
 | `include/openipc.h` | its interface |
 | `include/configs/openipc-common.h` | the default environment and the kernel command line |
 | `openipc/common.config` | the Kconfig options the two above need, whatever the hardware |
+| `include/openipc-spinand.h` | SPI NAND parts by ID (geometry, ECC status field) and an ONFI parameter-page parser, for a flash driver's fallback when its own table lacks the part; written by `gen-spinand.py` from mainline U-Boot's `drivers/mtd/nand/spi` (`shared/gen-spinand.py <tree>/drivers/mtd/nand/spi > shared/include/openipc-spinand.h`) |
 
 The files sit at their U-Boot paths: a family's build lays `shared/` over its
 tree before `make`, and puts `openipc/common.config` after its own config
