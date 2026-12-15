@@ -128,6 +128,12 @@ Most SoCs bypass mainline's DM SPI/MTD stack:
     capacity byte, 1-32 MiB, else refused; no SFDP;
   - `hisfc350_unlock()` clears BP/TB/SEC/CMP/SRP (WPS and Macronix WPSEL
     by 0x98) on every probe and says so if a bit survives.
+- **FMC SPI NAND** (`drivers/mtd/nand/raw/fmc100`) reads STD or FAST
+  (dual only with `OPENIPC_FLASH_WIDTH` 2), writes STD, clocks capped at
+  `OPENIPC_FLASH_READ_HZ`/`_WRITE_HZ`. A part not in
+  `fmc_spi_nand_ids.c` is taken from the shared layer's
+  `include/openipc-spinand.h` (geometry only: the FMC does the ECC);
+  two-plane parts are refused, the driver has no plane select.
 - **The Ethernet MACs** are legacy non-DM drivers.
 - **Kernels are booted with ATAGs**, not a DTB (`CONFIG_SUPPORT_PASSING_ATAGS`
   in `openipc-hisilicon.h`).

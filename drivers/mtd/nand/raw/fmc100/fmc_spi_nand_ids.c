@@ -11,6 +11,15 @@
 #include "nfc_common.h"
 #include "fmc100.h"
 
+#ifdef OPENIPC_FLASH_READ_HZ
+#include <openipc-spinand.h>
+#undef FMC_SPI_NAND_SUPPORT_READ
+#define FMC_SPI_NAND_SUPPORT_READ (SPI_IF_READ_STD | SPI_IF_READ_FAST | \
+	(OPENIPC_FLASH_WIDTH > 1 ? SPI_IF_READ_DUAL : 0))
+#undef FMC_SPI_NAND_SUPPORT_WRITE
+#define FMC_SPI_NAND_SUPPORT_WRITE SPI_IF_WRITE_STD
+#endif
+
 set_read_std(1, INFINITE, 24);
 
 set_read_fast(1, INFINITE, 80);
@@ -2301,6 +2310,11 @@ static void fmc100_map_spi_op(struct fmc_spi *spi)
 		return;
 	}
 	fmc_pr(BT_DBG, "\t||*-Start Get SPI operation iftype & clock\n");
+#ifdef OPENIPC_FLASH_READ_HZ
+	spi->write->clock = min(spi->write->clock, OPENIPC_FLASH_WRITE_HZ / 1000000U);
+	spi->erase->clock = min(spi->erase->clock, OPENIPC_FLASH_WRITE_HZ / 1000000U);
+	spi->read->clock = min(spi->read->clock, OPENIPC_FLASH_READ_HZ / 1000000U);
+#endif
 	/* the element with an even number of arrays, so increase is 2 */
 	for (ix = 0; iftype_write[ix]; ix += 2) {
 		if (spi->write->iftype == iftype_write[ix]) {
@@ -2450,6 +2464,45 @@ static void fmc100_spi_ids_probe(struct fmc_host *host,
 
 static struct nand_flash_dev spi_nand_dev;
 
+#ifdef OPENIPC_FLASH_READ_HZ
+/* A part not in the table above, from the shared one: geometry only, the FMC does the ECC */
+static struct spi_nand_info spi_nand_generic = {
+	.badblock_pos = BBP_FIRST_PAGE,
+	.read = { &read_std(1, INFINITE, 24), &read_fast(1, INFINITE, 104), 0 },
+	.write = { &write_std(0, 256, 104), 0 },
+	.driver = &spi_driver_general,
+};
+
+static struct spi_nand_info *spi_nand_generic_info(const unsigned char *id)
+{
+	const struct openipc_spinand *g = openipc_spinand_find(id, 5, 0);
+	struct spi_nand_info *d = &spi_nand_generic;
+
+	if (!g)
+		return NULL;
+	if (g->planes > 1) {
+		printf("SPI Nand: %s (%02x %02x) has two planes, which this driver cannot address\n",
+		       g->name, id[0], id[1]);
+		return NULL;
+	}
+	d->name = (char *)g->name;
+	memcpy(d->id, g->id, g->id_len);
+	d->id_len = g->id_len;
+	d->pagesize = g->page;
+	d->oobsize = g->oob;
+	d->erasesize = g->page * g->ppb;
+	d->chipsize = (unsigned long long)d->erasesize * g->blocks;
+	d->erase[0] = d->erasesize == _256K ? &erase_sector_256k(0, _256K, 104) :
+		      &erase_sector_128k(0, _128K, 104);
+	d->erase[1] = NULL;
+	if (d->erasesize != _128K && d->erasesize != _256K)
+		return NULL;
+	printf("SPI Nand: %s (%02x %02x) is not in the table, from the shared one\n",
+	       g->name, id[0], id[1]);
+	return d;
+}
+#endif
+
 static struct nand_flash_dev *spi_nand_get_flash_info(struct mtd_info *mtd,
 				struct nand_chip *chip, unsigned char *id)
 {
@@ -2471,6 +2524,7 @@ static struct nand_flash_dev *spi_nand_get_flash_info(struct mtd_info *mtd,
 	for (; spi_dev->id_len; spi_dev++) {
 		if (memcmp(id, spi_dev->id, spi_dev->id_len))
 			continue;
+found:
 		/* element with an even number of arrays, so increase is 2 */
 		for (ix = 2; ix < spi_dev->id_len; ix++) {
 			ret = sprintf_s(buffer + len, TMP_BUF_LEN - len, " %#x", id[ix]);
@@ -2504,6 +2558,11 @@ static struct nand_flash_dev *spi_nand_get_flash_info(struct mtd_info *mtd,
 	}
 
 	fmc_pr(BT_DBG, "\t*-Not found SPI nand flash, ID: %s\n", buffer);
+#ifdef OPENIPC_FLASH_READ_HZ
+	spi_dev = spi_nand_generic_info(id);
+	if (spi_dev)
+		goto found;
+#endif
 
 	return NULL;
 }
