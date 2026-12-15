@@ -1,2 +1,5 @@
 CONFIG_TARGET_FH8858V200=y
 CONFIG_PRODUCT_SOC="fh8858v210"
+
+# No room for the SFDP parser: a part not in the table is sized by its ID
+# CONFIG_SPI_FLASH_SFDP_SUPPORT is not set
