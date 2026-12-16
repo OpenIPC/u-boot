@@ -24,6 +24,12 @@
  * Card detect (GPIO 9 in the XM tree) is not used: with no card the first
  * command that wants a response times out, which the core reports as no
  * card.
+ *
+ * MMC_NVT_SDIO2 moves all of it to the NA51089's second host, on DSI_GPIO
+ * 2-7, for a board with its slot there. The pins, clock and reset are the
+ * ones the vendor kernel sets for it (pinmux_config_sdio2() with
+ * PIN_SDIO_CFG_3RD_PINMUX, "f0500000.mmc" in na51089-clk.c). That kernel
+ * leaves the drive strength of these pins alone, and so does this.
  */
 
 #include <common.h>
@@ -34,26 +40,32 @@
 #include <linux/delay.h>
 #include <linux/iopoll.h>
 
-#define SDIO_CMD		(NVT_SDIO1_BASE + 0x00)
-#define SDIO_ARG		(NVT_SDIO1_BASE + 0x04)
-#define SDIO_RSP(n)		(NVT_SDIO1_BASE + 0x08 + 4 * (n))
-#define SDIO_DATA_CTRL		(NVT_SDIO1_BASE + 0x1C)
-#define SDIO_DATA_TIMER		(NVT_SDIO1_BASE + 0x20)
-#define SDIO_STATUS		(NVT_SDIO1_BASE + 0x28)
-#define SDIO_CLK_CTRL		(NVT_SDIO1_BASE + 0x38)
-#define SDIO_BUS_WIDTH		(NVT_SDIO1_BASE + 0x3C)
-#define SDIO_BUS_STATUS		(NVT_SDIO1_BASE + 0x40)
-#define SDIO_CLK_CTRL2		(NVT_SDIO1_BASE + 0x44)
-#define SDIO_PHY		(NVT_SDIO1_BASE + 0x4C)
-#define SDIO_DLY0		(NVT_SDIO1_BASE + 0x50)
-#define SDIO_DLY1		(NVT_SDIO1_BASE + 0x54)
-#define SDIO_DLY5		(NVT_SDIO1_BASE + 0x64)
-#define SDIO_DATA_PORT		(NVT_SDIO1_BASE + 0x100)
-#define SDIO_DATA_LEN		(NVT_SDIO1_BASE + 0x104)
-#define SDIO_FIFO_STS		(NVT_SDIO1_BASE + 0x108)
-#define SDIO_FIFO_CTRL		(NVT_SDIO1_BASE + 0x10C)
-#define SDIO_FIFO_SWITCH	(NVT_SDIO1_BASE + 0x1B0)
-#define SDIO_AXI0		(NVT_SDIO1_BASE + 0x160)	/* NS02501 */
+#ifdef CONFIG_MMC_NVT_SDIO2
+#define SDIO_BASE		NVT_SDIO2_BASE
+#else
+#define SDIO_BASE		NVT_SDIO1_BASE
+#endif
+
+#define SDIO_CMD		(SDIO_BASE + 0x00)
+#define SDIO_ARG		(SDIO_BASE + 0x04)
+#define SDIO_RSP(n)		(SDIO_BASE + 0x08 + 4 * (n))
+#define SDIO_DATA_CTRL		(SDIO_BASE + 0x1C)
+#define SDIO_DATA_TIMER		(SDIO_BASE + 0x20)
+#define SDIO_STATUS		(SDIO_BASE + 0x28)
+#define SDIO_CLK_CTRL		(SDIO_BASE + 0x38)
+#define SDIO_BUS_WIDTH		(SDIO_BASE + 0x3C)
+#define SDIO_BUS_STATUS		(SDIO_BASE + 0x40)
+#define SDIO_CLK_CTRL2		(SDIO_BASE + 0x44)
+#define SDIO_PHY		(SDIO_BASE + 0x4C)
+#define SDIO_DLY0		(SDIO_BASE + 0x50)
+#define SDIO_DLY1		(SDIO_BASE + 0x54)
+#define SDIO_DLY5		(SDIO_BASE + 0x64)
+#define SDIO_DATA_PORT		(SDIO_BASE + 0x100)
+#define SDIO_DATA_LEN		(SDIO_BASE + 0x104)
+#define SDIO_FIFO_STS		(SDIO_BASE + 0x108)
+#define SDIO_FIFO_CTRL		(SDIO_BASE + 0x10C)
+#define SDIO_FIFO_SWITCH	(SDIO_BASE + 0x1B0)
+#define SDIO_AXI0		(SDIO_BASE + 0x160)	/* NS02501 */
 #define AXI_CH_DIS		BIT(16)
 
 /* CMD */
@@ -100,22 +112,33 @@
 #define FIFO_SWITCH_DLY		BIT(4)
 #define FIFO_WORDS		16
 
-/* SDIO1 set-up in TOP, CG and PAD */
+/* The host's set-up in TOP, CG and PAD */
 #define TOP_PINMUX		(NVT_TOP_BASE + 0x04)
-#define TOP_SDIO_EN		BIT(14)
-#define TOP_PGPIO_C		(NVT_TOP_BASE + 0xA0)
-#ifdef CONFIG_NVT_NS02501
-#define TOP_SDIO1_PINS		(0x3f << 13)	/* CGPIO13-18 */
-#define SDIO_CLKSEL_192		(1 << 4)	/* 0 is 480 MHz there */
-#else
-#define TOP_SDIO1_PINS		(0x3f << 11)	/* clock, command, data 0-3 */
-#define SDIO_CLKSEL_192		0
-#endif
 #define CG_CLKSEL		(NVT_CG_BASE + 0x20)
-#define CG_SDIO_CLKSEL		(3 << 4)
 #define CG_SDIO_DIV		(NVT_CG_BASE + 0x3C)
 #define CG_SDIO_DIV_MASK	0x7ff
-#define CG_SDIO1		BIT(2)		/* in CLKEN0 and RSTN0 */
+#if defined(CONFIG_MMC_NVT_SDIO2)
+#define TOP_SDIO_EN		(3 << 18)	/* the third set of pins */
+#define TOP_SDIO_GPIO		(NVT_TOP_BASE + 0xE8)
+#define TOP_SDIO_PINS		(0x3f << 2)	/* DSI_GPIO 2-7 */
+#define SDIO_CLKSEL_192		0
+#define CG_SDIO_CLKSEL		(3 << 8)
+#define CG_SDIO_DIV_SHIFT	16
+#define CG_SDIO			BIT(3)		/* in CLKEN0 and RSTN0 */
+#else
+#define TOP_SDIO_EN		BIT(14)
+#define TOP_SDIO_GPIO		(NVT_TOP_BASE + 0xA0)
+#ifdef CONFIG_NVT_NS02501
+#define TOP_SDIO_PINS		(0x3f << 13)	/* CGPIO13-18 */
+#define SDIO_CLKSEL_192		(1 << 4)	/* 0 is 480 MHz there */
+#else
+#define TOP_SDIO_PINS		(0x3f << 11)	/* clock, command, data 0-3 */
+#define SDIO_CLKSEL_192		0
+#endif
+#define CG_SDIO_CLKSEL		(3 << 4)
+#define CG_SDIO_DIV_SHIFT	0
+#define CG_SDIO			BIT(2)		/* in CLKEN0 and RSTN0 */
+#endif
 #define PAD_DS10		(NVT_PAD_BASE + 0x68)
 #define PAD_DS_SDIO1		0x222222	/* 15 mA, 3 bits per pin */
 /*
@@ -172,7 +195,8 @@ static void nvt_mmc_set_clock(uint hz)
 	if (div > CG_SDIO_DIV_MASK + 1)
 		div = CG_SDIO_DIV_MASK + 1;
 	setbits_le32(SDIO_CLK_CTRL, CLK_DIS);
-	clrsetbits_le32(CG_SDIO_DIV, CG_SDIO_DIV_MASK, div - 1);
+	clrsetbits_le32(CG_SDIO_DIV, CG_SDIO_DIV_MASK << CG_SDIO_DIV_SHIFT,
+			(div - 1) << CG_SDIO_DIV_SHIFT);
 	clrbits_le32(SDIO_CLK_CTRL, CLK_DIS);
 	setbits_le32(SDIO_CLK_CTRL, CLK_DLY_ACT | CLK_SD | CLK_SD_CMD);
 
@@ -191,18 +215,19 @@ static void nvt_mmc_set_clock(uint hz)
 static int nvt_mmc_init(struct mmc *mmc)
 {
 	setbits_le32(TOP_PINMUX, TOP_SDIO_EN);
-	clrbits_le32(TOP_PGPIO_C, TOP_SDIO1_PINS);
-	clrbits_le32(NVT_CG_RSTN0, CG_SDIO1);
+	clrbits_le32(TOP_SDIO_GPIO, TOP_SDIO_PINS);
+	clrbits_le32(NVT_CG_RSTN0, CG_SDIO);
 	udelay(10);
-	setbits_le32(NVT_CG_RSTN0, CG_SDIO1);
+	setbits_le32(NVT_CG_RSTN0, CG_SDIO);
 	clrsetbits_le32(CG_CLKSEL, CG_SDIO_CLKSEL, SDIO_CLKSEL_192);
-	clrsetbits_le32(CG_SDIO_DIV, CG_SDIO_DIV_MASK,
-			DIV_ROUND_UP(SDIO_SRC_CLK, SDIO_F_MIN) - 1);
-	setbits_le32(NVT_CG_CLKEN0, CG_SDIO1);
+	clrsetbits_le32(CG_SDIO_DIV, CG_SDIO_DIV_MASK << CG_SDIO_DIV_SHIFT,
+			(DIV_ROUND_UP(SDIO_SRC_CLK, SDIO_F_MIN) - 1) <<
+			CG_SDIO_DIV_SHIFT);
+	setbits_le32(NVT_CG_CLKEN0, CG_SDIO);
 	if (IS_ENABLED(CONFIG_NVT_NS02501)) {
 		clrsetbits_le32(PAD_DS_02501_C13, 0xfff00000, 0x22200000);
 		clrsetbits_le32(PAD_DS_02501_C16, 0xfff, 0x222);
-	} else {
+	} else if (!IS_ENABLED(CONFIG_MMC_NVT_SDIO2)) {
 		clrsetbits_le32(PAD_DS10, 0xffffff, PAD_DS_SDIO1);
 	}
 	udelay(10);
