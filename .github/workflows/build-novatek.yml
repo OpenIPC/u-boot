@@ -152,9 +152,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          # A second stage gets a name of its own, which the publish job's
-          # u-boot-* pattern does not take (.github/ci/novatek.yml).
-          name: ${{ matrix.second_stage && 'second-stage' || 'u-boot' }}-${{ matrix.target || matrix.soc }}
+          name: u-boot-${{ matrix.target || matrix.soc }}
           path: output/u-boot-${{ matrix.soc }}-${{ matrix.image }}.bin
           if-no-files-found: error
 
@@ -342,12 +340,6 @@ jobs:
         with:
           path: artifacts
           pattern: u-boot-*
-
-      - name: Download the second stages
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          pattern: second-stage-*
 
       # One archive for every SoC's recovery set, not files per SoC: each
       # artifact downloads to a folder of its own name.
