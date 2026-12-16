@@ -2579,9 +2579,8 @@ static int fmc_spi_nor_sfdp_size(struct fmc_spi *spi, u_char cs,
 	    hdr[2] != 0x44 || hdr[3] != 0x50)
 		return -1;
 
-	nph = hdr[6];
-	if (!nph || nph > 8)
-		return -1;
+	/* The header count is stored minus one */
+	nph = min(hdr[6] + 1U, 8U);
 
 	ptr = 0;
 	ndw = 0;
@@ -2625,7 +2624,7 @@ static int fmc_spi_nor_sfdp_size(struct fmc_spi *spi, u_char cs,
 	return 0;
 }
 
-/* Sized by SFDP, else by the ID's capacity byte; neither: not probed */
+/* Sized by SFDP, else by the ID's capacity byte up to 16 MiB; neither: not probed */
 static struct spi_nor_info *fmc_spi_nor_unknown_info(struct fmc_spi *spi,
 						     u_char cs, const u_char *ids)
 {
@@ -2633,12 +2632,8 @@ static struct spi_nor_info *fmc_spi_nor_unknown_info(struct fmc_spi *spi,
 	unsigned int addrcycle = SPI_NOR_3BYTE_ADDR_LEN;
 
 	if (fmc_spi_nor_sfdp_size(spi, cs, &size, &addrcycle)) {
-		if (ids[2] >= 0x14 && ids[2] <= 0x19)
-			size = 1UL << ids[2];
-		else if (ids[2] >= 0x20 && ids[2] <= 0x22)
-			size = 1UL << (ids[2] - 6);
-		addrcycle = size > _16M ? SPI_NOR_4BYTE_ADDR_LEN :
-			    SPI_NOR_3BYTE_ADDR_LEN;
+		size = ids[2] >= 0x14 && ids[2] <= 0x18 ? 1UL << ids[2] : 0;
+		addrcycle = SPI_NOR_3BYTE_ADDR_LEN;
 	}
 	if (!size)
 		return NULL;
