@@ -2625,20 +2625,25 @@ static int fmc_spi_nor_sfdp_size(struct fmc_spi *spi, u_char cs,
 	return 0;
 }
 
+/* Sized by SFDP, else by the ID's capacity byte; neither: not probed */
 static struct spi_nor_info *fmc_spi_nor_unknown_info(struct fmc_spi *spi,
-						     u_char cs)
+						     u_char cs, const u_char *ids)
 {
-	unsigned long size;
-	unsigned int addrcycle;
+	unsigned long size = 0;
+	unsigned int addrcycle = SPI_NOR_3BYTE_ADDR_LEN;
 
-	fmc_spi_nor_generic_info.chipsize = _4M;
-	fmc_spi_nor_generic_info.addrcycle = SPI_NOR_3BYTE_ADDR_LEN;
-
-	if (!fmc_spi_nor_sfdp_size(spi, cs, &size, &addrcycle)) {
-		fmc_spi_nor_generic_info.chipsize = size;
-		fmc_spi_nor_generic_info.addrcycle = addrcycle;
+	if (fmc_spi_nor_sfdp_size(spi, cs, &size, &addrcycle)) {
+		if (ids[2] >= 0x14 && ids[2] <= 0x19)
+			size = 1UL << ids[2];
+		else if (ids[2] >= 0x20 && ids[2] <= 0x22)
+			size = 1UL << (ids[2] - 6);
+		addrcycle = size > _16M ? SPI_NOR_4BYTE_ADDR_LEN :
+			    SPI_NOR_3BYTE_ADDR_LEN;
 	}
-
+	if (!size)
+		return NULL;
+	fmc_spi_nor_generic_info.chipsize = size;
+	fmc_spi_nor_generic_info.addrcycle = addrcycle;
 	return &fmc_spi_nor_generic_info;
 }
 
@@ -2684,7 +2689,12 @@ static int match_chip_id(struct mtd_info_ex *mtd, struct fmc_spi *spi)
 		}
 
 		if (!spinor_info) {
-			spinor_info = fmc_spi_nor_unknown_info(spi, cs);
+			spinor_info = fmc_spi_nor_unknown_info(spi, cs, ids);
+			if (!spinor_info) {
+				printf("%s: not in the ID table, no SFDP and no size in the ID\n",
+				       buffer);
+				continue;
+			}
 			printf("%s: not in the ID table, using generic profile"
 			       " (%luM, 64K erase)\n", buffer,
 			       spinor_info->chipsize >> 20);
