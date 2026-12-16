@@ -3784,7 +3784,8 @@ static int spi_nor_octal_dtr_enable(struct spi_nor *nor)
 static void spi_nor_openipc_unlock(struct spi_nor *nor)
 {
 	const u8 mfr = JEDEC_MFR(nor->info), dev = nor->info->id[1];
-	const bool xmc = mfr == 0x20 && (dev == 0x40 || dev == 0x60 || dev == 0x70);
+	const bool xmc = mfr == 0x20 &&
+			 (dev == 0x40 || dev == 0x41 || dev == 0x60 || dev == 0x70);
 	const bool sr2 = mfr == SNOR_MFR_WINBOND || mfr == SNOR_MFR_GIGADEVICE ||
 			 xmc || mfr == 0x5e || mfr == 0x68 ||
 			 mfr == 0x85 || mfr == 0x0b || mfr == 0xa1;
@@ -3818,6 +3819,13 @@ static void spi_nor_openipc_unlock(struct spi_nor *nor)
 	write_enable(nor);
 	spi_nor_write_reg(nor, SPINOR_OP_WRSR, sr, sr2 ? 2 : 1);
 	spi_nor_wait_till_ready(nor);
+	r = sr[1];
+	if (sr2 && !spi_nor_read_reg(nor, SPINOR_OP_RDCR, &sr[1], 1) &&
+	    sr[1] & 0x41) {
+		write_enable(nor);
+		spi_nor_write_reg(nor, 0x31, &r, 1);
+		spi_nor_wait_till_ready(nor);
+	}
 	if (!spi_nor_read_reg(nor, SPINOR_OP_RDSR, sr, 1) &&
 	    (!sr2 || !spi_nor_read_reg(nor, SPINOR_OP_RDCR, &sr[1], 1)) &&
 	    (sr2 ? (sr[0] & 0xfc) || (sr[1] & 0x41) : sr[0] & 0xbc))
