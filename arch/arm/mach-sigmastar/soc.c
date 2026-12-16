@@ -314,7 +314,8 @@ void ss_set_mem_env(void)
 	const struct ss_mem_row *row = ss_mem_row();
 
 	env_set("memlx", row->memlx);
-	env_set("memsz", row->memsz);
+	/* mma_size, when set, is the MMA heap the user wants instead of the table's */
+	env_set("memsz", env_get("mma_size") ?: row->memsz);
 #ifdef CONFIG_SS_INFINITY2M
 	{
 		/* LX_MEM ends where the kept block starts */
