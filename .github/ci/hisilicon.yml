@@ -22,6 +22,8 @@ build:
     - { soc: gk7205v510, kinds: "nor nand", files: "output/u-boot-gk7205v510-*.bin" }
     - { soc: gk7205v530, kinds: "nor nand", files: "output/u-boot-gk7205v530-*.bin" }
     - { soc: hi3516cv300, kinds: "nor nand", files: "output/u-boot-hi3516cv300-*.bin" }
+    - { soc: hi3518ev200, kinds: "nor nand", files: "output/u-boot-hi3518ev200-*.bin" }
+    - { soc: hi3516av200, kinds: "nor nand", files: "output/u-boot-hi3516av200-*.bin" }
     - { soc: hi3521dv100, kinds: "nor nand", files: "output/u-boot-hi3521dv100-*.bin" }
     - { soc: hi3520dv400, kinds: "nor nand", files: "output/u-boot-hi3520dv400-*.bin" }
     - { soc: hi3521a, kinds: "nor nand", files: "output/u-boot-hi3521a-*.bin" }
@@ -39,9 +41,7 @@ build:
     # or the usual 768 KiB NAND one (W25N04KV boards, e.g. the Taobao kit).
     - { soc: hi3519dv500, kinds: "nor nand", files: "output/boot-hi3519dv500-*.bin", nor_kb: 512 }
     - { soc: hi3516cv200, kinds: "nor", files: "output/u-boot-hi3516cv200-nor.bin" }
-    - { soc: hi3518ev200, kinds: "nor", files: "output/u-boot-hi3518ev200-nor.bin" }
     - { soc: hi3516ev100, kinds: "nor", files: "output/u-boot-hi3516ev100-nor.bin" }
-    - { soc: hi3516av200, kinds: "nor", files: "output/u-boot-hi3516av200-nor.bin" }
     - { soc: hi3519v101, kinds: "nor", files: "output/u-boot-hi3519v101-nor.bin" }
     - { soc: hi3515av100, kinds: "nor", files: "output/u-boot-hi3515av100-nor.bin" }
     - { soc: hi3520av100, kinds: "nor", files: "output/u-boot-hi3520av100-nor.bin" }
@@ -265,6 +265,7 @@ owners:
     paths:
       - openipc/hi3518ev200_config
       - openipc/hi3518ev200_reginfo.bin
+      - openipc/hi3516cv200_reginfo.bin
   hi3516ev100:
     config: hi3516ev100
     board: hisilicon/hi3516cv300

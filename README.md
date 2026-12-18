@@ -58,12 +58,13 @@
 | `hi3519dv500` | Cortex-A55 (arm64) | external | NOR, NAND | signed boot image, 512 KiB NOR boot partition |
 | `hi3516cv300` | ARM926 | external | NOR, NAND | |
 | `hi3516ev100` | ARM926 | — | NOR | |
-| `hi3518ev200` | ARM926 | 64 MiB | NOR | |
+| `hi3518ev200` | ARM926 | 64 MiB | NOR, NAND | DDR3 boards: `u-boot-hi3518ev200-ddr3-nor.bin` |
 | `hi3516cv200` | ARM926 | external | NOR | |
 | `hi3518ev100` | ARM926 | — | NOR | |
 | `hi3516cv100` `hi3518av100` `hi3518cv100` | ARM926 | external | NOR | |
 | `hi3516av100` `hi3516dv100` | Cortex-A7 | external | NOR | |
-| `hi3516av200` `hi3519v101` | Cortex-A17 + A7 | external | NOR | |
+| `hi3516av200` | Cortex-A17 + A7 | external | NOR, NAND | |
+| `hi3519v101` | Cortex-A17 + A7 | external | NOR | |
 | `hi3515av100` `hi3520dv100` `hi3520dv200` | ARMv7 | external | NOR | DVR/NVR |
 | `hi3520av100` `hi3521v100` | ARMv7 | external | NOR | DVR/NVR, one die (the Hi3520D's parent) |
 | `hi3535` | Cortex-A9 | external | NOR | NVR |
