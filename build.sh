@@ -432,13 +432,17 @@ build_soc() {
     case "${soc}" in
         hi3516cv500|hi3516dv300|hi3516av300)
             build_v500 ${soc} ;;
-        hi3516cv200|hi3518ev200)
+        hi3516cv200)
             build_nor_ddr ${soc} u-boot-hi3518ev200.bin ;;
+        hi3518ev200)
+            build_nor_ddr ${soc} u-boot-hi3518ev200.bin nand ;;
         hi3516cv300)
             build_nor_ddr ${soc} u-boot-hi3516cv300.bin nand ;;
         hi3516ev100)
             build_nor_ddr ${soc} u-boot-hi3516cv300.bin ;;
-        hi3516av200|hi3519v101)
+        hi3516av200)
+            build_nor_splice ${soc} u-boot-${soc}.bin nand ;;
+        hi3519v101)
             build_nor_splice ${soc} u-boot-${soc}.bin ;;
         hi3515av100|hi3520av100|hi3521v100|hi3520dv100|hi3520dv200)
             build_nor_splice ${soc} u-boot-hi3520d.bin ;;
