@@ -210,7 +210,9 @@ a BootROM UART download must send more (to about 0x51c8; defib sends 0x6000).
 
 Several SoCs share one board and binary and differ only in fragment and
 reginfo. For example, `hi3516cv100`/`hi3518*v100` all build
-`u-boot-hi3518ev100.bin`.
+`u-boot-hi3518ev100.bin`. `hi3518ev200` also builds `u-boot-hi3518ev200-ddr3-nor.bin`:
+the same image with `hi3516cv200_reginfo.bin`, the DDR3 table. Its own table is
+DDR2 (0x20111050 = 0x15) and leaves a DDR3 board's memory down.
 
 **Hard size limits**: a NOR image may be at most 256 KiB, because env starts
 at 0x40000; hi3519dv500, whose boot partition is 512 KiB (env at 0x80000,
