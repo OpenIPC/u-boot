@@ -49,6 +49,7 @@
 #define FMC_CLK_SEL_MASK		(0x3 << 2)
 #define FMC_CRG48_CLK_SEL(_clk)		(((_clk) & 0x3) << 2)
 #define GET_FMC_CLK_TYPE(_reg)          (((_reg) >> 2) & 0x3)
+#define get_fmc_clk_type(_reg)          GET_FMC_CLK_TYPE(_reg)
 #define FMC_CLK_SEL_24M			FMC_CRG48_CLK_SEL(0x0)
 #define FMC_CLK_SEL_148_5M		FMC_CRG48_CLK_SEL(0x1)
 #define FMC_CLK_SEL_125M		FMC_CRG48_CLK_SEL(0x2)
