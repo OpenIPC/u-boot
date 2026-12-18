@@ -50,6 +50,9 @@
  *   OPENIPC_FLASH_WIDTH   data lines a read may use: 1, or 2 for dual output
  *                         (0x3B) where the chip and controller have it and a
  *                         read compares equal; never quad               1
+ *   OPENIPC_ENV_KEEP      the variables restore=1 keeps when it resets a
+ *                         saved environment to the defaults; "name*" is a
+ *                         prefix                     network, wlan, ptz_, ...
  *
  * The medium is where the environment is, unless the header names one
  * (OPENIPC_SPI_NOR, OPENIPC_SPI_NAND or OPENIPC_MMC):
@@ -173,6 +176,14 @@
 
 #ifndef OPENIPC_BOOTLIMIT
 #define OPENIPC_BOOTLIMIT 2
+#endif
+
+#ifndef OPENIPC_ENV_KEEP
+#define OPENIPC_ENV_KEEP "ethaddr ipaddr serverip netmask gatewayip osmem rmem " \
+	"extras dtoverlay upgrade sensor* wlan* wifipdn vtun wg_* ssh_key netmode " \
+	"netaddr_fallback zram sdio_* sd_cd_gpio sd_power_gpio gpio_mmc gpio_motors " \
+	"pinmux motor_params ad_* xmispd vo_intf ptz_* resolution sdktype " \
+	"osmem_default devid manufacturer debug"
 #endif
 
 /*
