@@ -264,7 +264,7 @@
 
 /* The kernel command line: the same around what names the root */
 #define OPENIPC_ARGS(root) \
-	OPENIPC_MEMARGS_HEAD OPENIPC_EARLYCON "console=" OPENIPC_CONSOLE " panic=20 " root OPENIPC_MEMARGS_TAIL " \\${extras}"
+	OPENIPC_MEMARGS_HEAD OPENIPC_EARLYCON "console=" OPENIPC_CONSOLE " panic=20 " root OPENIPC_MEMARGS_TAIL " dtoverlay=\\${dtoverlay} \\${extras}"
 
 #define OPENIPC_BOOTARGSNFS OPENIPC_ARGS("root=/dev/nfs rootfstype=nfs ip=${ipaddr}:::255.255.255.0::eth0 nfsroot=${serverip}:${nfsroot},v3,nolock rw")
 

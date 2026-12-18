@@ -575,6 +575,7 @@ On the AX620U the kernel lives in the rootfs, so `run ur` updates both;
 | `soc` | the image's SoC | used in every file name above |
 | `osmem` | depends on the SoC | RAM given to Linux (`mem=`); the rest goes to the media drivers |
 | `extras` | empty | extra kernel arguments, added to `bootargs` |
+| `dtoverlay` | empty | device tree overlays built into the kernel to apply, comma-separated (`dtoverlay=`) |
 | `bootlimit` | `2` | boot-loop threshold for failsafe |
 | `totalmem` | detected | DDR size U-Boot found (read only) |
 
