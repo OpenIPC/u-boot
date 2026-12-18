@@ -362,14 +362,11 @@ their wall clock queued, not building.
   "nor nand"`) also build `-nand.bin`: 768 KiB boot partition (the SPL in
   its 27 KiB slot, U-Boot at 0x6c00), env at 0xc0000, openipc-hisilicon's
   UBI layout. The build legs install `gcc-mipsel-linux-gnu` and `lzop`.
-- **`publish` uploads only `publish_targets`**, and only from a dispatch
-  on `openipc` (openipc.org accepts the report from no other branch; it
-  lists this workflow in its builds pushers, OpenIPC/website#591). The
-  default is the seven T41 targets, which have no other source in
-  OpenIPC/firmware `latest`. The `u-boot-t10..t31-nor.bin` names there are
-  OpenIPC/u-boot-ingenic's, which cameras run: add one of those targets to
-  a publish, or to the default, only after its image here has booted on a
-  camera.
+- **`publish` uploads every leg's images**, NOR and the T40's NAND, and
+  only from a dispatch on `openipc` (openipc.org accepts the report from no
+  other branch; it lists this workflow in its builds pushers,
+  OpenIPC/website#591). OpenIPC/u-boot-ingenic is archived; these are the
+  only Ingenic images in OpenIPC/firmware `latest`.
 - Keep the build matrix and the README's list in step with the branch's
   `build.sh` `ALL_SOCS`.
 

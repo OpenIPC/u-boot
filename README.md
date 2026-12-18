@@ -368,11 +368,10 @@ Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
 | `t41n` `t41nq` `t41a` | XBurst2 ×2 | 128 MiB DDR3 | NOR | |
 | `t41zx` `t41xq` | XBurst2 ×2 | 256 MiB DDR3 | NOR | |
 
-- Only the T41 images are published to OpenIPC/firmware, which has no
-  other T41 bootloader. For T10 to T31, cameras keep using
-  [OpenIPC/u-boot-ingenic](https://github.com/OpenIPC/u-boot-ingenic)'s
-  images there until these have booted on cameras. Its target names are
-  kept here; `l` parts run at lower clocks.
+- Every image, NOR and the T40's NAND, is published to OpenIPC/firmware.
+  The target names are
+  [OpenIPC/u-boot-ingenic](https://github.com/OpenIPC/u-boot-ingenic)'s;
+  `l` parts run at lower clocks.
 - The image is the vendor SPL, built from source, followed by U-Boot
   (lzop). On NOR, U-Boot starts at `0x6800`; on NAND, at `0x6c00`.
 - Building needs `mipsel-linux-gnu-` and `lzop`. For `.img` recovery
@@ -666,9 +665,9 @@ gh workflow run build-<vendor>.yml -f release=true                   # + this re
 gh workflow run build-<vendor>.yml -f release=true -f publish=true   # + OpenIPC/firmware latest and openipc.org
 ```
 
-`publish` needs a `FIRMWARE_RELEASE_TOKEN` secret. Ingenic's and
-SigmaStar's publish only their `publish_targets`: the T41 ones, and
-SigmaStar's NOR images of the SoCs openipc.org installs, by default.
+`publish` needs a `FIRMWARE_RELEASE_TOKEN` secret. SigmaStar's publishes
+only its `publish_targets`: the NOR images of the SoCs openipc.org
+installs, by default.
 Axera's is commented out for now, so its images go only to this
 repository's `axera` release. Rockchip's has none yet (`rockchip`
 release). Held SoCs are never released.

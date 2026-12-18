@@ -24,27 +24,14 @@ on:
         type: boolean
         default: false
       publish:
-        description: Publish the targets below to OpenIPC/firmware latest and report them to openipc.org
+        description: Publish to OpenIPC/firmware latest and report to openipc.org
         type: boolean
         default: false
-      # firmware's `latest` already holds u-boot-<t10..t31>-nor.bin from
-      # OpenIPC/u-boot-ingenic, and cameras run those. A publish replaces
-      # only the targets named here: by default the T41 ones, which have no
-      # other source. Name a target already there only once its image here
-      # has booted on cameras.
-      publish_targets:
-        description: Targets to publish (space-separated matrix soc names)
-        type: string
-        default: t41a t41l t41lq t41n t41nq t41xq t41zx
 
 # The shape of build-hisilicon.yml, without its qemu legs:
 #   build (matrix, every target) -> release (own, `release` input) +
-#   publish (OpenIPC/firmware latest + openipc.org report, `publish` input,
-#   only the `publish_targets`).
+#   publish (OpenIPC/firmware latest + openipc.org report, `publish` input).
 # qemu-hisilicon has no Ingenic (MIPS) machine, so nothing is smoke-tested.
-# The u-boot-<t10..t31>-nor.bin in OpenIPC/firmware `latest` are
-# OpenIPC/u-boot-ingenic's, which cameras run, so a publish uploads only the
-# targets it is given, the T41 ones by default (see `publish_targets`).
 # build.sh takes targets as arguments; the matrix calls it with one per leg.
 
 # One run per pull request: a new push to it cancels the run it replaces,
@@ -215,7 +202,7 @@ jobs:
           files: artifacts/**/*.bin
           fail_on_unmatched_files: true
 
-  # Publish the named targets' images to the OpenIPC/firmware `latest`
+  # Publish every target's images to the OpenIPC/firmware `latest`
   # release and tell openipc.org what was uploaded. openipc.org builds its
   # full-flash downloads from those binaries and refuses any whose size and
   # sha256 differ from its record, so a report must describe exactly the
@@ -242,21 +229,12 @@ jobs:
           path: artifacts
           pattern: u-boot-*
 
-      # Each matrix leg uploads its images as artifact u-boot-<soc>, so the
-      # artifact directory names the target. A named target with no artifact
-      # stops the publish before anything is uploaded.
-      - name: Select the targets to publish
-        env:
-          TARGETS: ${{ inputs.publish_targets }}
+      - name: Collect the images to publish
         run: |
           set -eu
           mkdir published
-          [ -n "${TARGETS//[[:space:]]/}" ] || { echo "::error::publish_targets is empty" >&2; exit 1; }
-          for t in $TARGETS; do
-            case "$t" in *[!a-z0-9]*) echo "::error::$t is not a target name" >&2; exit 1 ;; esac
-            [ -d "artifacts/u-boot-$t" ] || { echo "::error::no artifact for $t" >&2; exit 1; }
-            find "artifacts/u-boot-$t" -type f -name '*.bin' -exec cp {} published/ \;
-          done
+          find artifacts -type f -name '*.bin' -exec cp {} published/ \;
+          [ -n "$(ls published)" ] || { echo "::error::no images to publish" >&2; exit 1; }
           ls -l published
 
       - name: Upload to OpenIPC/firmware latest release
