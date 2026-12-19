@@ -132,16 +132,19 @@ Most SoCs bypass mainline's DM SPI/MTD stack:
   (dual only with `OPENIPC_FLASH_WIDTH` 2), writes STD, clocks capped at
   `OPENIPC_FLASH_READ_HZ`/`_WRITE_HZ`. A part not in
   `fmc_spi_nand_ids.c` is taken from the shared layer's
-  `include/openipc-spinand.h` (geometry only: the FMC does the ECC), 2 or
-  4 KiB pages, three ID bytes (what the FMC reads); a two-plane part is
-  not taken from there, the driver has no plane select (the table's own
-  two-plane entries are as the vendor listed them).
+  `include/openipc-spinand.h` (geometry only: the FMC does the ECC), three
+  ID bytes (what the FMC reads); else from its ONFI parameter page (OTP
+  page 1, read in register mode with the chip's ECC off); else refused.
+  Either way 2 or 4 KiB pages, a 128 or 256 KiB block, a spare area of at least
+  1/32 of the page and a power-of-two block count; a two-plane part is
+  not taken, the driver has no plane select (the table's own two-plane
+  entries are as the vendor listed them).
 - **HISNFC100 SPI NAND** (`drivers/mtd/nand/raw/hisnfc100`, Hi3516AV100/
   DV100, registers at 0x10040000, buffer at 0x54000000) is the vendor
   2010.06 driver behind a `cmdfunc`, as fmc100 is. Page size and ECC come
   from the board's straps in CFG (the vendor's HARDWARE mode), because the
   boot ROM reads U-Boot with them. Reads, writes, clock caps and the
-  shared-table fallback follow FMC SPI NAND.
+  shared-table fallback follow FMC SPI NAND (no ONFI fallback there).
 - **The Ethernet MACs** are legacy non-DM drivers.
 - **Kernels are booted with ATAGs**, not a DTB (`CONFIG_SUPPORT_PASSING_ATAGS`
   in `openipc-hisilicon.h`).
