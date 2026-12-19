@@ -465,7 +465,7 @@ build_soc() {
         hi3531a)
             build_nor_splice ${soc} u-boot-hi3531a.bin nand ;;
         hi3516av100|hi3516dv100)
-            build_nor_splice ${soc} u-boot-hi3516a.bin ;;
+            build_nor_splice ${soc} u-boot-hi3516a.bin nand ;;
         hi3518av100|hi3518cv100|hi3518ev100|hi3516cv100)
             build_nor_splice ${soc} u-boot-hi3518ev100.bin ;;
         gk7201v200|gk7201v300|gk7205v200|gk7205v300|gk7202v300|gk7605v100)
