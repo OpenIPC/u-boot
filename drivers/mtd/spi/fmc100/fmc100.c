@@ -85,9 +85,7 @@ static void fmc100_dma_transfer(struct fmc_spi* const spi,
 	regval = fmc_dma_len_set(size);
 	fmc_write(host, FMC_DMA_LEN, regval);
 	fmc_pr(DMA_DB, "\t\t   Set DMA_LEN[%#x]%#x\n", FMC_DMA_LEN, regval);
-#if !defined(CONFIG_TARGET_HI3516CV200_FAMILY) && \
-	!defined(CONFIG_TARGET_HI3516CV300_FAMILY) && \
-	!defined(CONFIG_TARGET_HI3519V101_FAMILY)
+#ifdef CONFIG_ARM64
 	/* get hight 32 bits */
 	regval = (((uintptr_t)dma_buffer & FMC_DMA_SADDRH_MASK) >> 32);
 	fmc_write(host, FMC_DMA_SADDRH_D0, regval);
