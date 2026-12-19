@@ -22,6 +22,7 @@
 #include <command.h>
 #include <env.h>
 #include <env_internal.h>
+#include <search.h>
 #include <fs.h>
 #include <image.h>
 #include <init.h>
@@ -1268,8 +1269,57 @@ static void machex_set(void) {
   env_set("machex", n == 12 ? hex : NULL);
 }
 
+static int env_keep(const char *name, size_t len) {
+  const char *k = OPENIPC_ENV_KEEP;
+
+  while (*k) {
+    size_t n = strcspn(k, " ");
+
+    if (n && k[n - 1] == '*' ? len >= n - 1 && !strncmp(name, k, n - 1)
+                             : n == len && !strncmp(name, k, n))
+      return 1;
+    k += n;
+    k += strspn(k, " ");
+  }
+  return 0;
+}
+
+static void env_restore(void) {
+  const char *r = env_get("restore");
+  char *all = NULL, *e;
+
+  if (!r || strcmp(r, "1"))
+    return;
+  if (hexport_r(&env_htab, '\0', 0, &all, 0, 0, NULL) < 0) {
+    puts("restore: cannot read the environment, left as it is\n");
+    return;
+  }
+  puts("restore: resetting the environment to this U-Boot's defaults\n");
+  env_set_default(NULL, 0);
+  for (e = all; *e; e += strlen(e) + 1) {
+    char *eq = strchr(e, '=');
+
+    if (!eq || !env_keep(e, eq - e))
+      continue;
+    *eq = '\0';
+    if (env_set(e, eq + 1))
+      printf("restore: could not keep %s\n", e);
+    else
+      printf("restore: kept %s\n", e);
+    *eq = '=';
+  }
+  free(all);
+  if (env_save()) {
+    puts("restore: saving failed, booting with the defaults this once\n");
+    return;
+  }
+  puts("restore: saved, resetting\n");
+  do_reset(NULL, 0, 0, NULL);
+}
+
 int openipc_helper(void) {
   char msize[16];
+  env_restore();
   sprintf(msize, "%luM", (ulong)(gd->ram_size / 1024 / 1024));
   env_set("totalmem", msize);
   machex_set();
