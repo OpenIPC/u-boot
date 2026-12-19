@@ -208,6 +208,9 @@
 /*****************************************************************************/
 #define HISNFC100_VERSION			0x68
 
+#define HISNFC100_ECC_ERR_NUM			0x6c
+#define GET_ECC_ERR_NUM(_i, _reg)		(((_reg) >> ((_i) * 8)) & 0xff)
+
 /*****************************************************************************/
 #define REG_CNT_HIGH_BLOCK_NUM_SHIFT		10
 

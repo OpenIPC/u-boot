@@ -146,13 +146,15 @@ static void hisnfc100_send_cmd_pageprog(struct hisnfc_host *host)
 /*****************************************************************************/
 static void hisnfc100_send_cmd_readstart(struct hisnfc_host *host)
 {
-	unsigned val, addr_of = 0;
+	unsigned val, addr_of = 0, ecc_step;
 	struct hisnfc_op *spi = host->spi;
+	struct mtd_info *mtd = nand_to_mtd(host->chip);
 
 	val = spi->driver->wait_ready(spi);
 	if (val) {
 		printf("%s: dma read wait ready fail! status[%#x]\n", __func__,
 		       val);
+		mtd->ecc_stats.failed++;
 		return;
 	}
 
@@ -205,6 +207,19 @@ static void hisnfc100_send_cmd_readstart(struct hisnfc_host *host)
 	HISNFC100_DMA_WAIT_INT_FINISH(host);
 
 	hisnfc100_dma_sync(host, 0);
+
+	if (host->cmd_option.last_cmd == NAND_CMD_READOOB)
+		return;
+
+	val = hisfc_read(host, HISNFC100_ECC_ERR_NUM);
+	for (ecc_step = host->pagesize >> 10; ecc_step; ecc_step--) {
+		unsigned char err_num = GET_ECC_ERR_NUM(ecc_step - 1, val);
+
+		if (err_num == 0xff)
+			mtd->ecc_stats.failed++;
+		else
+			mtd->ecc_stats.corrected += err_num;
+	}
 }
 
 /*****************************************************************************/
