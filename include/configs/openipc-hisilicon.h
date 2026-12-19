@@ -128,7 +128,7 @@ void hi_gpio_status(void);
 #define OPENIPC_SFC_NAND "nand"
 #endif
 
-#ifdef CONFIG_FMC_SPI_NAND
+#if defined(CONFIG_FMC_SPI_NAND) || defined(CONFIG_NAND_HISNFC100)
 #define OPENIPC_SPI_NAND
 
 /* Environment lives in the NAND 'env' partition. env/nand.c erases, writes

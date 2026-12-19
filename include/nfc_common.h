@@ -67,6 +67,7 @@
 #if defined(CONFIG_NAND_FLASH_SNFC100) || \
 	defined(CONFIG_NAND_FLASH_NFC610) || \
 	defined(CONFIG_FMC_SPI_NAND) || \
+	defined(CONFIG_NAND_HISNFC100) || \
 	defined(CONFIG_FMC_NAND)
 
 enum ecc_type {

@@ -52,7 +52,7 @@ directories. Mainline U-Boot has no counterpart for them.
 | Per-SoC headers | `include/configs/<board>.h` |
 | DDR training | `drivers/ddr/{hisilicon,xmedia,vendor}` (`vendor/` is the newer-SDK one, used by `ARCH_BSP`) |
 | SPI flash (FMC, plus HISFC350 on old parts) | `drivers/mtd/fmc_*.c`, `drivers/mtd/spi/{fmc100,hisfc350}`, `drivers/mtd/spi/vendor_spi_nor.c`, `include/fmc_common.h`, `fmc_spi_ids.h` |
-| NAND: SPI-NAND through FMC, and the HINFC301 parallel controller on V1 parts | `drivers/mtd/nand/raw/{fmc100,hinfc301}`, `nfc_common.c` |
+| NAND: SPI-NAND through FMC, HISNFC100 SPI-NAND on Hi3516AV100/DV100, and the HINFC301 parallel controller on V1 parts | `drivers/mtd/nand/raw/{fmc100,hisnfc100,hinfc301}`, `nfc_common.c` |
 | Ethernet MACs | `drivers/net/{hisfv300,sfv300,femac,higmacv300,gmacv300,ftgmac030,histmmac}` (`histmmac`: the Hi3536 V100's Synopsys GMAC + TNK) |
 | MMC/SDHCI | `drivers/mmc/{himci*,bsp_*,xm7*}.c` |
 | USB | `drivers/phy/{hibvt,xmedia}`, `drivers/usb/gadget/udc3` |
@@ -136,6 +136,12 @@ Most SoCs bypass mainline's DM SPI/MTD stack:
   4 KiB pages, three ID bytes (what the FMC reads); a two-plane part is
   not taken from there, the driver has no plane select (the table's own
   two-plane entries are as the vendor listed them).
+- **HISNFC100 SPI NAND** (`drivers/mtd/nand/raw/hisnfc100`, Hi3516AV100/
+  DV100, registers at 0x10040000, buffer at 0x54000000) is the vendor
+  2010.06 driver behind a `cmdfunc`, as fmc100 is. Page size and ECC come
+  from the board's straps in CFG (the vendor's HARDWARE mode), because the
+  boot ROM reads U-Boot with them. Reads, writes, clock caps and the
+  shared-table fallback follow FMC SPI NAND.
 - **The Ethernet MACs** are legacy non-DM drivers.
 - **Kernels are booted with ATAGs**, not a DTB (`CONFIG_SUPPORT_PASSING_ATAGS`
   in `openipc-hisilicon.h`).

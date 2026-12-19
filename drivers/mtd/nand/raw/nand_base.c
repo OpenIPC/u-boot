@@ -3219,7 +3219,8 @@ static int nand_do_write_ops(struct mtd_info *mtd, loff_t to,
 	int ret;
 	int oob_required = oob ? 1 : 0;
 
-#if defined(CONFIG_FMC_SPI_NAND) || defined(CONFIG_FMC_NAND)
+#if defined(CONFIG_FMC_SPI_NAND) || defined(CONFIG_FMC_NAND) || \
+	defined(CONFIG_NAND_HISNFC100)
 	oob_required = 1;
 #endif
 
@@ -4346,7 +4347,7 @@ struct nand_flash_dev *nand_get_flash_type(struct nand_chip *chip, int *maf_id,
 	manufacturer_desc = nand_get_manufacturer_desc(*maf_id);
 	chip->manufacturer.desc = manufacturer_desc;
 
-#ifdef CONFIG_FMC
+#if defined(CONFIG_FMC) || defined(CONFIG_NAND_HISNFC100)
 	if (get_flash_type)
 		type = get_flash_type(mtd, chip, id_data);
 #endif
@@ -4470,7 +4471,8 @@ ident_done:
 	if (mtd->writesize > 512 && chip->cmdfunc == nand_command)
 		chip->cmdfunc = nand_command_lp;
 
-#if defined(CONFIG_FMC) || defined(CONFIG_NAND_HINFC301)
+#if defined(CONFIG_FMC) || defined(CONFIG_NAND_HINFC301) || \
+	defined(CONFIG_NAND_HISNFC100)
 	if (nand_oob_resize && nand_oob_resize(mtd))
 		return ERR_PTR(-ENODEV);
 #endif
