@@ -98,7 +98,7 @@ target's `CONFIG_MTDPARTS_DEFAULT`), the first stage built from
 `openipc/ax620u-spl` (into `output/build-<target>/spl`), then
 `openipc/ax620u-image.py` puts them together as the 768 KiB boot
 partition: the first stage and its backup, then U-Boot at 0x40000 in at
-most three blocks (a fourth is the spare for a bad one).
+most four blocks, up to the environment (no spare for a bad one).
 `u-boot-<target>-stockspl.bin` is the same with the cameras' own first
 stage (`openipc/ax620u-spl/stock.bin`, changed to load U-Boot from
 0x40000; the fallback; `SPL=stock` puts it in `u-boot-<target>.bin` and

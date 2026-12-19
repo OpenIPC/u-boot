@@ -18,8 +18,8 @@ the boot partition of 768k(boot),256k(env),-(ubi), in 128 KiB blocks:
            axera-image.py's output), which the first stage loads,
            skipping bad blocks up to the environment at 0xc0000
 
-U-Boot may take three of the four blocks from 0x40000: the fourth is the
-one bad block the first stage and `nand write` can skip. <limit> is the
+U-Boot may take all four blocks from 0x40000, with no spare: a bad block
+there leaves the first stage short of U-Boot. <limit> is the
 boot partition's size from the target's mtdparts, which must be 768 KiB.
 
 The cameras keep the EIP-130 security engine's firmware at 0x40000 and
@@ -61,8 +61,7 @@ CODE = 0x800
 BACKUP = 0x20000
 UBOOT = 0x40000             # U-Boot, as the first stage loads it
 BOOT_PART = 0xc0000         # the boot partition; the environment follows
-BLOCK = 0x20000
-UBOOT_MAX = BOOT_PART - UBOOT - BLOCK   # a block left for a bad one
+UBOOT_MAX = BOOT_PART - UBOOT
 MAGIC = 0x55543322
 CAPABILITY = 0x7afe
 NAND_CFG = 0x06010504       # 2 KiB page, 128 KiB block, 64 B OOB, 1 BBM byte
@@ -200,9 +199,9 @@ def layout(hdr, code, uboot, limit):
     if struct.unpack_from('<I', uboot, 4)[0] != MAGIC:
         raise ValueError('U-Boot\'s image has no Axera header')
     if len(uboot) > UBOOT_MAX:
-        raise ValueError('U-Boot\'s %d bytes, %d over the %d that leave a '
-                         'block for a bad one' % (len(uboot), len(uboot) - UBOOT_MAX,
-                                                  UBOOT_MAX))
+        raise ValueError('U-Boot\'s %d bytes, %d over the %d to the '
+                         'environment' % (len(uboot), len(uboot) - UBOOT_MAX,
+                                          UBOOT_MAX))
     img = bytearray(UBOOT)
     img[:HEADER_SIZE] = hdr
     img[HEADER_SIZE:CODE] = hdr
@@ -240,7 +239,7 @@ def main():
         sys.exit('%s: %s' % (args[-1], err))
     open(out, 'wb').write(img)
     print('%s: %d bytes: %s (%d bytes of code), U-Boot at 0x%x, %d bytes; '
-          '%d left in its three blocks, a fourth for a bad one' %
+          '%d left in its four blocks' %
           (out, len(img), what, len(code), UBOOT, len(uboot),
            UBOOT_MAX - len(uboot)))
 
