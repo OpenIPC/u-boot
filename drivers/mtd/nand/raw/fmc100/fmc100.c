@@ -57,19 +57,23 @@ static void set_dma_addr_reg(struct fmc_host *host)
 	reg = host->dma_buffer;
 	fmc_write(host, FMC_DMA_SADDR_D0, reg);
 	fmc_pr(DMA_DB, "\t|-Set DMA_SADDR_D0[%#x]%#x\n", FMC_DMA_SADDR_D0, reg);
+#ifdef CONFIG_ARM64
 	/* get hight 32 bits */
 	reg = ((unsigned long)host->dma_buffer & FMC_DMA_SADDRH_MASK) >> 32;
 	fmc_write(host, FMC_DMA_SADDRH_D0, reg);
 	fmc_pr(DMA_DB, "\t|-Set DMA_SADDRH_D0[%#x]%#x\n", FMC_DMA_SADDRH_D0, reg);
+#endif
 	reg = host->dma_oob;
 	fmc_write(host, FMC_DMA_SADDR_OOB, reg);
 	fmc_pr(DMA_DB, "\t|-Set DMA_SADDR_OOB[%#x]%#x\n", FMC_DMA_SADDR_OOB,
 	       reg);
+#ifdef CONFIG_ARM64
 	/* get hight 32 bits */
 	reg = ((unsigned long)host->dma_oob & FMC_DMA_SADDRH_MASK) >> 32;
 	fmc_write(host, FMC_DMA_SADDRH_OOB, reg);
 	fmc_pr(DMA_DB, "\t|-Set DMA_SADDRH_OOB[%#x]%#x\n", FMC_DMA_SADDRH_OOB,
 	       reg);
+#endif
 }
 
 static void set_addr_reg(struct fmc_host *host)
