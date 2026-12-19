@@ -6,6 +6,7 @@ build:
   include:
     - { soc: gm8136, files: "output/u-boot-gm8136-*.bin" }
     - { soc: gm8135, files: "output/u-boot-gm8135-*.bin" }
+    - { soc: gm8138, files: "output/u-boot-gm8138-*.bin" }
     - { soc: gm8126, files: "output/u-boot-gm8126-*.bin" }
 
 smoke:
@@ -13,6 +14,7 @@ smoke:
     - { soc: gm8136, machine: gm8136 }
     - { soc: gm8136, machine: gm8136s }
     - { soc: gm8135, machine: gm8135s }
+    - { soc: gm8138, machine: gm8138s }
     - { soc: gm8126, machine: gm8126 }
 
 # What only some legs build, from which a change narrows to those legs.
@@ -39,6 +41,15 @@ owners:
     board: grainmedia/grainmedia
     paths:
       - openipc/gm8135_config
+      - arch/arm/mach-grainmedia/soc.c
+      - arch/arm/mach-grainmedia/include/mach/grainmedia.h
+      - board/grainmedia/nsboot/
+      - openipc/gm-image.py
+  gm8138:
+    config: grainmedia
+    board: grainmedia/grainmedia
+    paths:
+      - openipc/gm8138_config
       - arch/arm/mach-grainmedia/soc.c
       - arch/arm/mach-grainmedia/include/mach/grainmedia.h
       - board/grainmedia/nsboot/
