@@ -62,7 +62,7 @@
 | `hi3516cv200` | ARM926 | external | NOR | |
 | `hi3518ev100` | ARM926 | — | NOR | |
 | `hi3516cv100` `hi3518av100` `hi3518cv100` | ARM926 | external | NOR | |
-| `hi3516av100` `hi3516dv100` | Cortex-A7 | external | NOR | |
+| `hi3516av100` `hi3516dv100` | Cortex-A7 | external | NOR, NAND | NAND: the HISNFC100 SPI NAND controller |
 | `hi3516av200` | Cortex-A17 + A7 | external | NOR, NAND | |
 | `hi3519v101` | Cortex-A17 + A7 | external | NOR | |
 | `hi3515av100` `hi3520dv100` `hi3520dv200` | ARMv7 | external | NOR | DVR/NVR |
