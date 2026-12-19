@@ -32,8 +32,12 @@
 
 #define OPENIPC_VENDOR			"grainmedia"
 #define OPENIPC_BASEADDR		0x01000000
-/* osmem and gmmem (the media pool) are set from the DDR size at boot */
-#define OPENIPC_MEMARGS_HEAD		"mem=\\${osmem} gmmem=\\${gmmem} "
+/*
+ * osmem is set from the DDR size at boot. No gmmem: the GM8126's kernels
+ * do not read it (the vendor 2.6.28 sizes its frammap pool itself,
+ * OpenIPC's takes video buffers from CMA), so it would only go out empty
+ */
+#define OPENIPC_MEMARGS_HEAD		"mem=\\${osmem} "
 /* The flash's MTD name in the vendor kernels */
 #define OPENIPC_SFC			"nor-flash"
 #ifdef __has_include
