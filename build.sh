@@ -70,7 +70,7 @@ part_size() {
 # AX620U: the boot partition (768k(boot),256k(env),-(ubi), OpenIPC's NAND
 # layout) in one image, from flash 0 (ax620u-image.py): the first stage and
 # its backup in the first two blocks, U-Boot behind its Axera header
-# (axera-image.py) at 0x40000, in three blocks with a fourth for a bad one.
+# (axera-image.py) at 0x40000, in up to four blocks, with no spare.
 # The first stage is openipc/ax620u-spl built here;
 # u-boot-<target>-stockspl.bin has the cameras' own instead
 # (openipc/ax620u-spl/stock.bin, changed to load U-Boot from 0x40000), the
