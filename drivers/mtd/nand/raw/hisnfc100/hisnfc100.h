@@ -258,6 +258,7 @@ struct hisnfc_host {
 
 	unsigned int NFC_CFG;
 	unsigned char protected;
+	unsigned char op_fail;
 
 	unsigned int offset;
 

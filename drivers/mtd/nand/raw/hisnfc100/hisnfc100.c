@@ -95,6 +95,8 @@ static void hisnfc100_send_cmd_pageprog(struct hisnfc_host *host)
 	unsigned val;
 	struct hisnfc_op *spi = host->spi;
 
+	host->op_fail = 1;
+
 	val = spi->driver->wait_ready(spi);
 	if (val) {
 		printf("%s: dma page program wait ready fail! status[%#x]\n",
@@ -130,6 +132,8 @@ static void hisnfc100_send_cmd_pageprog(struct hisnfc_host *host)
 	hisfc_write(host, HISNFC100_OP_CTRL, val);
 
 	HISNFC100_DMA_WAIT_INT_FINISH(host);
+
+	host->op_fail = 0;
 
 	if (DEBUG_WRITE) {
 		val = spi->driver->wait_ready(spi);
@@ -209,6 +213,8 @@ static void hisnfc100_send_cmd_erase(struct hisnfc_host *host)
 	unsigned val;
 	struct hisnfc_op *spi = host->spi;
 
+	host->op_fail = 1;
+
 	val = spi->driver->wait_ready(spi);
 	if (val) {
 		printf("hisnfc: erase wait ready fail! status[%#x]\n", val);
@@ -240,6 +246,8 @@ static void hisnfc100_send_cmd_erase(struct hisnfc_host *host)
 	hisfc_write(host, HISNFC100_OP, val);
 
 	HISNFC100_CMD_WAIT_CPU_FINISH(host);
+
+	host->op_fail = 0;
 
 	if (DEBUG_ERASE) {
 		val = spi->driver->wait_ready(spi);
@@ -323,6 +331,10 @@ static uint8_t hisnfc100_read_byte(struct mtd_info *mtd)
 
 		if (value & STATUS_OIP_MASK)
 			return wp;
+
+		if ((chip->state == FL_ERASING || chip->state == FL_WRITING)
+		    && host->op_fail)
+			return wp | NAND_STATUS_READY | NAND_STATUS_FAIL;
 
 		if ((chip->state == FL_ERASING) && (value & STATUS_E_FAIL_MASK))
 			return wp | NAND_STATUS_READY | NAND_STATUS_FAIL;
