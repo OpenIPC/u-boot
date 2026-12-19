@@ -273,17 +273,20 @@ build_bootimg() {
 }
 
 # ARM926EJS families (hi3516cv200 / hi3518ev200, hi3516cv300 / hi3516ev100):
-# NOR, plus NAND when the third argument is "nand"
+# NOR, plus NAND when the third argument is "nand"; a fourth takes the DDR
+# table of that name, a fifth names the images
 build_nor_ddr() {
     soc=$1
     out=$2
     flash=$3
+    reg=${4:-${soc}}
+    name=${5:-${soc}}
     mkflags
 
     rm -rf ${BOOT_BUILDDIR}
     mkdir -p ${BOOT_BUILDDIR}/drivers/ddr/
     cp -arf ${BOOT_SRCDIR}/drivers/ddr/hisilicon ${BOOT_BUILDDIR}/drivers/ddr/
-    cp openipc/${soc}_reginfo.bin ${BOOT_BUILDDIR}/.reg
+    cp openipc/${reg}_reginfo.bin ${BOOT_BUILDDIR}/.reg
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
     cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
@@ -291,7 +294,7 @@ build_nor_ddr() {
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
     make ${MAKE_OPTS} u-boot-z.bin </dev/null && \
-    cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${soc}-nor.bin || return 1
+    cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${name}-nor.bin || return 1
     [ "${flash}" = nand ] || return 0
     # NAND
     cat ${BOOT_SRCDIR}/openipc/openipc_config > ${BOOT_BUILDDIR}/.config && \
@@ -302,7 +305,7 @@ build_nor_ddr() {
     make ${MAKE_OPTS} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} KCFLAGS="-DVENDOR_HISILICON" BOOT_SRCDIR=${BOOT_SRCDIR} </dev/null && \
     make ${MAKE_OPTS} u-boot-z.bin </dev/null && \
-    cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${soc}-nand.bin || return 1
+    cp ${BOOT_BUILDDIR}/${out} ${BOOT_BUILDDIR}/../u-boot-${name}-nand.bin || return 1
 }
 
 # hi3519v101/av200, hi3520, hi3536 (dv100, cv100, v100), hi3521d, hi3521a, hi3531a,
@@ -435,7 +438,8 @@ build_soc() {
         hi3516cv200)
             build_nor_ddr ${soc} u-boot-hi3518ev200.bin ;;
         hi3518ev200)
-            build_nor_ddr ${soc} u-boot-hi3518ev200.bin nand ;;
+            build_nor_ddr ${soc} u-boot-hi3518ev200.bin nand && \
+            build_nor_ddr ${soc} u-boot-hi3518ev200.bin nor hi3516cv200 ${soc}-ddr3 ;;
         hi3516cv300)
             build_nor_ddr ${soc} u-boot-hi3516cv300.bin nand ;;
         hi3516ev100)
