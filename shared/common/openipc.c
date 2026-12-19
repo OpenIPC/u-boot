@@ -1285,9 +1285,10 @@ static int env_keep(const char *name, size_t len) {
 }
 
 static void env_restore(void) {
+  const char *r = env_get("restore");
   char *all = NULL, *e;
 
-  if (!env_get("restore"))
+  if (!r || strcmp(r, "1"))
     return;
   if (hexport_r(&env_htab, '\0', 0, &all, 0, 0, NULL) < 0) {
     puts("restore: cannot read the environment, left as it is\n");
