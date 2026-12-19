@@ -304,7 +304,7 @@ static uint8_t hisnfc100_read_byte(struct mtd_info *mtd)
 	struct nand_chip *chip = mtd_to_nand(mtd);
 	struct hisnfc_host *host = chip->priv;
 
-	if (host->cmd_option.last_cmd == NAND_CMD_READID) {
+	if (host->cmd_option.command == NAND_CMD_READID) {
 		if (host->offset >= READ_ID_LEN)
 			return 0;
 		return readb(chip->IO_ADDR_R + host->offset++);
