@@ -5,7 +5,8 @@
  * What differs between the GM8136, GM8136S and GM8135S packages: the DDR
  * controller table and the CPU clock. package.c is built once per package,
  * with that package's MFLAGS (Makefile); entry.c picks the one matching
- * the chip's package ID at run time.
+ * the chip's package ID at run time. A GM8139 build (PLATFORM=gm8139) has
+ * the GM8138S's alone.
  */
 struct gm_package {
     const char *name;
@@ -22,5 +23,6 @@ struct gm_package {
 extern const struct gm_package gm8136_package;
 extern const struct gm_package gm8136s_package;
 extern const struct gm_package gm8135s_package;
+extern const struct gm_package gm8138s_package;
 
 #endif

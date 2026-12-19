@@ -1,7 +1,7 @@
 # OpenIPC U-Boot for Grain Media
 
 Mainline U-Boot v2022.10 with the OpenIPC boot layer, for Grain Media's
-GM8126, GM8135S, GM8136 and GM8136S IP camera SoCs. The upstream U-Boot
+GM8126, GM8135S, GM8136, GM8136S and GM8138S IP camera SoCs. The upstream U-Boot
 documentation is in [`README`](README) and `doc/`; the details of this
 port are in [`CLAUDE.md`](CLAUDE.md).
 
@@ -13,12 +13,17 @@ One NOR image per OpenIPC SoC name, `u-boot-<soc>-nor.bin`:
 | --- | --- | --- | --- |
 | `gm8136` | GM8136, GM8136S | FA626TE | external (256 MiB table) / 128 MiB |
 | `gm8135` | GM8135S | FA626TE | 64 MiB |
+| `gm8138` | GM8138S | FA726TE | 128 MiB |
 | `gm8126` | GM8126 | FA626TE | external, one 1 Gbit DDR3 chip: 128 MiB |
 
 Each image holds the flash header the boot ROM reads, nsboot (the SDK's
 first stage, built from source here, which sets up DDR for whichever
 package it runs on) and U-Boot. Write it at flash offset 0 as it is; the
 environment is at `0x40000`, the OpenIPC kernel at `0x50000`.
+
+The GM8138S (the SDK's GM8139 platform) has its own build of the same
+nsboot, with the DDR table and clocks its vendor nsboot writes, and
+`GM8129` in the flash header.
 
 The GM8126's first stage is our own (its vendor sources are not public),
 and the boot ROM reads that part of the flash with the bytes of each word

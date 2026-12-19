@@ -17,6 +17,13 @@ config GRAINMEDIA_GM8126
 	  The generation before the GM813x: the same core, other addresses,
 	  the flash on an FTSSP010 and an FTMAC110 Ethernet.
 
+config GRAINMEDIA_GM8139
+	bool "GM8138S"
+	help
+	  The SDK's GM8139 platform: the GM8136's map and blocks with an
+	  FA726TE, other PLL dividers and straps, and "GM8129" in the NOR
+	  system header.
+
 endchoice
 
 config SYS_SOC

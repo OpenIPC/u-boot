@@ -68,9 +68,11 @@ mkconfig() {
 }
 
 # Grain Media: nsboot, from the SDK's sources in board/grainmedia/nsboot,
-# is the first stage the boot ROM loads. One build serves every SoC: it
-# picks the package's DDR table at run time.
+# is the first stage the boot ROM loads. One build serves every GM813x: it
+# picks the package's DDR table at run time. The GM8139 platform (GM8138S)
+# has its own build of it, and "GM8129" in the system header.
 NSBOOT=${BOOT_SRCDIR}/output/build-nsboot/nsboot.bin
+NSBOOT_GM8139=${BOOT_SRCDIR}/output/build-nsboot-gm8139/nsboot.bin
 
 build_nsboot() {
     [ -f "${NSBOOT}" ] && return 0
@@ -78,6 +80,14 @@ build_nsboot() {
     cp -r board/grainmedia/nsboot output/build-nsboot && \
     make -C output/build-nsboot CROSS_COMPILE="${NSBOOT_CROSS_COMPILE}" \
         </dev/null >/dev/null || { rm -f "${NSBOOT}"; return 1; }
+}
+
+build_nsboot_gm8139() {
+    rm -rf output/build-nsboot-gm8139
+    cp -r board/grainmedia/nsboot output/build-nsboot-gm8139 && \
+    make -C output/build-nsboot-gm8139 CROSS_COMPILE="${NSBOOT_CROSS_COMPILE}" \
+        PLATFORM=gm8139 </dev/null >/dev/null || \
+        { rm -f "${NSBOOT_GM8139}"; return 1; }
 }
 
 # GM8126: our own first stage, its vendor sources are not public.
@@ -99,10 +109,16 @@ build_grainmedia() {
     builddir=${BOOT_SRCDIR}/output/build-${soc}-nor
     make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
 
+    signature=
     if [ "${soc}" = gm8126 ]; then
         build_nsboot_gm8126 || return 1
         nsboot=${NSBOOT_GM8126}
         image=openipc/gm8126-image.py
+    elif [ "${soc}" = gm8138 ]; then
+        build_nsboot_gm8139 || return 1
+        nsboot=${NSBOOT_GM8139}
+        image=openipc/gm-image.py
+        signature=GM8129
     else
         build_nsboot || return 1
         nsboot=${NSBOOT}
@@ -115,13 +131,13 @@ build_grainmedia() {
 
     env=$(sed -n 's/^CONFIG_ENV_OFFSET=//p' "${builddir}/.config")
     python3 "${image}" "${nsboot}" "${builddir}/u-boot.bin" \
-        "${UBOOT_OFFSET}" "${env}" "output/u-boot-${soc}-nor.bin"
+        "${UBOOT_OFFSET}" "${env}" "output/u-boot-${soc}-nor.bin" ${signature}
 }
 
 build_soc() {
     soc=$1
     case "${soc}" in
-        gm8126|gm8135|gm8136)
+        gm8126|gm8135|gm8136|gm8138)
             build_grainmedia "${soc}" ;;
         *)
             echo "unsupported SoC: ${soc}" >&2
@@ -129,7 +145,7 @@ build_soc() {
     esac
 }
 
-ALL_SOCS="gm8136 gm8135 gm8126"
+ALL_SOCS="gm8136 gm8135 gm8138 gm8126"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
