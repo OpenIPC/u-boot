@@ -257,6 +257,7 @@ struct hisnfc_host {
 	void __iomem *regbase;
 
 	unsigned int NFC_CFG;
+	unsigned char protected;
 
 	unsigned int offset;
 

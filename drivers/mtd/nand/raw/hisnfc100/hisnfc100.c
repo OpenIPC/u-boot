@@ -300,7 +300,7 @@ static void hisnfc100_send_cmd_reset(struct hisnfc_host *host)
 /*****************************************************************************/
 static uint8_t hisnfc100_read_byte(struct mtd_info *mtd)
 {
-	unsigned char value = 0;
+	unsigned char value = 0, wp;
 	struct nand_chip *chip = mtd_to_nand(mtd);
 	struct hisnfc_host *host = chip->priv;
 
@@ -319,18 +319,18 @@ static uint8_t hisnfc100_read_byte(struct mtd_info *mtd)
 			       (ANY_BP_ENABLE(value) ? 0 : NAND_STATUS_WP);
 		}
 
+		wp = host->protected ? 0 : NAND_STATUS_WP;
+
 		if (value & STATUS_OIP_MASK)
-			return NAND_STATUS_WP;
+			return wp;
 
 		if ((chip->state == FL_ERASING) && (value & STATUS_E_FAIL_MASK))
-			return NAND_STATUS_WP | NAND_STATUS_READY |
-			       NAND_STATUS_FAIL;
+			return wp | NAND_STATUS_READY | NAND_STATUS_FAIL;
 
 		if ((chip->state == FL_WRITING) && (value & STATUS_P_FAIL_MASK))
-			return NAND_STATUS_WP | NAND_STATUS_READY |
-			       NAND_STATUS_FAIL;
+			return wp | NAND_STATUS_READY | NAND_STATUS_FAIL;
 
-		return NAND_STATUS_WP | NAND_STATUS_READY;
+		return wp | NAND_STATUS_READY;
 	}
 
 	if (host->cmd_option.last_cmd == NAND_CMD_READOOB)

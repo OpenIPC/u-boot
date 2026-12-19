@@ -47,6 +47,8 @@ void spi_feature_op(struct hisnfc_host *host, int op, int addr, unsigned *val)
 		hisfc_write(host, HISNFC100_DATA_NUM, FEATURES_DATE_NUM);
 		regval |= HISNFC100_OP_DATE_WRITE_EN(ENABLE);
 		writeb(*val, chip->IO_ADDR_W);
+		if (addr == PROTECTION_ADDR)
+			host->protected = ANY_BP_ENABLE(*val) ? 1 : 0;
 		if (DEBUG_SPI_NAND_DRV)
 			printf("hisnfc: set feature [%#x]==>[%#x]\n", addr,
 				*val);
@@ -59,6 +61,8 @@ void spi_feature_op(struct hisnfc_host *host, int op, int addr, unsigned *val)
 
 	if (GET_OP == op) {
 		*val = hisfc_read(host, HISNFC100_STATUS);
+		if (addr == PROTECTION_ADDR)
+			host->protected = ANY_BP_ENABLE(*val) ? 1 : 0;
 		if (DEBUG_SPI_NAND_DRV && (addr != STATUS_ADDR))
 			printf("hisnfc: get feature [%#x]<==[%#x]\n", addr,
 				*val);
