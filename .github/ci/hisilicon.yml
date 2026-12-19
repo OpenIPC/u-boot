@@ -24,6 +24,8 @@ build:
     - { soc: hi3516cv300, kinds: "nor nand", files: "output/u-boot-hi3516cv300-*.bin" }
     - { soc: hi3518ev200, kinds: "nor nand", files: "output/u-boot-hi3518ev200-*.bin" }
     - { soc: hi3516av200, kinds: "nor nand", files: "output/u-boot-hi3516av200-*.bin" }
+    - { soc: hi3516av100, kinds: "nor nand", files: "output/u-boot-hi3516av100-*.bin" }
+    - { soc: hi3516dv100, kinds: "nor nand", files: "output/u-boot-hi3516dv100-*.bin" }
     - { soc: hi3521dv100, kinds: "nor nand", files: "output/u-boot-hi3521dv100-*.bin" }
     - { soc: hi3520dv400, kinds: "nor nand", files: "output/u-boot-hi3520dv400-*.bin" }
     - { soc: hi3521a, kinds: "nor nand", files: "output/u-boot-hi3521a-*.bin" }
@@ -53,8 +55,6 @@ build:
     - { soc: hi3536cv100, kinds: "nor", files: "output/u-boot-hi3536cv100-nor.bin" }
     - { soc: hi3536dv100, kinds: "nor", files: "output/u-boot-hi3536dv100-nor.bin" }
     - { soc: hi3536v100, kinds: "nor", files: "output/u-boot-hi3536v100-nor.bin" }
-    - { soc: hi3516av100, kinds: "nor", files: "output/u-boot-hi3516av100-nor.bin" }
-    - { soc: hi3516dv100, kinds: "nor", files: "output/u-boot-hi3516dv100-nor.bin" }
     - { soc: hi3518av100, kinds: "nor", files: "output/u-boot-hi3518av100-nor.bin" }
     - { soc: hi3518cv100, kinds: "nor", files: "output/u-boot-hi3518cv100-nor.bin" }
     - { soc: hi3518ev100, kinds: "nor", files: "output/u-boot-hi3518ev100-nor.bin" }
@@ -374,12 +374,14 @@ owners:
     paths:
       - openipc/hi3516av100_config
       - openipc/hi3516av100_reginfo.bin
+      - drivers/mtd/nand/raw/hisnfc100/
   hi3516dv100:
     config: hi3516dv100
     board: hisilicon/hi3516av100
     paths:
       - openipc/hi3516dv100_config
       - openipc/hi3516dv100_reginfo.bin
+      - drivers/mtd/nand/raw/hisnfc100/
   hi3518av100:
     config: hi3518av100
     board: hisilicon/hi3518ev100
