@@ -291,11 +291,13 @@ firmware. Remove the card and the camera boots from flash.
 | --- | --- | --- | --- | --- |
 | `gm8136` | FA626TE (ARMv5) | 128 MiB | NOR | GM8136S; the same image runs GM8136 with external DDR |
 | `gm8135` | FA626TE (ARMv5) | 64 MiB | NOR | GM8135S |
+| `gm8138` | FA726TE (ARMv5) | 128 MiB | NOR | GM8138S (the GM8139 platform); run under QEMU only |
 | `gm8126` | FA626TE (ARMv5) | 128 MiB | NOR | run under QEMU only; the first stage is our own, stored byte-swapped |
 
 - The GM813x images hold the SDK's first stage, nsboot, built from source.
   One build serves every package because nsboot picks the DDR table by the
-  chip's package ID.
+  chip's package ID. `gm8138` has its own build of it, with the DDR table
+  and clocks a GM8138S's vendor nsboot writes.
 
 ### SigmaStar
 
