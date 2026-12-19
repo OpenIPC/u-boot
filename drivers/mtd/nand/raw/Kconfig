@@ -132,6 +132,13 @@ config NAND_HINFC301
 	  Support for the Hisilicon HINFC301 NAND controller (Hi3518EV100
 	  family and friends).
 
+config NAND_HISNFC100
+	bool "Hisilicon SPI Nand Flash Controller V100"
+	depends on MTD_RAW_NAND && TARGET_HI3516AV100_FAMILY
+	help
+	  Support for the Hisilicon HISNFC100 SPI NAND controller of the
+	  Hi3516AV100 and Hi3516DV100.
+
 config NAND_DAVINCI
 	bool "Support TI Davinci NAND controller"
 	select SYS_NAND_SELF_INIT if TARGET_DA850EVM
