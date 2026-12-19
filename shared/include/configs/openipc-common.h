@@ -334,7 +334,9 @@
 
 /*
  * Firmware the scan found broken (bootfail): fetch a new one (fwupd) and
- * reset, retrying until the server has it. A U-Boot with no network, MMC
+ * reset, retrying until the server has it. Not when urwrite could not
+ * attach the UBI partition (ubifail): the next try would fail the same
+ * way, so U-Boot stays at the prompt. A U-Boot with no network, MMC
  * or USB cannot fetch anything, and that reset would loop forever: there it
  * says so and stays at the prompt, where an image loaded over the serial
  * line (loady ${baseaddr}) goes in with run urwrite or run ubwrite.
@@ -357,7 +359,7 @@
 	"bootflash=if env exists bootfail; then run fwrecovery; else " boot "; fi\0"
 
 #define OPENIPC_RECOVERY_FETCH \
-	"fwrecovery=if env exists bootfail; then run fwupd; sleep 5; reset; fi\0" \
+	"fwrecovery=if env exists bootfail; then " OPENIPC_FWUPD_RESET "; fi\0" \
 	OPENIPC_BOOTFLASH_FETCH(OPENIPC_BOOT)
 #define OPENIPC_RECOVERY_PROMPT \
 	"fwrecovery=if env exists bootfail; then echo \"*** Firmware broken, and this U-Boot has no network, MMC or USB to recover it from: staying at the prompt (loady ${baseaddr}, then run urwrite) ***\"; fi\0" \
@@ -606,8 +608,11 @@
  * before ubi differ where the vendor's first stage needs them.
  *
  * urwrite puts an image in the rootfs volume, with rootfs_data taking the
- * rest: only a whole UBIFS image made for this UBI device (fwfit ubifs),
- * only if it fits (fwfit rootfs), both asked before anything is removed.
+ * rest: only on a UBI partition that attaches (one that does not, another
+ * firmware's UBI, is left alone until someone erases it with nand
+ * erase.part ubi, and ubifail tells fwrecovery), only a whole UBIFS image
+ * made for this UBI device (fwfit ubifs), only if it fits (fwfit rootfs),
+ * all asked before anything is removed.
  * The volume is made anew, as UBI volumes cannot be resized. Beside an
  * existing rootfs_data it is the image plus 4 MiB of headroom, as the
  * firmware's rootfs.ubi and sysupgrade make it, so the next image can grow
@@ -642,6 +647,9 @@
  * urwrite's pieces, and urwrite as earlier builds had it: before fwfit,
  * with and without the headroom, and with fwfit rootfs alone. All three
  * stopped where a volume could not be created, the old rootfs removed.
+ * Then with both fwfit, and one answer for a partition that does not
+ * attach and an image that does not fit: fwrecovery fetched it again and
+ * reset, for ever.
  */
 #define OPENIPC_UR_REMOVE "ubi check rootfs && ubi remove rootfs; "
 #define OPENIPC_UR_CREATE "if ubi create rootfs ${filesize} d; then ubi check rootfs; else ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; "
@@ -651,22 +659,30 @@
 /* the headroom beside a rootfs_data, else the image alone, else without
  * rootfs_data: each create asked for first */
 #define OPENIPC_UR_CREATE_ASKED "setexpr ursize ${filesize} + 0x400000; if ubi check rootfs_data && fwfit free ${ursize}; then ubi create rootfs ${ursize} d; elif fwfit free ${filesize}; then ubi create rootfs ${filesize} d; else echo urwrite: no room beside rootfs_data, dropping it; ubi remove rootfs_data; ubi create rootfs ${filesize} d; fi; setenv ursize; "
+#define OPENIPC_UR_FWFIT "fwfit ubifs ${baseaddr} ${filesize} && fwfit rootfs ${filesize}; then " OPENIPC_UR_REMOVE OPENIPC_UR_CREATE_ASKED OPENIPC_UR_DATA "if ubi check rootfs; then " OPENIPC_UR_WRITE "; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: nothing removed or written; fi"
 #define OPENIPC_URWRITE \
-	"if ubi part ubi && fwfit ubifs ${baseaddr} ${filesize} && fwfit rootfs ${filesize}; then " OPENIPC_UR_REMOVE OPENIPC_UR_CREATE_ASKED OPENIPC_UR_DATA "if ubi check rootfs; then " OPENIPC_UR_WRITE "; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: nothing removed or written; fi"
+	"if ubi part ubi; then if " OPENIPC_UR_FWFIT "; else setenv ubifail 1; echo \"urwrite: the ubi partition does not attach (the UBI of other firmware?), nothing removed or written; nand erase.part ubi, then run ur (or loady ${baseaddr}, run urwrite), installs on the blank partition\"; fi"
+#define OPENIPC_URWRITE_ATTACH_UNCHECKED \
+	"if ubi part ubi && " OPENIPC_UR_FWFIT
 #define OPENIPC_URWRITE_UNCHECKED(create) \
 	"ubi part ubi; " OPENIPC_UR_REMOVE create OPENIPC_UR_DATA OPENIPC_UR_WRITE
 #define OPENIPC_URWRITE_FWFIT(create) \
 	"if ubi part ubi && fwfit rootfs ${filesize}; then " OPENIPC_UR_REMOVE create OPENIPC_UR_DATA "if ubi check rootfs; then " OPENIPC_UR_WRITE "; else echo urwrite: no rootfs volume, nothing written; fi; else echo urwrite: ${filesize} bytes do not fit the UBI device, nothing removed or written; fi"
 
 /* ubwrite before fwfit (with the size check, and without it or the
- * partition's name); urwrite before fwfit, and before the headroom */
+ * partition's name); urwrite before fwfit, before the headroom, and
+ * before ubifail; fwrecovery before it looked at ubifail */
 #define OPENIPC_RETIRED_MEDIUM \
 	"ubwrite=" OPENIPC_NAND_UBWRITE(__stringify(OPENIPC_NAND_BOOT_SIZE), ";", "") "\0" \
 	"ubwrite=" OPENIPC_NAND_UBWRITE("0xc0000", ";", "768 KiB ") "\0" \
 	"ubwrite=nand erase 0x0 0xc0000; nand write ${baseaddr} 0x0 ${filesize}\0" \
 	"urwrite=" OPENIPC_URWRITE_UNCHECKED(OPENIPC_UR_CREATE) "\0" \
 	"urwrite=" OPENIPC_URWRITE_UNCHECKED(OPENIPC_UR_CREATE_HEADROOM) "\0" \
-	"urwrite=" OPENIPC_URWRITE_FWFIT(OPENIPC_UR_CREATE) "\0"
+	"urwrite=" OPENIPC_URWRITE_FWFIT(OPENIPC_UR_CREATE) "\0" \
+	"urwrite=" OPENIPC_URWRITE_ATTACH_UNCHECKED "\0" \
+	"fwrecovery=if env exists bootfail; then run fwupd; sleep 5; reset; fi\0"
+
+#define OPENIPC_FWUPD_RESET "setenv ubifail; run fwupd; if env exists ubifail; then setenv ubifail; echo \"*** The ubi partition does not attach: staying at the prompt, a reset would only fetch the image again ***\"; else sleep 5; reset; fi"
 
 #define OPENIPC_LOADKERNEL "ubi part ubi; ubifsmount ubi0:rootfs; ubifsload ${baseaddr} /boot/fitImage || ubifsload ${baseaddr} /boot/uImage"
 #define OPENIPC_ENV_MEDIUM \
@@ -684,6 +700,9 @@
 
 #ifndef OPENIPC_RETIRED_MEDIUM
 #define OPENIPC_RETIRED_MEDIUM ""
+#endif
+#ifndef OPENIPC_FWUPD_RESET
+#define OPENIPC_FWUPD_RESET "run fwupd; sleep 5; reset"
 #endif
 /* A model without a boot limit: the 2 an earlier build saved goes too.
  * Any other limit someone set stays. */
