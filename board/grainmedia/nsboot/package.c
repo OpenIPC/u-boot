@@ -23,6 +23,7 @@
 #include "ddr_666.h"
 #include "ddr_590.h"
 #include "ddr_450.h"
+#include "ddr_gm8139.h"
 
 /* set_fcs() arguments of each mode, from entry.c */
 /* ================= GM8136 ================ */
@@ -130,6 +131,14 @@
 #define FCS 0x1002, 35, 4, "mode 9"     //AXI 87
 #endif
 #endif  //GM8135S
+
+/* ================= GM8138S ================ */
+#ifdef GM8138S
+#define NAME "GM8138S"
+#ifdef NORMAL
+#define FCS 0x6A41, 100, 3, "normal"
+#endif
+#endif  //GM8138S
 
 #ifndef FCS
 #define FCS 0, 0, 0, "debug"            /* USE_JUMP: no clock change */

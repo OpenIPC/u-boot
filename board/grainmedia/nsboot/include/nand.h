@@ -10,7 +10,11 @@
 #endif
 
 #define IMAGE_MAGIC     0x805A474D
+#ifdef GM8139
+#define SS_SIGNATURE    "GM8129"
+#else
 #define SS_SIGNATURE    "GM8136"
+#endif
 
 //=============================================================================
 // NAND System Header, size = 512 bytes

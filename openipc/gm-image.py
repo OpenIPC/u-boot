@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0+
 """
 Lay out the boot partition of a Grain Media GM8135S / GM8136 / GM8136S
-camera: the NOR system header at 0, nsboot at 0x1000 and U-Boot after it,
-all to end before the environment.
+or GM8138S camera: the NOR system header at 0, nsboot at 0x1000 and
+U-Boot after it, all to end before the environment.
 
-  gm-image.py <nsboot.bin> <u-boot.bin> <u-boot offset> <env offset> <out>
+  gm-image.py <nsboot.bin> <u-boot.bin> <u-boot offset> <env offset> <out> [signature]
+
+The signature is the platform's: GM8136 (the default) or, on the GM8139
+platform (GM8138S), GM8129.
 
 The mask ROM checks the header's signature and loads nsboot -- 24 KiB at
 most -- from the second 4 KiB sector into SRAM. nsboot reads the header,
@@ -23,9 +26,9 @@ NSBOOT_MAX = 24 * 1024
 PAGE = 0x100
 
 
-def header(uboot_off, uboot_size):
+def header(uboot_off, uboot_size, signature):
     hdr = bytearray(HDR_SIZE)
-    hdr[0:8] = b"GM8136".ljust(8, b"\0")
+    hdr[0:8] = signature.encode().ljust(8, b"\0")
     # bootm_addr, bootm_size, reserved: the image nsboot loads, as image 0
     struct.pack_into("<III", hdr, 0x08, uboot_off, uboot_size, 0)
     # image[0..9]: {addr, size, name[8], reserved}; only U-Boot. The
@@ -38,7 +41,7 @@ def header(uboot_off, uboot_size):
 
 
 def main():
-    if len(sys.argv) != 6:
+    if len(sys.argv) not in (6, 7):
         sys.exit(__doc__)
     nsboot = open(sys.argv[1], "rb").read()
     uboot = open(sys.argv[2], "rb").read()
@@ -59,7 +62,10 @@ def main():
                  "(%d bytes too many)" % (end, env_off, end - env_off))
 
     image = bytearray(b"\xff" * uboot_off)
-    image[0:HDR_SIZE] = header(uboot_off, size)
+    signature = sys.argv[6] if len(sys.argv) == 7 else "GM8136"
+    if signature not in ("GM8136", "GM8129"):
+        sys.exit("unknown signature %s" % signature)
+    image[0:HDR_SIZE] = header(uboot_off, size, signature)
     image[NSBOOT_OFF:NSBOOT_OFF + len(nsboot)] = nsboot
     image += uboot
     open(sys.argv[5], "wb").write(image)

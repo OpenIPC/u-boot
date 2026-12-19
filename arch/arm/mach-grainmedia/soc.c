@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
- * Grain Media GM8135S / GM8136 / GM8136S: clocks, timer, watchdog reset
- * and DRAM size.
+ * Grain Media GM8135S / GM8136 / GM8136S and GM8138S: clocks, timer,
+ * watchdog reset and DRAM size.
  *
  * nsboot has programmed DDR and the PLLs before U-Boot starts; the rest
  * is the SDK U-Boot's init_sys_freq() and timer.c.
@@ -20,14 +20,16 @@ DECLARE_GLOBAL_DATA_PTR;
 #define GM_OSC_HZ	30000000
 
 /*
- * 30 MHz x N (bits 10:4) / M (bits 15:11), divided by 8, 4, 2 or 1 as
- * the range (bits 3:2) is 0 to 3
+ * 30 MHz x N (bits 10:4) / M (bits 15:11); on the GM813x divided by 8, 4,
+ * 2 or 1 as the range (bits 3:2) is 0 to 3
  */
 static unsigned long gm_pll_hz(u32 reg)
 {
 	unsigned long m = (reg >> 11) & 0x1f;
 	unsigned long hz = GM_OSC_HZ * ((reg >> 4) & 0x7f) / (m ? m : 1);
 
+	if (IS_ENABLED(CONFIG_GRAINMEDIA_GM8139))
+		return hz;
 	return hz >> (3 - ((reg >> 2) & 3));
 }
 
@@ -41,9 +43,16 @@ unsigned long gm_pll2_hz(void)
 	return gm_pll_hz(readl(GM_PMU_PLL23));
 }
 
-/* AHB: PLL1 / 3, PLL2 / 3 or PLL2 / 4 (PLL1 register bits 19:18) */
+/*
+ * AHB: PLL1 / 3, PLL2 / 3 or PLL2 / 4 (PLL1 register bits 19:18); on the
+ * GM8139 PLL1 / 4 or PLL2 / 4 (bit 18)
+ */
 unsigned long gm_ahb_hz(void)
 {
+	if (IS_ENABLED(CONFIG_GRAINMEDIA_GM8139))
+		return ((readl(GM_PMU_PLL1) >> 18) & 1 ? gm_pll2_hz() :
+			gm_pll1_hz()) / 4;
+
 	switch ((readl(GM_PMU_PLL1) >> 18) & 3) {
 	case 0:
 		return gm_pll1_hz() / 3;
@@ -145,11 +154,17 @@ int print_cpuinfo(void)
 {
 	u32 id = readl(GM_PMU_ID);
 	u32 pkg = GM_PACKAGE(id);
+	const char *name;
+
+	if (IS_ENABLED(CONFIG_GRAINMEDIA_GM8139))
+		name = GM_PRODUCT(id) == GM_PRODUCT_8138S ? "GM8138S" :
+		       "GM8139 platform";
+	else
+		name = pkg == GM_PACKAGE_8136 ? "GM8136" :
+		       GM_PACKAGE_8136S(pkg) ? "GM8136S" : "GM8135S";
 
 	printf("CPU:   Grain Media %s (ID %08x), %lu MHz, AHB %lu MHz\n",
-	       pkg == GM_PACKAGE_8136 ? "GM8136" :
-	       GM_PACKAGE_8136S(pkg) ? "GM8136S" : "GM8135S",
-	       id, gm_pll1_hz() / 1000000, gm_ahb_hz() / 1000000);
+	       name, id, gm_pll1_hz() / 1000000, gm_ahb_hz() / 1000000);
 	return 0;
 }
 #endif

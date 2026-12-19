@@ -532,10 +532,18 @@ void ftspi020_setup_flash(struct spi_flash *flash)
     if (flash_type == FLASH_SPI_NAND)
         return;
 
+#ifdef GM8139
+    /* GM8139 MP: bit7 set => 3 bytes; revision A the other way */
+    if (!(read_reg(REG_PMU_BASE + 0x4) & (1 << 7)) == !!(read_reg(REG_PMU_BASE) & 0xF000))
+        flash->mode_3_4 = 4;
+    else
+        flash->mode_3_4 = 3;
+#else
     if (read_reg(REG_PMU_BASE + 0x4) & (1 << 23))
         flash->mode_3_4 = 4;
     else
         flash->mode_3_4 = 3;
+#endif
 
     KPrint("SPI jump setting is %d bytes mode\n", flash->mode_3_4);
 }

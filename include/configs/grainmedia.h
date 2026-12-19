@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
- * Grain Media GM8135S / GM8136 / GM8136S: memory map, console and timer,
- * and the parameters of the shared OpenIPC layer, openipc-common.h, which
- * build.sh lays over the tree.
+ * Grain Media GM8135S / GM8136 / GM8136S and GM8138S: memory map, console
+ * and timer, and the parameters of the shared OpenIPC layer,
+ * openipc-common.h, which build.sh lays over the tree.
  */
 
 #ifndef __GRAINMEDIA_H
