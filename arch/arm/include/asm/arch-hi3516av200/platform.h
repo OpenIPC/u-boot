@@ -42,6 +42,7 @@
 #define FMC_CLK_SEL(_clk)		(((_clk) & 0x7) << 2)
 #define FMC_CLK_SEL_MASK		(0x7 << 2)
 #define GET_FMC_CLK_TYPE(_reg)		(((_reg) >> 2) & 0x7)
+#define get_fmc_clk_type(_reg)		GET_FMC_CLK_TYPE(_reg)
 /* SDR/DDR clock */
 #define FMC_CLK_24M			0
 #define FMC_CLK_75M			1
