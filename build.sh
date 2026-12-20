@@ -126,7 +126,7 @@ build_v500() {
 
 # Signed boot images: the boot ROM of these SoCs starts a GSL first stage,
 # which trains DDR from a register table and loads U-Boot. image_tool packs
-# the three into boot-<soc>[-<model>]-<flash>.bin, one per DDR binning; U-Boot
+# the three into u-boot-<soc>[-<model>]-<flash>.bin, one per DDR binning; U-Boot
 # itself is the same for all of a SoC's binnings and is built once per flash
 # type. Every SoC gets a NOR image; those in BOOTIMG_NAND_SOCS also get a NAND
 # one, whose U-Boot adds openipc/nand_config (nand/ubi commands, env in NAND,
@@ -251,8 +251,8 @@ build_bootimg() {
             (cd ${gsl} && make CROSS_COMPILE=${cc} CHIP=${soc} </dev/null >/dev/null) && \
             cp ${gsl}/pub/gsl.bin ${packer}/input/gsl.bin || return 1
         fi
-        out=boot-${soc}-${model}-${flash}.bin
-        [ "${model}" = - ] && out=boot-${soc}-${flash}.bin
+        out=u-boot-${soc}-${model}-${flash}.bin
+        [ "${model}" = - ] && out=u-boot-${soc}-${flash}.bin
         # The packer reports failures but still exits 0: check its output.
         rm -f ${packer}/image/oem/boot_image.bin
         cp ${BOOT_BUILDDIR}/u-boot-${soc}.bin ${packer}/input/u-boot-original.bin && \
