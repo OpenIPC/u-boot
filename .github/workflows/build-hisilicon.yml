@@ -390,7 +390,10 @@ jobs:
 
           rc=0
           n=0
-          for img in u-boot-${soc}-nor.bin boot-${soc}*-nor.bin boot-${soc}*-nand.bin; do
+          imgs=u-boot-${soc}-nor.bin
+          [ -f "$imgs" ] || imgs="u-boot-${soc}-*-nor.bin u-boot-${soc}-*-nand.bin
+            boot-${soc}*-nor.bin boot-${soc}*-nand.bin"
+          for img in $imgs; do
             [ -f "$img" ] || continue
             n=$((n + 1))
             smoke "$img" || rc=1
@@ -422,8 +425,7 @@ jobs:
           target_commitish: ${{ needs.resolve.outputs.sha }}
           prerelease: true
           files: |
-            artifacts/**/u-boot-hi*.bin
-            artifacts/**/boot-hi*.bin
+            artifacts/**/*boot-hi*.bin
           fail_on_unmatched_files: true
 
       - name: Upload to the Goke release
