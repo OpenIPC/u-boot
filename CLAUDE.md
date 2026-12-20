@@ -55,6 +55,31 @@ p25q64h (capacity byte), is25wp256, w25q512jv (SFDP; its m25p80 gives RDSFDP
 one dummy byte where the SFC model sends eight, so SFDP only parses with
 that fixed), sst25vf016b (refused).
 
+## SPI NAND parts not in the table
+
+`drivers/mtd/nand/spi/core.c` (`CONFIG_OPENIPC`, `OPENIPC_FLASH`): an ID
+that none of the `drivers/mtd/nand/spi/<maker>.c` tables lists is looked up
+in the shared layer's `include/openipc-spinand.h`, in the four bytes
+mainline reads (after the dummy byte, else from the first byte for the parts
+that answer without one); failing that, its ONFI parameter page (OTP page 1,
+read with 0x03 with the chip's ECC off, 0xB0 restored); else "unknown raw
+ID" as before. The geometry must be 2 or 4 KiB pages, a 128 or 256 KiB
+block, a spare area of at least 1/32 of the page and a power-of-two block
+count. Two-plane parts are taken: the core selects the plane by the column
+bit above the page. Such a part reads with 0x0B/0x03 on one line (3-byte
+address for the parts whose table entry says so) and writes with 0x02/0x84,
+its on-die ECC on, the spare area as mainline's no-ECC layout (bytes 2-63
+free). ECC status comes from the entry's own field
+(`openipc_spinand_uncorrectable()`); an ONFI part gets the parser's generic
+2-bit field (10b uncorrectable); a corrected page reports the 4-bit
+requirement as its bitflips, as mainline does when it cannot count them.
+qemu-bench (`ingenic-spinand` with an ID override and an ONFI page, a local
+patch to the model, not in qemu-bench): W25N01GV and MX35LF2GE4AB as before;
+XT26G01A (0b e1) and the two-plane MX35LF2G14AC (c2 20) from the shared
+table, an ONFI-only ID from its page, each erased, written, read back and
+the environment saved; an uncorrectable page fails with -74; an ID in
+neither is refused. The same change is on openipc-axera.
+
 ## Boot counter and ramoops
 
 `board/rockchip/rv11xx/keep.c`. The counter is the last page of Linux's

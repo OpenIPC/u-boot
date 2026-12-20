@@ -37,6 +37,7 @@ static int spi_nand_idx;
 
 #if defined(CONFIG_OPENIPC) && defined(OPENIPC_FLASH_READ_HZ)
 #define OPENIPC_FLASH
+#include <openipc-spinand.h>
 /* The device tree's clock is what the board can take; OpenIPC caps it */
 static void spinand_cap_hz(struct spinand_device *spinand, u32 hz)
 {
@@ -984,6 +985,10 @@ int spinand_match_and_init(struct spinand_device *spinand,
 	return -ENOTSUPP;
 }
 
+#ifdef OPENIPC_FLASH
+static int spinand_generic_detect(struct spinand_device *spinand);
+#endif
+
 static int spinand_detect(struct spinand_device *spinand)
 {
 	struct nand_device *nand = spinand_to_nand(spinand);
@@ -1000,6 +1005,10 @@ static int spinand_detect(struct spinand_device *spinand)
 	spinand->id.len = SPINAND_MAX_ID_LEN;
 
 	ret = spinand_manufacturer_detect(spinand);
+#ifdef OPENIPC_FLASH
+	if (ret == -ENOTSUPP)
+		ret = spinand_generic_detect(spinand);
+#endif
 	if (ret) {
 		dev_err(spinand->slave->dev, "unknown raw ID %*phN\n",
 			SPINAND_MAX_ID_LEN, spinand->id.data);
@@ -1045,6 +1054,128 @@ static const struct mtd_ooblayout_ops spinand_noecc_ooblayout = {
 	.ecc = spinand_noecc_ooblayout_ecc,
 	.rfree = spinand_noecc_ooblayout_free,
 };
+
+#ifdef OPENIPC_FLASH
+/* A part in no manufacturer's table: the shared one, else its ONFI page */
+static struct openipc_spinand spinand_generic;
+static struct spinand_manufacturer spinand_generic_manufacturer;
+static const struct spinand_manufacturer_ops spinand_generic_ops;
+
+static SPINAND_OP_VARIANTS(spinand_generic_read,
+		SPINAND_PAGE_READ_FROM_CACHE_OP(true, 0, 1, NULL, 0),
+		SPINAND_PAGE_READ_FROM_CACHE_OP(false, 0, 1, NULL, 0));
+
+static SPINAND_OP_VARIANTS(spinand_generic_read_3a,
+		SPI_MEM_OP(SPI_MEM_OP_CMD(0x0b, 1), SPI_MEM_OP_ADDR(3, 0, 1),
+			   SPI_MEM_OP_DUMMY(1, 1), SPI_MEM_OP_DATA_IN(0, NULL, 1)),
+		SPI_MEM_OP(SPI_MEM_OP_CMD(0x03, 1), SPI_MEM_OP_ADDR(3, 0, 1),
+			   SPI_MEM_OP_NO_DUMMY, SPI_MEM_OP_DATA_IN(0, NULL, 1)));
+
+static SPINAND_OP_VARIANTS(spinand_generic_write,
+		SPINAND_PROG_LOAD(true, 0, NULL, 0));
+
+static SPINAND_OP_VARIANTS(spinand_generic_update,
+		SPINAND_PROG_LOAD(false, 0, NULL, 0));
+
+static int spinand_generic_ecc_status(struct spinand_device *spinand,
+				      u8 status)
+{
+	const struct openipc_spinand *g = &spinand_generic;
+
+	if (openipc_spinand_uncorrectable(g, status))
+		return -EBADMSG;
+	return status >> g->ecc_shift & ((1 << g->ecc_bits) - 1) ?
+	       spinand_to_nand(spinand)->eccreq.strength : 0;
+}
+
+static int spinand_generic_onfi(struct spinand_device *spinand)
+{
+	struct spi_mem_op op = SPINAND_PAGE_READ_OP(1);
+	u8 *buf, cfg;
+	int i, ret;
+
+	ret = spinand_read_reg_op(spinand, REG_CFG, &cfg);
+	if (ret)
+		return ret;
+	buf = kmalloc(3 * 256, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+	ret = spinand_write_reg_op(spinand, REG_CFG,
+				   (cfg | CFG_OTP_ENABLE) & ~CFG_ECC_ENABLE);
+	if (!ret)
+		ret = spinand_wait(spinand, NULL);
+	if (!ret)
+		ret = spi_mem_exec_op(spinand->slave, &op);
+	if (!ret)
+		ret = spinand_wait(spinand, NULL);
+	for (i = 0; !ret && i < 3; i++) {
+		op = (struct spi_mem_op)
+			SPINAND_PAGE_READ_FROM_CACHE_OP(false, i * 256, 1,
+							buf + i * 256, 256);
+		ret = spi_mem_exec_op(spinand->slave, &op);
+	}
+	spinand_write_reg_op(spinand, REG_CFG, cfg);
+	spinand_wait(spinand, NULL);
+	if (!ret && openipc_spinand_onfi(buf, 3 * 256, &spinand_generic))
+		ret = -ENOTSUPP;
+	kfree(buf);
+	return ret;
+}
+
+static int spinand_generic_detect(struct spinand_device *spinand)
+{
+	struct nand_device *nand = spinand_to_nand(spinand);
+	struct openipc_spinand *g = &spinand_generic;
+	const struct openipc_spinand *t;
+	u8 *id = spinand->id.data;
+	int ret = 0, n = 1;
+
+	t = openipc_spinand_find(id + 1, SPINAND_MAX_ID_LEN - 1, 0);
+	if (!t)
+		t = openipc_spinand_find(id, SPINAND_MAX_ID_LEN, 1);
+	if (t && t->nodummy)
+		n = 0;
+	if (t)
+		*g = *t;
+	else if (!memchr_inv(id + 1, 0, 3) || !memchr_inv(id + 1, 0xff, 3))
+		return -ENOTSUPP;
+	else
+		ret = spinand_generic_onfi(spinand);
+	if (ret)
+		return ret;
+	if ((g->page != 2048 && g->page != 4096) ||
+	    (g->page * g->ppb != SZ_128K && g->page * g->ppb != SZ_256K) ||
+	    g->oob < g->page / 32 || !g->blocks ||
+	    (g->blocks & (g->blocks - 1)))
+		return -ENOTSUPP;
+	nand->memorg = (struct nand_memory_organization)
+		NAND_MEMORG(1, g->page, g->oob, g->ppb, g->blocks,
+			    g->planes, 1, 1);
+	nand->eccreq = (struct nand_ecc_req)NAND_ECCREQ(4, 512);
+	spinand->eccinfo.ooblayout = &spinand_noecc_ooblayout;
+	spinand->eccinfo.get_status = spinand_generic_ecc_status;
+	spinand->flags = 0;
+	spinand->select_target = NULL;
+	spinand->op_templates.read_cache =
+		spinand_select_op_variant(spinand, g->addr3 ?
+					  &spinand_generic_read_3a :
+					  &spinand_generic_read);
+	spinand->op_templates.write_cache =
+		spinand_select_op_variant(spinand, &spinand_generic_write);
+	spinand->op_templates.update_cache =
+		spinand_select_op_variant(spinand, &spinand_generic_update);
+	if (!spinand->op_templates.read_cache ||
+	    !spinand->op_templates.write_cache)
+		return -ENOTSUPP;
+	spinand_generic_manufacturer.id = id[n];
+	spinand_generic_manufacturer.name = (char *)g->name;
+	spinand_generic_manufacturer.ops = &spinand_generic_ops;
+	spinand->manufacturer = &spinand_generic_manufacturer;
+	printf("SPI NAND: %s (%02x %02x) is not in the table, from %s\n",
+	       g->name, id[n], id[n + 1], t ? "the shared one" : "its ONFI page");
+	return 0;
+}
+#endif
 
 static int spinand_init(struct spinand_device *spinand)
 {
