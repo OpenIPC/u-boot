@@ -1,5 +1,5 @@
 /*
- * head.S - Startup Code for GM8136
+ * head.S - Startup Code for GM8136 and GM8139
  *
  */
 #include <board.h>
@@ -159,15 +159,32 @@ init_bus:
 #endif    
   str	r1, [r0,#0x28]
 #endif
+#ifdef GM8139
+	ldr	r1, =0x00080000
+	str	r1, [r0, #0x24]
+	ldr	r1, =0x20080000
+	str	r1, [r0, #0x28]
+#endif
 	/* Remap slave3 & slave4 on AXIC bus */    
 	ldr	r1, =0x9
 	str	r1, [r0, #AXIC_REMAP]
 	nop
 	nop
 
+#ifdef GM8139
+	ldr	r2, =REG_AHBC_1_BASE
+	ldr	r1, =0x00080000
+	str	r1, [r2]
+	str	r1, [r2, #0x18]
+	ldr	r1, =0x20080000
+	str	r1, [r2, #0x10]
+	ldr	r1, =0x10080000
+	str	r1, [r2, #0x14]
+#else
 	ldr	r1, =0x00090000         /* 512MB size */
 	ldr	r2, =REG_AHBC_1_BASE
 	str	r1, [r2]
+#endif
 		
 	mov	pc, lr
 
@@ -193,7 +210,11 @@ init_clock:
 	ldr r0, =REG_PMU_BASE
 	ldr r1, =0xFFFFFE00
 	str r1, [r0, #0xB0]	
+#ifdef GM8139
+	ldr r1, =0xFFFAE6F0
+#else
 	ldr r1, =0xFFFBE6F0
+#endif
 	str r1, [r0, #0xB4]
 	ldr r1, =0xFFEFF7FE
 	str r1, [r0, #0xB8]

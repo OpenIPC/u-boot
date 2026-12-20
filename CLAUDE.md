@@ -62,6 +62,31 @@ both `gm8136`. **Every image runs on every package**: nsboot and U-Boot
 read the package from the PMU. The images differ only in `soc=`. There
 are no `TARGET_*` symbols.
 
+### GM8138S (the GM8139 platform)
+
+`GRAINMEDIA_GM8139`, image `gm8138`: the GM8136's map, blocks, board file
+and `soc.c`, with an FA726TE (MIDR 0x66057261; U-Boot still builds
+ARM926EJ-S, as the SDK's does) and PMU ID 0x8129xxxx, the product in bits
+11:8 (0xC: GM8138S). From the SDK's `board/gm/gm8139`, `platform-GM8139`
+and a GM8138S camera's flash, run under qemu-bench (`gm8138s`).
+
+- **First stage**: `board/grainmedia/nsboot` built with `PLATFORM=gm8139`
+  (`-DGM8139`, package `gm8138s`). No GM8139 nsboot source is public; the
+  register writes that differ (clock gates, AXI/AHB set-up, UART clock,
+  DDR table and its order, PLL3 control in PMU 0x80, no PLL2/3 range, SPI
+  pins) are the camera's own nsboot's, traced in qemu-bench: our nsboot's
+  writes match them one for one. The header says `GM8129`, which the mask
+  ROM and nsboot check.
+- **Straps** (PMU 0x04, MP parts): bit 23 set is NOR, clear SPI NAND; bit 7
+  set addresses the NOR with 3 bytes. Revision A (PMU 0x00 bits 15:12 = 0)
+  reads both the other way.
+- **Clocks.** The PLLs have no range divider; AHB is PLL1 / 4, or PLL2 / 4
+  with PMU 0x30 bit 18. The GMAC's 50 MHz is PLL2 / 4 / n (PMU 0x28 bit 5),
+  its pins PMU 0x5C / 0x60, the PHY reset GPIO1 bit 23. SD0 runs from
+  PLL2 / 4 with PMU 0x28 bit 11.
+- Verified in qemu-bench: the vendor kernel 3.3.0 from the camera's flash
+  boots to its login prompt from this U-Boot. Not on silicon yet.
+
 ### GM8126
 
 The generation before, and another register map (`GRAINMEDIA_GM8126`,

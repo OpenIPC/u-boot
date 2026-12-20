@@ -95,6 +95,14 @@ void check_flash_type(void)
 #if 0
     flash_type = FLASH_SPI_NAND;
 #else
+#ifdef GM8139
+    /* GM8139 MP: bit23 set => NOR, clear => SPI NAND; revision A the other way */
+    unsigned int nor = read_reg(REG_PMU_BASE + 0x04) & (1 << 23);
+
+    if (!(read_reg(REG_PMU_BASE) & 0xF000))
+        nor = !nor;
+    flash_type = nor ? FLASH_NOR : FLASH_SPI_NAND;
+#else
     /* bit7 => 1:NAND, 0:SPI
      */
     //A version
@@ -102,6 +110,7 @@ void check_flash_type(void)
         flash_type = FLASH_SPI_NAND;
     else
         flash_type = FLASH_NOR;
+#endif
 
 #endif
 }
@@ -170,6 +179,12 @@ static void platform_setup(void)
     write_reg(REG_PMU_BASE + 0xB4, 0x0);
     write_reg(REG_PMU_BASE + 0xB8, 0x0);
     write_reg(REG_PMU_BASE + 0xBC, 0x0);
+#elif defined(GM8139)
+    /* UART clock: 25 MHz from the source PMU 0x28 bit 3 selects, divided by 8 */
+    reg = read_reg(REG_PMU_BASE + 0x70) & 0xFFC0FFFF;
+    write_reg(REG_PMU_BASE + 0x70, reg | (0x7 << 16));
+    reg = read_reg(REG_PMU_BASE + 0x28) | (0x1 << 3);
+    write_reg(REG_PMU_BASE + 0x28, reg);
 #else
     /* axic2 PWM enable */
     write_reg(REG_PMU_BASE + 0x38, 0x1);
@@ -194,7 +209,9 @@ static void platform_setup(void)
 #endif        
 #endif
     serial_init();
+#ifndef GM8139
     check_SIP();
+#endif
 }
 
 void set_fcs(unsigned int cpu_value, int mul, int div)
@@ -202,8 +219,10 @@ void set_fcs(unsigned int cpu_value, int mul, int div)
     unsigned int setting;
 
     /* set PLL3 CC */
-    //setting = read_reg(REG_PMU_BASE + 0x80) & 0xFFFFFCFF;
-    //write_reg(REG_PMU_BASE + 0x80, (setting | (0x2 << 8)));
+#ifdef GM8139
+    setting = read_reg(REG_PMU_BASE + 0x80) & 0xFFFFFCFF;
+    write_reg(REG_PMU_BASE + 0x80, (setting | (0x2 << 8)));
+#endif
     
     setting = read_reg(REG_PMU_BASE + 0x30) & 0xF;
     /* Set CPU to deal with FCS irq */
@@ -217,7 +236,8 @@ void set_fcs(unsigned int cpu_value, int mul, int div)
     KPrint("go...");
 
     /* set PLL2 & PLL3 frang */
-#ifdef MODE_CPU    
+#if defined(GM8139)
+#elif defined(MODE_CPU)
     setting = read_reg(REG_PMU_BASE + 0x34) & 0xFFF3F803;
     write_reg(REG_PMU_BASE + 0x34, setting | (0x3 << 18) | (40 << 4) | (0x3 << 2));
 #else
@@ -288,6 +308,9 @@ int memtest(void)
  */
 const struct gm_package *get_package(void)
 {
+#ifdef GM8139
+    return &gm8138s_package;
+#endif
     switch ((read_reg(REG_PMU_BASE) >> 2) & 0x1F) {
     case 0x0:
         return &gm8136_package;
@@ -383,6 +406,13 @@ void entry(void)
     reg = read_reg(REG_PMU_BASE + 0xB4);
     reg &= ~(0x1 << 15);
     write_reg(REG_PMU_BASE + 0xB4, reg);
+#ifdef GM8139
+    /* SPI pin mux */
+    reg = read_reg(REG_PMU_BASE + 0x54) & ~(0x3F << 26);
+    write_reg(REG_PMU_BASE + 0x54, reg | (0x15 << 26));
+    reg = read_reg(REG_PMU_BASE + 0x58) & ~0x3;
+    write_reg(REG_PMU_BASE + 0x58, reg | 0x1);
+#endif
 
 #ifdef CONFIG_SPI_DMA    
     /* DMA init */

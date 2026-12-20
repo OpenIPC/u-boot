@@ -10,7 +10,11 @@
 #include "board.h"
 
 #define NOR_IMAGE_MAGIC         0x805A474D
+#ifdef GM8139
+#define SS_SIGNATURE            "GM8129"
+#else
 #define SS_SIGNATURE            "GM8136"
+#endif
 
 #define READ_REG32(_register_)  *((volatile unsigned int *)(_register_))
 #define WRITE_REG32(_register_, _value_)  (*((volatile unsigned int *)(_register_)) = (unsigned int)(_value_))

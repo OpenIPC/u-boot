@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
- * Grain Media GM8135S / GM8136 / GM8136S: the register map, from the
- * GM8136 SDK's U-Boot 2013.01 (board/gm/gm8136), nsboot and Linux 3.3
- * (arch/arm/mach-GM/platform-GM8136).
+ * Grain Media GM8135S / GM8136 / GM8136S and GM8138S: the register map,
+ * from the GM8136 SDK's U-Boot 2013.01 (board/gm/gm8136, gm8139), nsboot
+ * and Linux 3.3 (arch/arm/mach-GM/platform-GM8136, GM8139).
  *
  * DDR at 0 once nsboot has remapped it, Faraday peripherals from
  * 0x90000000, and Faraday's FTPMU010 for clocks, gates and pin mux.
@@ -36,6 +36,7 @@
 #define GM_PMU_DRIVE1		(GM_PMU_BASE + 0x44)
 #define GM_PMU_PINMUX2		(GM_PMU_BASE + 0x58)
 #define GM_PMU_PINMUX3		(GM_PMU_BASE + 0x5C)
+#define GM_PMU_PINMUX4		(GM_PMU_BASE + 0x60)
 #define GM_PMU_CLK_DIV		(GM_PMU_BASE + 0x70)
 #define GM_PMU_MISC		(GM_PMU_BASE + 0x7C)
 #define GM_PMU_GATE_PHY		(GM_PMU_BASE + 0xAC)	/* 1 = gated */
@@ -57,6 +58,10 @@
 #define GM_PACKAGE(id)		(((id) >> 2) & 0x1f)
 #define GM_PACKAGE_8136		0x00
 #define GM_PACKAGE_8136S(p)	((p) == 0x14 || (p) == 0x1c)
+
+/* GM8139 platform: 0x8129 in ID bits 31:16, the product in bits 11:8 */
+#define GM_PRODUCT(id)		(((id) >> 8) & 0xf)
+#define GM_PRODUCT_8138S	0xc
 
 /* The DRAM size code nsboot's table leaves in the DDR controller */
 #define GM_DDRC_SIZE		(GM_DDRC_BASE + 0x10)
