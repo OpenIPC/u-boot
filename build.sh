@@ -126,7 +126,7 @@ build_v500() {
 
 # Signed boot images: the boot ROM of these SoCs starts a GSL first stage,
 # which trains DDR from a register table and loads U-Boot. image_tool packs
-# the three into boot-<soc>[-<model>]-<flash>.bin, one per DDR binning; U-Boot
+# the three into u-boot-<soc>[-<model>]-<flash>.bin, one per DDR binning; U-Boot
 # itself is the same for all of a SoC's binnings and is built once per flash
 # type. Every SoC gets a NOR image; those in BOOTIMG_NAND_SOCS also get a NAND
 # one, whose U-Boot adds openipc/nand_config (nand/ubi commands, env in NAND,
@@ -150,8 +150,9 @@ build_v500() {
 # The DDR-training hang the factory blob was meant to avoid (u-boot#69) does
 # not reproduce with a from-source build.
 #
-# hi3516cv610 00s-qfn128 is an 00S (OTP 0x240107) on 128M DDR3/QFN, not the
-# 512M BGA board of the 00s/00g rows. Its table comes from the factory flash
+# hi3516cv610 00s-128m is an 00S (OTP 0x240107) on 128M of external DDR3, not
+# the 512M board of the 00s/00g rows: the 00 parts are TFBGA with the DDR on
+# the board, so their table is per board. Its table comes from the factory flash
 # of an H5SVX-50PSD-V2 (defib#148): the 20s table relabelled as an 00S (svb
 # type 3) fails DDR training on it, and this one differs from the 20s table
 # in about 70 DDR controller and PHY timings. The factory tables carry no
@@ -162,7 +163,7 @@ hi3516cv610 20s     Hi3516CV610-DMEB_4L_DDR3_2133M_128MB_16bit-A7_950M_QFN.bin  
 hi3516cv610 20g     Hi3516CV610-DMEB_4L_DDR3_2133M_128MB_16bit-A7_950M_QFN.bin       arm   image_tool             gsl
 hi3516cv610 00s     Hi3516CV610-DMEB_4L_DDR3_2133M_512MB_16bit-A7_950M_BGA.bin       arm   image_tool             -
 hi3516cv610 00g     Hi3516CV610-DMEB_4L_DDR3_2133M_512MB_16bit-A7_950M_BGA.bin       arm   image_tool             -
-hi3516cv610 00s-qfn128 Hi3516CV610-H5SVX-50PSD-V2_00S_DDR3_128MB_16bit-A7_QFN.bin arm   image_tool             gsl
+hi3516cv610 00s-128m Hi3516CV610-H5SVX-50PSD-V2_00S_DDR3_128MB_16bit-A7_BGA.bin   arm   image_tool             gsl
 hi3516cv608 -       Hi3516CV608-DMEB_4L_DDR2_1333M_64MB_16bit-A7_950M_QFN.bin        arm   image_tool             -
 hi3519dv500 dmeb    Hi3519DV500-DMEB_6L_T_DDR4_2666M-2GB_16bitx2-A55_1G.bin          arm64 image_tool_hi3519dv500 gsl_hi3519dv500
 hi3519dv500 dmebpro Hi3519DV500-DMEBPRO_4L_flyby_DDR4_2666M-2GB_16bitx2-A55_1G.bin   arm64 image_tool_hi3519dv500 gsl_hi3519dv500
@@ -250,8 +251,8 @@ build_bootimg() {
             (cd ${gsl} && make CROSS_COMPILE=${cc} CHIP=${soc} </dev/null >/dev/null) && \
             cp ${gsl}/pub/gsl.bin ${packer}/input/gsl.bin || return 1
         fi
-        out=boot-${soc}-${model}-${flash}.bin
-        [ "${model}" = - ] && out=boot-${soc}-${flash}.bin
+        out=u-boot-${soc}-${model}-${flash}.bin
+        [ "${model}" = - ] && out=u-boot-${soc}-${flash}.bin
         # The packer reports failures but still exits 0: check its output.
         rm -f ${packer}/image/oem/boot_image.bin
         cp ${BOOT_BUILDDIR}/u-boot-${soc}.bin ${packer}/input/u-boot-original.bin && \

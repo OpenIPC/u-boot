@@ -164,8 +164,8 @@ bash build.sh hi3516cv300   # one or more SoCs (CROSS_COMPILE defaults to arm-li
 Output:
 
 - Images land in `output/`: `u-boot-<soc>-{nor,nand}.bin`, or
-  `boot-<soc>[-<model>]-nor.bin` for the SoCs in `BOOTIMG_TABLE`
-  (cv608, cv610, hi3519dv500). hi3519dv500 is arm64 and builds with
+  `u-boot-<soc>[-<model>]-{nor,nand}.bin` for the SoCs in `BOOTIMG_TABLE`
+  (cv608, cv610, hi3519dv500), one per board. hi3519dv500 is arm64 and builds with
   `CROSS_COMPILE64` (default `aarch64-linux-gnu-`).
 - Each SoC builds out-of-tree (`O=`) in `output/build-<soc>/`, and its
   `.config` stays there.
