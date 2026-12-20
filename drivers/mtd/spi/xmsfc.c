@@ -309,11 +309,12 @@ static bool xmsfc_unprotected;
 static void xmsfc_unprotect(u32 jedec)
 {
 	const u8 mfr = jedec >> 16;
-	const bool sr2_qe = mfr == MFR_WINBOND || mfr == MFR_XMC ||
-			    mfr == MFR_GIGADEVICE;
+	const bool wps = mfr == MFR_WINBOND ||
+			 (mfr == MFR_XMC && (u8)(jedec >> 8) != 0x60);
+	const bool sr2_qe = wps || mfr == MFR_GIGADEVICE;
 	u32 sr1, sr2, sr3;
 
-	if (mfr == MFR_WINBOND || mfr == MFR_XMC) {
+	if (wps) {
 		sr3 = xmsfc_read_reg(CMD_RDSR3, 1) & 0xff;
 		if (sr3 != 0xff && (sr3 & SR3_WPS)) {
 			printf("SF: per-block protection (SR3 %02x), unlocking\n",
@@ -329,7 +330,7 @@ static void xmsfc_unprotect(u32 jedec)
 	if (sr2_qe && (sr1 & SR1_BP)) {
 		sr2 = xmsfc_read_reg(CMD_RDSR2, 1) & 0xff;
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-		xmsfc_write_reg(CMD_WRSR, (sr1 & ~SR1_BP) << 8 | sr2, 2);
+		xmsfc_write_reg(CMD_WRSR, sr2 << 8 | (sr1 & ~SR1_BP), 2);
 	} else if (!sr2_qe && (sr1 & SR1_BP_MXIC)) {
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
 		xmsfc_write_reg(CMD_WRSR, sr1 & ~SR1_BP_MXIC, 1);
