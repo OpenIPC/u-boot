@@ -230,8 +230,8 @@ jobs:
   # own): it sets up DDR for the machine's package and loads U-Boot, which
   # must reach the autoboot prompt. One GM813x image serves every package,
   # so gm8136 boots on both the gm8136
-  # (external DDR) and gm8136s machines, gm8135 on gm8135s, gm8126 on its
-  # own.
+  # (external DDR) and gm8136s machines, gm8135 on gm8135s, gm8138 (the
+  # GM8139 platform's build of nsboot) on gm8138s, gm8126 on its own.
   #
   # The second boot must load the environment the first saved, which
   # proves the driver's writes land where its reads find them.
