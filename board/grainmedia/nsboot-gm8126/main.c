@@ -201,17 +201,22 @@ void fcs_handler(void)
 }
 
 /*
- * PLL2 594 MHz, PLL1 (DDR) 800 MHz, CPU 594 MHz, AHB 297 MHz: the
- * vendor's. The change takes the core's clock away, so it waits for the
- * PMU's interrupt in WFI, running from SRAM.
+ * PLL1 (DDR) 800 MHz, the CPU on PLL2 and AHB at half of it: the vendor's.
+ * Its BurnIn raises PLL2 from the 540 MHz it resets to only on the 1080P
+ * chips, PMU 0x00 0x8126210x and 0x8126220x, to 594 MHz; every other one,
+ * a 0x81262210 TV-IP862IC's for one, keeps 540 (the FA626TE is rated to
+ * 533). The change takes the core's clock away, so it waits for the PMU's
+ * interrupt in WFI, running from SRAM.
  */
 static void clocks(void)
 {
+	u32 id = REG(PMU) & 0xfffffff0;
 	u32 v;
 
 	put(PMU + 0x28, (3 << 18) | (1 << 7), 1 << 18);	/* MPEG4, H.264 */
-	REG(PMU + 0x34) = (REG(PMU + 0x34) & 0xfffe0000) | (5 << 12) |
-			  (99 << 3) | 7;
+	if (id == 0x81262100 || id == 0x81262200)
+		REG(PMU + 0x34) = (REG(PMU + 0x34) & 0xfffe0000) | (5 << 12) |
+				  (99 << 3) | 7;
 
 	v = (444u << 22) | (3 << 20) | (3 << 12) | (80 << 3);
 	/* it reads back shifted left by one */
