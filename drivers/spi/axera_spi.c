@@ -11,9 +11,10 @@
  * frames, so it is kept to the receive FIFO's depth: the vendor drives
  * longer ones through the AXI DMA, which this driver does not.
  *
- * The flash runs on the clock and sample delay the first stage left, which
- * read the image this U-Boot came from with opcode 0x03. Operations with
- * dummy cycles are refused, so spi-nor reads with 0x03 as well.
+ * The flash runs on the sample delay the first stage left, which read the
+ * image this U-Boot came from with opcode 0x03, and at most its clock.
+ * Operations with dummy cycles are refused, so spi-nor reads with 0x03 as
+ * well.
  */
 
 #include <common.h>
@@ -28,11 +29,13 @@
 #include <linux/bitops.h>
 #include <linux/delay.h>
 #include <linux/iopoll.h>
+#include <mach/ax620e.h>
 
 #define DW_SPI_CTRLR0		0x00
 #define DW_SPI_CTRLR1		0x04
 #define DW_SPI_SSIENR		0x08
 #define DW_SPI_SER		0x10
+#define DW_SPI_BAUDR		0x14
 #define DW_SPI_TXFTLR		0x18
 #define DW_SPI_RXFTLR		0x1c
 #define DW_SPI_TXFLR		0x20
@@ -57,6 +60,7 @@ struct ax_spi_priv {
 	struct gpio_desc cs_gpio;
 	unsigned int mode;
 	unsigned int fifo_len;
+	u32 baudr;
 };
 
 static void ax_spi_enable(struct ax_spi_priv *priv, int on)
@@ -188,9 +192,29 @@ static const struct spi_controller_mem_ops ax_spi_mem_ops = {
 	.supports_op = ax_spi_supports_op,
 };
 
-/* The first stage's clock and sample delay stay */
+/* clk_h_ssi's sources by CPU_SYS_GLB CLK_MUX0[9:7] (the SDK's clk-ax620e.c) */
+static const u32 ax_ssi_rates[] = {
+	24000000, 125000000, 208000000, 312000000, 400000000, 416000000
+};
+
+/* Slower than the first stage left it, never faster: its sample delay stays */
 static int ax_spi_set_speed(struct udevice *bus, uint speed)
 {
+	struct ax_spi_priv *priv = dev_get_priv(bus);
+	u32 sel = readl(AX_CPU_SYS_GLB_CLK_MUX0) >> 7 & 7;
+	u32 rate, div;
+
+	if (!speed || sel >= ARRAY_SIZE(ax_ssi_rates))
+		return 0;
+	rate = ax_ssi_rates[sel] /
+	       ((readl(AX_CPU_SYS_GLB_CLK_DIV0) >> 7 & 0xf) + 1);
+	div = min(roundup(DIV_ROUND_UP(rate, speed), 2), 0xfffeU);
+	div = max(div, priv->baudr);
+	if (div == readl(priv->regs + DW_SPI_BAUDR))
+		return 0;
+	ax_spi_enable(priv, 0);
+	writel(div, priv->regs + DW_SPI_BAUDR);
+	ax_spi_enable(priv, 1);
 	return 0;
 }
 
@@ -230,6 +254,7 @@ static int ax_spi_probe(struct udevice *bus)
 	ax_spi_enable(priv, 0);
 	writel(0, priv->regs + DW_SPI_IMR);
 	priv->fifo_len = ax_spi_fifo_len(priv);
+	priv->baudr = readl(priv->regs + DW_SPI_BAUDR);
 	ax_spi_enable(priv, 1);
 
 	return 0;

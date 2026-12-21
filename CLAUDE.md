@@ -41,6 +41,27 @@ erase; neither, and the probe fails. Its read width is decided as for
 any other part. `spi-nor-tiny.c` (an SPL that loads from NOR) takes any ID, sized
 by the capacity byte up to 16 MiB. The same change is on openipc-rockchip.
 
+## Flash clock, read width and write protection
+
+`drivers/mtd/spi/spi-nor-core.c`, with the shared layer's
+`OPENIPC_FLASH_READ_HZ` (50 MHz), `OPENIPC_FLASH_WRITE_HZ` (25 MHz) and
+`OPENIPC_FLASH_WIDTH` (1): reads use FAST READ (0x0B) where the controller
+can, plain READ at most 33 MHz, everything else the write clock, one data
+line; the clock the probe was given (device tree or `sf probe`) stays the
+ceiling. At probe `spi_nor_openipc_unlock()` clears write protection by
+the shared rule (`include/openipc-spinor.h`, OpenIPC/u-boot#403): 0x98
+and SR3 WPS where the part has them, SR1 SRP0/SEC/TB/BP, SR2 CMP/SRP1 (with
+0x31 when the two-byte WRSR leaves them), QE kept, and a warning when any
+stays set (WP# held low). The code is openipc-rockchip's.
+
+`SF: Detected` ends with the read width, opcode and both clocks. AX620E:
+`axera_spi` cannot send dummy cycles, so reads stay 0x03, and it now
+programs BAUDR from the asked clock (clk_h_ssi's source and divider from
+CPU_SYS_GLB, as the SDK kernel's clk-ax620e.c describes them), never
+faster than the first stage left it, whose sample delay stays. AX620U:
+`drivers/mtd/nand/spi/core.c` takes only x1 cache-read variants and the
+same caps (`SPI NAND:` line at probe).
+
 ## SPI NAND parts not in the table
 
 `drivers/mtd/nand/spi/core.c` (`CONFIG_OPENIPC`): an ID that none of the
@@ -354,8 +375,9 @@ it).
 - SPI NOR on the boot DesignWare SSI at 0x1a00000, `axera_spi`: transmit
   only or receive only transfers, chip select GPIO2 29 (`axera_gpio`,
   one register per pin, not a DW GPIO), receives kept to the FIFO depth
-  (no DMA), clock and sample delay as the first stage left them,
-  opcode 0x03 single width (ops with dummy cycles refused). Mainline
+  (no DMA), sample delay as the first stage left it and its clock at
+  most that one (BAUDR from the caps), opcode 0x03 single width (ops
+  with dummy cycles refused). Mainline
   `designware_spi` uses EEPROM-read/TR transfers the vendor driver does
   not, so it is not used. Receive phases clear x19 for the QEMU model
   (see below).
