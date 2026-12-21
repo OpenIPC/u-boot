@@ -62,6 +62,24 @@ erase; neither, and the probe fails. Its read width is decided as for
 any other part. `spi-nor-tiny.c` (an SPL that loads from NOR) takes any ID, sized
 by the capacity byte up to 16 MiB. The same change is on openipc-rockchip.
 
+## Flash clock, read width and write protection
+
+`drivers/mtd/spi/spi-nor-core.c`, with the shared layer's
+`OPENIPC_FLASH_READ_HZ` (50 MHz), `OPENIPC_FLASH_WRITE_HZ` (25 MHz) and
+`OPENIPC_FLASH_WIDTH` (1): reads use FAST READ (0x0B) where the controller
+can, plain READ at most 33 MHz, everything else the write clock, one data
+line; the clock the probe was given (device tree or `sf probe`) stays the
+ceiling. At probe `spi_nor_openipc_unlock()` clears write protection by
+the shared rule (`include/openipc-spinor.h`, OpenIPC/u-boot#403): 0x98
+and SR3 WPS where the part has them, SR1 SRP0/SEC/TB/BP, SR2 CMP/SRP1 (with
+0x31 when the two-byte WRSR leaves them), QE kept, and a warning when any
+stays set (WP# held low). The code is openipc-rockchip's.
+
+`SF: Detected` ends with the read width, opcode and both clocks. The
+controller clamps the clock to its own limit (the bus node's
+`spi-max-frequency`, 24 MHz on V831/V833) whatever is asked; the SPL's own
+0x03 reader is not touched.
+
 ## Relationship to mainline
 
 ```sh

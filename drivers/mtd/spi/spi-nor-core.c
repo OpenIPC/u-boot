@@ -33,6 +33,33 @@
 
 #include "sf_internal.h"
 
+#if defined(CONFIG_OPENIPC) && defined(OPENIPC_FLASH_READ_HZ)
+#define OPENIPC_FLASH
+#include <openipc-spinor.h>
+/* The device tree's clock is what the board can take; OpenIPC caps it */
+static void spi_nor_cap_hz(struct spi_nor *nor, u32 hz)
+{
+	if (nor->dt_hz && nor->dt_hz < hz)
+		hz = nor->dt_hz;
+	nor->spi->max_hz = hz;
+}
+#define SPI_NOR_HZ(nor, which)	spi_nor_cap_hz(nor, OPENIPC_FLASH_##which##_HZ)
+
+/* Plain READ (0x03) is rated lower than FAST READ on many parts */
+static u32 spi_nor_read_hz(struct spi_nor *nor)
+{
+	if ((nor->read_opcode == SPINOR_OP_READ ||
+	     nor->read_opcode == SPINOR_OP_READ_4B) &&
+	    OPENIPC_FLASH_READ_HZ > 33000000)
+		return 33000000;
+	return OPENIPC_FLASH_READ_HZ;
+}
+#define SPI_NOR_READ_HZ(nor)	spi_nor_cap_hz(nor, spi_nor_read_hz(nor))
+#else
+#define SPI_NOR_READ_HZ(nor)	do { } while (0)
+#define SPI_NOR_HZ(nor, which)	do { } while (0)
+#endif
+
 /* Define max times to check status register before we give up. */
 
 /*
@@ -373,7 +400,9 @@ static ssize_t spi_nor_read_data(struct spi_nor *nor, loff_t from, size_t len,
 		if (ret)
 			return ret;
 
+		SPI_NOR_READ_HZ(nor);
 		ret = spi_mem_exec_op(nor->spi, &op);
+		SPI_NOR_HZ(nor, WRITE);
 		if (ret)
 			return ret;
 
@@ -2709,8 +2738,13 @@ static bool spi_nor_generic_sfdp_ok(struct spi_nor *nor, u64 size)
 {
 	u32 erase = nor->mtd.erasesize;
 
-	return size >= SZ_1M && size <= SZ_256M && !(size & (size - 1)) &&
-	       (!erase || (erase >= SZ_4K && erase <= SZ_64K && erase <= size));
+	if (!(size >= SZ_1M && size <= SZ_256M && !(size & (size - 1)) &&
+	      (!erase || (erase >= SZ_4K && erase <= SZ_64K && erase <= size))))
+		return false;
+	/* 4-byte opcodes, not 4-byte mode, which the SPL would not expect */
+	if (size > SZ_16M)
+		spi_nor_generic.flags |= SPI_NOR_4B_OPCODES;
+	return true;
 }
 #else
 #define spi_nor_is_generic(info)	false
@@ -2733,7 +2767,7 @@ static int spi_nor_init_params(struct spi_nor *nor,
 		params->hwcaps.mask |= SNOR_HWCAPS_READ_FAST;
 
 		/* Mask out Fast Read if not requested at DT instantiation. */
-#if CONFIG_IS_ENABLED(DM_SPI)
+#if CONFIG_IS_ENABLED(DM_SPI) && !defined(OPENIPC_FLASH)
 		if (!ofnode_read_bool(dev_ofnode(nor->spi->dev),
 				      "m25p,fast-read"))
 			params->hwcaps.mask &= ~SNOR_HWCAPS_READ_FAST;
@@ -3183,6 +3217,10 @@ static int spi_nor_default_setup(struct spi_nor *nor,
 	int err;
 
 	spi_nor_adjust_hwcaps(nor, params, &shared_mask);
+#ifdef OPENIPC_FLASH
+	shared_mask &= SNOR_HWCAPS_READ | SNOR_HWCAPS_READ_FAST | SNOR_HWCAPS_PP |
+		       (OPENIPC_FLASH_WIDTH > 1 ? SNOR_HWCAPS_READ_1_1_2 : 0);
+#endif
 
 	/* Select the (Fast) Read command. */
 	err = spi_nor_select_read(nor, params, shared_mask);
@@ -3742,6 +3780,99 @@ static int spi_nor_octal_dtr_enable(struct spi_nor *nor)
 	return 0;
 }
 
+#ifdef OPENIPC_FLASH
+/* Write protection off at probe, every maker, QE kept as it was */
+static u8 spi_nor_openipc_rd(struct spi_nor *nor, u8 op)
+{
+	u8 v;
+
+	return spi_nor_read_reg(nor, op, &v, 1) ? 0xff : v;
+}
+
+static void spi_nor_openipc_wr(struct spi_nor *nor, u8 op, u8 *buf, int len)
+{
+	write_enable(nor);
+	spi_nor_write_reg(nor, op, buf, len);
+	spi_nor_wait_till_ready(nor);
+}
+
+static void spi_nor_openipc_unlock(struct spi_nor *nor)
+{
+	const u8 mfr = JEDEC_MFR(nor->info), dev = nor->info->id[1];
+	const int sr2 = openipc_spinor_sr2(mfr, dev);
+	const int wps = openipc_spinor_wps(mfr, dev);
+	const u8 mask = openipc_spinor_sr1_mask(sr2, mfr, dev, nor->info->id[2]);
+	u8 sr[2] = { 0, 0 }, r = 0;
+
+	if (wps) {
+		r = spi_nor_openipc_rd(nor, 0x15);
+	} else if (mfr == SNOR_MFR_MACRONIX) {
+		r = spi_nor_openipc_rd(nor, 0x2b);
+		r = r != 0xff && r & BIT(7) ? BIT(2) : 0;
+	}
+	if ((r != 0xff && r & BIT(2)) || mfr == SNOR_MFR_SST) {
+		spi_nor_openipc_wr(nor, 0x98, NULL, 0);
+		if (wps) {
+			r &= ~BIT(2);
+			spi_nor_openipc_wr(nor, 0x11, &r, 1);
+		}
+	}
+	sr[0] = spi_nor_openipc_rd(nor, SPINOR_OP_RDSR);
+	if (sr2)
+		sr[1] = spi_nor_openipc_rd(nor, SPINOR_OP_RDCR);
+	if (sr[0] == 0xff || sr[1] == 0xff)
+		return;
+	if ((sr[0] & mask) || (sr[1] & 0x41)) {
+		printf("SF: SR %02x %02x protected, clearing\n", sr[0], sr[1]);
+		sr[0] &= ~mask;
+		sr[1] &= ~0x41;
+		spi_nor_openipc_wr(nor, SPINOR_OP_WRSR, sr, sr2 ? 2 : 1);
+		r = sr[1];
+		if (sr2 && spi_nor_openipc_rd(nor, SPINOR_OP_RDCR) & 0x41)
+			spi_nor_openipc_wr(nor, 0x31, &r, 1);
+		sr[0] = spi_nor_openipc_rd(nor, SPINOR_OP_RDSR);
+		if (sr2)
+			sr[1] = spi_nor_openipc_rd(nor, SPINOR_OP_RDCR);
+	}
+	r = wps ? spi_nor_openipc_rd(nor, 0x15) : 0;
+	if (sr[0] != 0xff && sr[1] != 0xff && r != 0xff &&
+	    ((sr[0] & mask) || (sr[1] & 0x41) || (r & BIT(2))))
+		printf("SF: SR %02x %02x %02x still protected: WP# low?\n",
+		       sr[0], sr[1], r);
+}
+
+#if OPENIPC_FLASH_WIDTH > 1
+/* Dual output only if it reads what a single-line read does */
+static void spi_nor_check_dual(struct spi_nor *nor)
+{
+	const u8 op = nor->read_opcode, dummy = nor->read_dummy;
+	const enum spi_nor_protocol proto = nor->read_proto;
+	u8 *a;
+
+	bool same = false;
+
+	if (spi_nor_get_protocol_data_nbits(proto) != 2)
+		return;
+	a = malloc(2 * SZ_4K);
+	same = a && spi_nor_read_data(nor, 0, SZ_4K, a) == SZ_4K;
+	nor->read_opcode = op == SPINOR_OP_READ_1_1_2_4B ?
+			   SPINOR_OP_READ_4B : SPINOR_OP_READ;
+	nor->read_dummy = 0;
+	nor->read_proto = SNOR_PROTO_1_1_1;
+	same = same && spi_nor_read_data(nor, 0, SZ_4K, a + SZ_4K) == SZ_4K &&
+	       !memcmp(a, a + SZ_4K, SZ_4K);
+	if (same) {
+		nor->read_opcode = op;
+		nor->read_dummy = dummy;
+		nor->read_proto = proto;
+	} else {
+		printf("SF: dual reads not confirmed, reading on one line\n");
+	}
+	free(a);
+}
+#endif
+#endif
+
 static int spi_nor_init(struct spi_nor *nor)
 {
 	int err;
@@ -3756,6 +3887,9 @@ static int spi_nor_init(struct spi_nor *nor)
 	 * Atmel, SST, Intel/Numonyx, and others serial NOR tend to power up
 	 * with the software protection bits set
 	 */
+#ifdef OPENIPC_FLASH
+	spi_nor_openipc_unlock(nor);
+#else
 	if (IS_ENABLED(CONFIG_SPI_FLASH_UNLOCK_ALL) &&
 	    (JEDEC_MFR(nor->info) == SNOR_MFR_ATMEL ||
 	     JEDEC_MFR(nor->info) == SNOR_MFR_INTEL ||
@@ -3765,6 +3899,7 @@ static int spi_nor_init(struct spi_nor *nor)
 		write_sr(nor, 0);
 		spi_nor_wait_till_ready(nor);
 	}
+#endif
 
 	if (nor->quad_enable) {
 		err = nor->quad_enable(nor);
@@ -3909,6 +4044,11 @@ int spi_nor_scan(struct spi_nor *nor)
 
 #ifdef CONFIG_FLASH_CFI_MTD
 	cfi_mtd_nb = CFI_FLASH_BANKS;
+#endif
+
+#ifdef OPENIPC_FLASH
+	nor->dt_hz = spi->max_hz;
+	SPI_NOR_HZ(nor, WRITE);
 #endif
 
 	/* Reset SPI protocol for all commands. */
@@ -4077,10 +4217,20 @@ int spi_nor_scan(struct spi_nor *nor)
 	nor->sector_size = mtd->erasesize;
 
 #ifndef CONFIG_SPL_BUILD
+#if defined(OPENIPC_FLASH) && OPENIPC_FLASH_WIDTH > 1
+	spi_nor_check_dual(nor);
+#endif
 	printf("SF: Detected %s with page size ", nor->name);
 	print_size(nor->page_size, ", erase size ");
 	print_size(nor->erase_size, ", total ");
 	print_size(nor->size, "");
+#ifdef OPENIPC_FLASH
+	printf(", %ux 0x%02x @ %u MHz, writes %u MHz",
+	       spi_nor_get_protocol_data_nbits(nor->read_proto),
+	       nor->read_opcode,
+	       min_not_zero(nor->dt_hz, spi_nor_read_hz(nor)) / 1000000,
+	       min_not_zero(nor->dt_hz, (u32)OPENIPC_FLASH_WRITE_HZ) / 1000000);
+#endif
 	puts("\n");
 #endif
 
