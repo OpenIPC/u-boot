@@ -343,6 +343,7 @@ struct spinand_device {
 	struct mutex lock;
 #else
 	struct spi_slave *slave;
+	u32 dt_hz;
 #endif
 	struct spinand_id id;
 	u32 flags;
