@@ -7,3 +7,11 @@ CONFIG_DEFAULT_FDT_FILE="rk3588-orangepi-5-plus.dtb"
 CONFIG_PHY=y
 CONFIG_PHY_ROCKCHIP_SAMSUNG_HDPTX=y
 CONFIG_DISPLAY_ROCKCHIP_HDMI_QP=y
+# No SPI flash: no OpenIPC target boots from the board's SPI NOR, and the
+# mainline SFC stack would read it in quad at 100 MHz
+# CONFIG_ROCKCHIP_SFC is not set
+# CONFIG_SPI_FLASH is not set
+# CONFIG_ROCKCHIP_SPI_IMAGE is not set
+# CONFIG_SPL_SPI_LOAD is not set
+# CONFIG_SPL_SPI_FLASH_SUPPORT is not set
+# CONFIG_SPL_SPI is not set
