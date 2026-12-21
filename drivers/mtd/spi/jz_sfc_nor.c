@@ -25,6 +25,7 @@
 #include <spi_flash.h>
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
+#include <openipc-spinor.h>
 #include <asm/io.h>
 #include <asm/arch/base.h>
 #include <asm/arch/clk.h>
@@ -531,17 +532,11 @@ static void sfc_write_reg(u8 cmd, const u8 *buf, unsigned int len)
 static void sfc_unlock(u32 id)
 {
 	const u8 mfr = id >> 16, dev = id >> 8;
-	const int xmc = mfr == 0x20 &&
-			(dev == 0x40 || dev == 0x41 || dev == 0x50 ||
-			 dev == 0x70);
-	const int sr2 = mfr == 0xef || mfr == 0xc8 || xmc || mfr == 0x5e ||
-			mfr == 0x68 || mfr == 0x85 || mfr == 0x0b || mfr == 0xa1 ||
-			mfr == 0xe0 || mfr == 0xba || mfr == 0x54 || mfr == 0xd8 ||
-			mfr == 0xf8 || mfr == 0xe5;
-	const u8 mask = sr2 ? 0xfc : 0xbc;
+	const int sr2 = openipc_spinor_sr2(mfr, dev);
+	const u8 mask = openipc_spinor_sr1_mask(sr2, mfr, dev, id);
 	u8 sr[2], r = 0;
 
-	if (((mfr == 0xef || xmc) && (r = sfc_read_reg(0x15)) != 0xff &&
+	if ((openipc_spinor_wps(mfr, dev) && (r = sfc_read_reg(0x15)) != 0xff &&
 	     r & BIT(2)) ||
 	    (mfr == 0xc2 && (r = sfc_read_reg(0x2b)) != 0xff && r & BIT(7)) ||
 	    mfr == 0xbf) {
