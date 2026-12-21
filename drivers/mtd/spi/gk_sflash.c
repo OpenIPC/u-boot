@@ -33,6 +33,7 @@
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
 #include <linux/byteorder/swab.h>
+#include <openipc-spinor.h>
 
 #define SF_DATA			(GK_SFLASH_BASE + 0x00)
 #define SF_COMMAND		(GK_SFLASH_BASE + 0x04)
@@ -66,25 +67,10 @@
 
 #define SR1_WIP			BIT(0)
 #define SR1_BP			0x7C	/* GigaDevice/Winbond: BP0-4 */
-#define SR1_BP_OTHER		0x3C	/* BP0-3 */
 
 /* Longer than any erase or program of the parts on these boards */
 #define SF_TIMEOUT_MS		3000
 
-#define MFR_GIGADEVICE		0xc8
-#define MFR_WINBOND		0xef
-#define MFR_XMC			0x20
-#define MFR_ZBIT		0x5e
-#define MFR_BOYA		0x68
-#define MFR_PUYA		0x85
-#define MFR_XTX			0x0b
-#define MFR_FUDAN		0xa1
-#define MFR_PARAGON		0xe0
-#define MFR_ZETTA		0xba
-#define MFR_DQ			0x54
-#define MFR_XD			0xd8
-#define MFR_FIDELIX		0xf8
-#define MFR_DOSILICON		0xe5
 #define MFR_MACRONIX		0xc2
 
 /* Macronix: security register, its WPSEL bit, global block unlock */
@@ -128,33 +114,12 @@ static int sf_write_sr(u32 val, unsigned int nbytes)
 	return sf_wait_ready();
 }
 
-static bool sf_sr2_part(u8 mfr, u8 dev)
-{
-	switch (mfr) {
-	case MFR_XMC:
-		return dev == 0x40 || dev == 0x41 || dev == 0x50 || dev == 0x70;
-	case MFR_GIGADEVICE:
-	case MFR_WINBOND:
-	case MFR_ZBIT:
-	case MFR_BOYA:
-	case MFR_PUYA:
-	case MFR_XTX:
-	case MFR_FUDAN:
-	case MFR_PARAGON:
-	case MFR_ZETTA:
-	case MFR_DQ:
-	case MFR_XD:
-	case MFR_FIDELIX:
-	case MFR_DOSILICON:
-		return true;
-	}
-	return false;
-}
-
 /* Clear the block protection a vendor loader may have left set */
 static void sf_unprotect(u32 jedec)
 {
-	const u8 mfr = jedec >> 16;
+	const u8 mfr = jedec >> 16, dev = jedec >> 8;
+	const int sr2 = openipc_spinor_sr2(mfr, dev);
+	const u32 bp = openipc_spinor_sr1_mask(sr2, mfr, dev, jedec) & SR1_BP;
 	u32 sr1 = sf_reg_read(CMD_RDSR, 1) & 0xff;
 
 	if (sr1 == 0xff)
@@ -171,17 +136,17 @@ static void sf_unprotect(u32 jedec)
 		sf_cmd(CMD_MX_GBULK);
 		sf_wait_ready();
 	}
-	if (sf_sr2_part(mfr, jedec >> 8)) {
+	if (sr2) {
 		/* QE lives in SR2, written as WRSR's second byte: keep it */
-		if (sr1 & SR1_BP) {
+		if (sr1 & bp) {
 			u32 sr2 = sf_reg_read(CMD_RDSR2, 1) & 0xff;
 
 			printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-			sf_write_sr((sr1 & ~SR1_BP) << 8 | sr2, 2);
+			sf_write_sr((sr1 & ~bp) << 8 | sr2, 2);
 		}
-	} else if (sr1 & SR1_BP_OTHER) {
+	} else if (sr1 & bp) {
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-		sf_write_sr(sr1 & ~SR1_BP_OTHER, 1);
+		sf_write_sr(sr1 & ~bp, 1);
 	}
 }
 
