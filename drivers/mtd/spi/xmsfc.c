@@ -31,6 +31,7 @@
 #include <linux/delay.h>
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
+#include <openipc-spinor.h>
 
 #define SZ_PAGE			256
 #define SZ_SECTOR		0x10000
@@ -48,12 +49,7 @@
 
 #define SR1_WIP			BIT(0)
 #define SR1_BP			0x7C	/* Winbond-style: BP0-2, TB, SEC */
-#define SR1_BP_MXIC		0x3C	/* Macronix and others: BP0-3, bit 6 is QE */
 #define SR3_WPS			BIT(2)
-
-#define MFR_WINBOND		0xef
-#define MFR_XMC			0x20
-#define MFR_GIGADEVICE		0xc8
 
 #define OP_DONE(op)		BIT((op) - 1)
 
@@ -299,19 +295,13 @@ static bool xmsfc_unprotected;
  * lock bits, all set at power-up, instead of the BP bits, and every erase
  * and program is silently dropped. Unlock the blocks, return the part to
  * BP protection, and clear the BP bits too.
- *
- * Status layouts differ by maker. Winbond and XMC have SR3 and WPS; they
- * and GigaDevice keep QE in SR2, written as the second byte of WRSR. On
- * the others (Macronix, Eon, ...) bit 6 of SR1 is QE, 0x35 means
- * something else (EQIO on Macronix), and a second WRSR byte reaches a
- * configuration register: clear BP0-3 alone, with a one-byte WRSR.
  */
 static void xmsfc_unprotect(u32 jedec)
 {
-	const u8 mfr = jedec >> 16;
-	const bool wps = mfr == MFR_WINBOND ||
-			 (mfr == MFR_XMC && (u8)(jedec >> 8) != 0x60);
-	const bool sr2_qe = wps || mfr == MFR_GIGADEVICE;
+	const u8 mfr = jedec >> 16, dev = jedec >> 8;
+	const bool sr2_qe = openipc_spinor_sr2(mfr, dev);
+	const bool wps = openipc_spinor_wps(mfr, dev);
+	const u32 bp = openipc_spinor_sr1_mask(sr2_qe, mfr, dev, jedec) & SR1_BP;
 	u32 sr1, sr2, sr3;
 
 	if (wps) {
@@ -327,13 +317,13 @@ static void xmsfc_unprotect(u32 jedec)
 	sr1 = xmsfc_read_reg(CMD_RDSR, 1) & 0xff;
 	if (sr1 == 0xff)
 		return;
-	if (sr2_qe && (sr1 & SR1_BP)) {
+	if (sr2_qe && (sr1 & bp)) {
 		sr2 = xmsfc_read_reg(CMD_RDSR2, 1) & 0xff;
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-		xmsfc_write_reg(CMD_WRSR, sr2 << 8 | (sr1 & ~SR1_BP), 2);
-	} else if (!sr2_qe && (sr1 & SR1_BP_MXIC)) {
+		xmsfc_write_reg(CMD_WRSR, sr2 << 8 | (sr1 & ~bp), 2);
+	} else if (!sr2_qe && (sr1 & bp)) {
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-		xmsfc_write_reg(CMD_WRSR, sr1 & ~SR1_BP_MXIC, 1);
+		xmsfc_write_reg(CMD_WRSR, sr1 & ~bp, 1);
 	}
 }
 
