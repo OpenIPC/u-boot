@@ -54,6 +54,17 @@
 #define MFR_WINBOND		0xef
 #define MFR_XMC			0x20
 #define MFR_GIGADEVICE		0xc8
+#define MFR_ZBIT		0x5e
+#define MFR_BOYA		0x68
+#define MFR_PUYA		0x85
+#define MFR_XTX			0x0b
+#define MFR_FUDAN		0xa1
+#define MFR_PARAGON		0xe0
+#define MFR_ZETTA		0xba
+#define MFR_DQ			0x54
+#define MFR_XD			0xd8
+#define MFR_FIDELIX		0xf8
+#define MFR_DOSILICON		0xe5
 
 #define OP_DONE(op)		BIT((op) - 1)
 
@@ -306,12 +317,34 @@ static bool xmsfc_unprotected;
  * something else (EQIO on Macronix), and a second WRSR byte reaches a
  * configuration register: clear BP0-3 alone, with a one-byte WRSR.
  */
+static bool xmsfc_sr2_part(u8 mfr, u8 dev)
+{
+	switch (mfr) {
+	case MFR_XMC:
+		return dev == 0x40 || dev == 0x41 || dev == 0x50 || dev == 0x70;
+	case MFR_GIGADEVICE:
+	case MFR_WINBOND:
+	case MFR_ZBIT:
+	case MFR_BOYA:
+	case MFR_PUYA:
+	case MFR_XTX:
+	case MFR_FUDAN:
+	case MFR_PARAGON:
+	case MFR_ZETTA:
+	case MFR_DQ:
+	case MFR_XD:
+	case MFR_FIDELIX:
+	case MFR_DOSILICON:
+		return true;
+	}
+	return false;
+}
+
 static void xmsfc_unprotect(u32 jedec)
 {
 	const u8 mfr = jedec >> 16;
-	const bool wps = mfr == MFR_WINBOND ||
-			 (mfr == MFR_XMC && (u8)(jedec >> 8) != 0x60);
-	const bool sr2_qe = wps || mfr == MFR_GIGADEVICE;
+	const bool sr2_qe = xmsfc_sr2_part(mfr, jedec >> 8);
+	const bool wps = sr2_qe && (mfr == MFR_WINBOND || mfr == MFR_XMC);
 	u32 sr1, sr2, sr3;
 
 	if (wps) {
