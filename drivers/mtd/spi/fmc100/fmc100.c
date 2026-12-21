@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <asm/arch/platform.h>
 #include <linux/mtd/mtd.h>
+#include <openipc-spinor.h>
 
 int write_bp_area_check(struct fmc_host* const host, u_int to, size_t len)
 {
@@ -977,7 +978,6 @@ int fmc100_spi_nor_init(struct fmc_host *host)
  * guard the blocks, WPS hands them to the per-block lock bits, while
  * SRP0/SRP1 by themselves only lock the status register.
  */
-#define SPI_NOR_SR1_CLEAR_MASK	0xfc	/* SRP0 | BP4..BP0 */
 #define SPI_NOR_SR2_CLEAR_MASK	0x41	/* CMP | SRP1 */
 #define SPI_NOR_SR3_WPS_MASK	0x04	/* WPS */
 #define SPI_NOR_SR1_WARN_MASK	0x7c	/* BP4..BP0 */
@@ -1073,7 +1073,12 @@ static void fmc100_mxic_unlock(struct fmc_host *host)
 void fmc100_global_unlock(struct fmc_host *host)
 {
 	struct fmc_spi *spi = host->spi;
-	unsigned char sr1, sr2, sr3;
+	const unsigned char *id = host->spi_nor_info->ids;
+	const int sr2f = openipc_spinor_sr2(id[0], id[1]);
+	const int wps = openipc_spinor_wps(id[0], id[1]);
+	const unsigned char mask = openipc_spinor_sr1_mask(sr2f, id[0], id[1],
+							   id[2]);
+	unsigned char sr1, sr2 = 0, sr3 = 0;
 	unsigned int reg;
 
 	/*
@@ -1098,8 +1103,10 @@ void fmc100_global_unlock(struct fmc_host *host)
 	/* FMC_STATUS carries more than the flash status byte, so read the
 	 * registers through the plain command path. */
 	sr1 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR);
-	sr2 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR2);
-	sr3 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR3);
+	if (sr2f)
+		sr2 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR2);
+	if (wps)
+		sr3 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR3);
 
 	printf("SPI Nor: SR1=0x%02x SR2=0x%02x SR3=0x%02x\n", sr1, sr2, sr3);
 
@@ -1120,11 +1127,10 @@ void fmc100_global_unlock(struct fmc_host *host)
 					sr3 & ~SPI_NOR_SR3_WPS_MASK);
 	}
 
-	if (sr1 != 0xff && (sr1 & SPI_NOR_SR1_CLEAR_MASK)) {
+	if (sr1 != 0xff && (sr1 & mask)) {
 		printf("SPI Nor: unlocked SR1 0x%02x -> 0x%02x\n", sr1,
-		       sr1 & ~SPI_NOR_SR1_CLEAR_MASK);
-		fmc100_write_status_reg(host, spi, SPI_CMD_WRSR,
-					sr1 & ~SPI_NOR_SR1_CLEAR_MASK);
+		       sr1 & ~mask);
+		fmc100_write_status_reg(host, spi, SPI_CMD_WRSR, sr1 & ~mask);
 	}
 
 	if (sr2 != 0xff && (sr2 & SPI_NOR_SR2_CLEAR_MASK)) {
@@ -1143,9 +1149,11 @@ void fmc100_global_unlock(struct fmc_host *host)
 	 * discarding it. Read the protection back and say so instead.
 	 */
 	sr1 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR);
-	sr2 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR2);
-	sr3 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR3);
-	if ((sr1 != 0xff && (sr1 & SPI_NOR_SR1_WARN_MASK)) ||
+	if (sr2f)
+		sr2 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR2);
+	if (wps)
+		sr3 = spi_general_get_flash_register_raw(spi, SPI_CMD_RDSR3);
+	if ((sr1 != 0xff && (sr1 & mask & SPI_NOR_SR1_WARN_MASK)) ||
 	    (sr2 != 0xff && (sr2 & SPI_NOR_SR2_WARN_MASK)) ||
 	    (sr3 != 0xff && (sr3 & SPI_NOR_SR3_WPS_MASK)))
 		printf("SPI Nor: still protected (SR1=0x%02x SR2=0x%02x"
