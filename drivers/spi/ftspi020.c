@@ -20,6 +20,7 @@
 #include <spi.h>
 #include <spi-mem.h>
 #include <asm/io.h>
+#include <asm/arch/grainmedia.h>
 #include <asm/unaligned.h>
 #include <linux/bitops.h>
 #include <linux/delay.h>
@@ -48,6 +49,7 @@
 #define INTR_CMD_COMPLETE	BIT(0)
 
 #define SPI020_CONTROL_ABORT	BIT(8)
+#define SPI020_CONTROL_DIV	3	/* SCLK = clock / 2, 4, 6 or 8 */
 
 /* FIFO depth in words, fixed by the hardware */
 #define SPI020_FIFO_WORDS	32
@@ -118,6 +120,31 @@ static int ftspi020_write_data(const u8 *buf, unsigned int len)
 	return 0;
 }
 
+/* The controller's clock, as the GM8136 SDK kernel's ftspi020 reads it */
+static unsigned long ftspi020_clk_hz(void)
+{
+	u32 sel = readl(GM_PMU_CLK_SEL);
+	unsigned long hz;
+
+	if (IS_ENABLED(CONFIG_GRAINMEDIA_GM8139))
+		hz = sel & BIT(13) ? gm_pll2_hz() / 4 : gm_pll1_hz() / 2;
+	else
+		hz = sel & BIT(10) ? gm_pll1_hz() : gm_pll2_hz();
+	return hz / ((readl(GM_PMU_SPI020_DIV) & 7) + 1);
+}
+
+static u32 ftspi020_rom_div = SPI020_CONTROL_DIV + 1;
+
+/* Slower than the boot ROM left it, never faster */
+static void ftspi020_set_hz(unsigned int hz)
+{
+	unsigned long div = DIV_ROUND_UP(ftspi020_clk_hz(), hz ?: 1);
+	u32 f = div > 6 ? 3 : div > 4 ? 2 : div > 2 ? 1 : 0;
+
+	clrsetbits_le32(regs + SPI020_CONTROL, SPI020_CONTROL_DIV,
+			max(f, ftspi020_rom_div));
+}
+
 int spi_mem_exec_op(struct spi_slave *slave, const struct spi_mem_op *op)
 {
 	unsigned int len = op->data.nbytes;
@@ -129,6 +156,7 @@ int spi_mem_exec_op(struct spi_slave *slave, const struct spi_mem_op *op)
 	    op->dummy.nbytes > 0xff / 8)
 		return -EOPNOTSUPP;
 
+	ftspi020_set_hz(slave->max_hz);
 	writel(INTR_CMD_COMPLETE, regs + SPI020_INTR_STATUS);
 
 	writel(op->addr.val, regs + SPI020_ADDR);
@@ -181,10 +209,14 @@ struct spi_slave *spi_setup_slave(unsigned int bus, unsigned int cs,
 		return NULL;
 
 	/*
-	 * The clock divider and mode stay as the boot ROM left them, as in
-	 * the SDK U-Boot; completion is polled, not interrupted.
+	 * The mode stays as the boot ROM left it, as in the SDK U-Boot;
+	 * completion is polled, not interrupted.
 	 */
 	slave->mode = mode;
+	slave->max_hz = max_hz;
+	if (ftspi020_rom_div > SPI020_CONTROL_DIV)
+		ftspi020_rom_div = readl(regs + SPI020_CONTROL) &
+				   SPI020_CONTROL_DIV;
 	writel(0, regs + SPI020_INTR_CONTROL);
 
 	return slave;

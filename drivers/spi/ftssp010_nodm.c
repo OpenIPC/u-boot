@@ -48,7 +48,6 @@ struct spi_slave *spi_setup_slave(unsigned int bus, unsigned int cs,
 				  unsigned int max_hz, unsigned int mode)
 {
 	struct spi_slave *slave;
-	unsigned int div, clk = gm_ssp_hz();
 
 	if (bus || cs)
 		return NULL;
@@ -58,13 +57,10 @@ struct spi_slave *spi_setup_slave(unsigned int bus, unsigned int cs,
 
 	setbits_le32(GM_GPIO0_BASE + GM_GPIO_DIR, GM_SPI_CS);
 	ssp_cs(0);
-	/* SCLK = clk / 2 / (div + 1) */
-	div = max_hz ? DIV_ROUND_UP(clk, 2 * max_hz) : 1;
-	div = div ? div - 1 : 0;
+	slave->max_hz = max_hz;
 	writel(CR0_SPI_MASTER | (mode & SPI_CPHA ? CR0_SCLKPH : 0) |
 	       (mode & SPI_CPOL ? CR0_SCLKPO : 0), SSP_CR0);
 	writel(0, SSP_ICR);
-	writel(CR1_SDL(8) | (div & 0xffff), SSP_CR1);
 	return slave;
 }
 
@@ -75,6 +71,12 @@ void spi_free_slave(struct spi_slave *slave)
 
 int spi_claim_bus(struct spi_slave *slave)
 {
+	unsigned int div;
+
+	/* SCLK = clk / 2 / (div + 1) */
+	div = slave->max_hz ? DIV_ROUND_UP(gm_ssp_hz(), 2 * slave->max_hz) : 1;
+	div = div ? div - 1 : 0;
+	writel(CR1_SDL(8) | (div & 0xffff), SSP_CR1);
 	writel(CR2_ENABLE | CR2_TXDOE | CR2_RXFCLR | CR2_TXFCLR, SSP_CR2);
 	return 0;
 }

@@ -37,6 +37,7 @@
 #define GM_PMU_PINMUX2		(GM_PMU_BASE + 0x58)
 #define GM_PMU_PINMUX3		(GM_PMU_BASE + 0x5C)
 #define GM_PMU_PINMUX4		(GM_PMU_BASE + 0x60)
+#define GM_PMU_SPI020_DIV	(GM_PMU_BASE + 0x6C)
 #define GM_PMU_CLK_DIV		(GM_PMU_BASE + 0x70)
 #define GM_PMU_MISC		(GM_PMU_BASE + 0x7C)
 #define GM_PMU_GATE_PHY		(GM_PMU_BASE + 0xAC)	/* 1 = gated */
