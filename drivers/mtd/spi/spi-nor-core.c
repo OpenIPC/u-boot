@@ -35,6 +35,7 @@
 
 #if defined(CONFIG_OPENIPC) && defined(OPENIPC_FLASH_READ_HZ)
 #define OPENIPC_FLASH
+#include <openipc-spinor.h>
 /* The device tree's clock is what the board can take; OpenIPC caps it */
 static void spi_nor_cap_hz(struct spi_nor *nor, u32 hz)
 {
@@ -3784,17 +3785,11 @@ static int spi_nor_octal_dtr_enable(struct spi_nor *nor)
 static void spi_nor_openipc_unlock(struct spi_nor *nor)
 {
 	const u8 mfr = JEDEC_MFR(nor->info), dev = nor->info->id[1];
-	const bool xmc = mfr == 0x20 &&
-			 (dev == 0x40 || dev == 0x41 || dev == 0x50 ||
-			  dev == 0x70);
-	const bool sr2 = mfr == SNOR_MFR_WINBOND || mfr == SNOR_MFR_GIGADEVICE ||
-			 xmc || mfr == 0x5e || mfr == 0x68 ||
-			 mfr == 0x85 || mfr == 0x0b || mfr == 0xa1 ||
-			 mfr == 0xe0 || mfr == 0xba || mfr == 0x54 || mfr == 0xd8 ||
-			 mfr == 0xf8 || mfr == 0xe5;
+	const bool sr2 = openipc_spinor_sr2(mfr, dev);
+	const u8 mask = openipc_spinor_sr1_mask(sr2, mfr, dev, nor->info->id[2]);
 	u8 sr[2], r;
 
-	if (((mfr == SNOR_MFR_WINBOND || xmc) &&
+	if ((openipc_spinor_wps(mfr, dev) &&
 	     !spi_nor_read_reg(nor, 0x15, &r, 1) && r != 0xff && r & BIT(2)) ||
 	    (mfr == SNOR_MFR_MACRONIX &&
 	     !spi_nor_read_reg(nor, 0x2b, &r, 1) && r != 0xff && r & BIT(7)) ||
@@ -3813,11 +3808,11 @@ static void spi_nor_openipc_unlock(struct spi_nor *nor)
 		return;
 	if (sr2 && spi_nor_read_reg(nor, SPINOR_OP_RDCR, &sr[1], 1))
 		return;
-	if (sr2 ? !(sr[0] & 0xfc) && !(sr[1] & 0x41) : !(sr[0] & 0xbc))
+	if (!(sr[0] & mask) && !(sr2 && sr[1] & 0x41))
 		return;
 	printf("SF: write protection (SR %02x %02x), clearing\n", sr[0],
 	       sr2 ? sr[1] : 0);
-	sr[0] &= sr2 ? ~0xfc : ~0xbc;
+	sr[0] &= ~mask;
 	sr[1] &= ~0x41;
 	write_enable(nor);
 	spi_nor_write_reg(nor, SPINOR_OP_WRSR, sr, sr2 ? 2 : 1);
@@ -3831,7 +3826,7 @@ static void spi_nor_openipc_unlock(struct spi_nor *nor)
 	}
 	if (!spi_nor_read_reg(nor, SPINOR_OP_RDSR, sr, 1) &&
 	    (!sr2 || !spi_nor_read_reg(nor, SPINOR_OP_RDCR, &sr[1], 1)) &&
-	    (sr2 ? (sr[0] & 0xfc) || (sr[1] & 0x41) : sr[0] & 0xbc))
+	    ((sr[0] & mask) || (sr2 && sr[1] & 0x41)))
 		printf("SF: write protection still set (SR %02x %02x): WP# held low?\n",
 		       sr[0], sr2 ? sr[1] : 0);
 }
