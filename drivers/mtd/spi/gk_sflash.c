@@ -74,6 +74,17 @@
 #define MFR_GIGADEVICE		0xc8
 #define MFR_WINBOND		0xef
 #define MFR_XMC			0x20
+#define MFR_ZBIT		0x5e
+#define MFR_BOYA		0x68
+#define MFR_PUYA		0x85
+#define MFR_XTX			0x0b
+#define MFR_FUDAN		0xa1
+#define MFR_PARAGON		0xe0
+#define MFR_ZETTA		0xba
+#define MFR_DQ			0x54
+#define MFR_XD			0xd8
+#define MFR_FIDELIX		0xf8
+#define MFR_DOSILICON		0xe5
 #define MFR_MACRONIX		0xc2
 
 /* Macronix: security register, its WPSEL bit, global block unlock */
@@ -117,6 +128,29 @@ static int sf_write_sr(u32 val, unsigned int nbytes)
 	return sf_wait_ready();
 }
 
+static bool sf_sr2_part(u8 mfr, u8 dev)
+{
+	switch (mfr) {
+	case MFR_XMC:
+		return dev == 0x40 || dev == 0x41 || dev == 0x50 || dev == 0x70;
+	case MFR_GIGADEVICE:
+	case MFR_WINBOND:
+	case MFR_ZBIT:
+	case MFR_BOYA:
+	case MFR_PUYA:
+	case MFR_XTX:
+	case MFR_FUDAN:
+	case MFR_PARAGON:
+	case MFR_ZETTA:
+	case MFR_DQ:
+	case MFR_XD:
+	case MFR_FIDELIX:
+	case MFR_DOSILICON:
+		return true;
+	}
+	return false;
+}
+
 /* Clear the block protection a vendor loader may have left set */
 static void sf_unprotect(u32 jedec)
 {
@@ -137,7 +171,7 @@ static void sf_unprotect(u32 jedec)
 		sf_cmd(CMD_MX_GBULK);
 		sf_wait_ready();
 	}
-	if (mfr == MFR_GIGADEVICE || mfr == MFR_WINBOND || mfr == MFR_XMC) {
+	if (sf_sr2_part(mfr, jedec >> 8)) {
 		/* QE lives in SR2, written as WRSR's second byte: keep it */
 		if (sr1 & SR1_BP) {
 			u32 sr2 = sf_reg_read(CMD_RDSR2, 1) & 0xff;
