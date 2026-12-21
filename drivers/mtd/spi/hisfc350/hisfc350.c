@@ -11,6 +11,7 @@
 #include <linux/mtd/mtd.h>
 #include <linux/bug.h>
 #include <linux/errno.h>
+#include <openipc-spinor.h>
 
 #include "spi_ids.h"
 #include "hisfc350.h"
@@ -981,11 +982,8 @@ static void hisfc350_cmd(struct hisfc_spi *spi, u_char cmd, const u_char *buf,
 static void hisfc350_unlock(struct hisfc_spi *spi, const u_char *id)
 {
 	const u_char mfr = id[0], dev = id[1];
-	const int xmc = mfr == 0x20 &&
-			(dev == 0x40 || dev == 0x41 || dev == 0x60 || dev == 0x70);
-	const int sr2 = mfr == 0xef || mfr == 0xc8 || xmc || mfr == 0x5e ||
-			mfr == 0x68 || mfr == 0x85 || mfr == 0x0b || mfr == 0xa1;
-	const u_char mask = sr2 ? 0xfc : 0xbc;
+	const int sr2 = openipc_spinor_sr2(mfr, dev);
+	const u_char mask = openipc_spinor_sr1_mask(sr2, mfr, dev, id[2]);
 	struct hisfc_host *host = spi->host;
 	u_char sr[2], r = 0;
 
@@ -993,7 +991,7 @@ static void hisfc350_unlock(struct hisfc_spi *spi, const u_char *id)
 		    hisfc_read(host, HISFC350_GLOBAL_CONFIG) &
 		    ~HISFC350_GLOBAL_CONFIG_WRITE_PROTECT);
 	spi->driver->wait_ready(spi);
-	if (((mfr == 0xef || xmc) &&
+	if ((openipc_spinor_wps(mfr, dev) &&
 	     (r = spi_general_get_flash_register(spi, SPI_CMD_RDSR3)) != 0xff &&
 	     r & BIT(2)) ||
 	    (mfr == 0xc2 && (r = spi_general_get_flash_register(spi, 0x2b)) != 0xff &&
