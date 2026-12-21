@@ -982,9 +982,12 @@ static void hisfc350_unlock(struct hisfc_spi *spi, const u_char *id)
 {
 	const u_char mfr = id[0], dev = id[1];
 	const int xmc = mfr == 0x20 &&
-			(dev == 0x40 || dev == 0x41 || dev == 0x60 || dev == 0x70);
+			(dev == 0x40 || dev == 0x41 || dev == 0x50 ||
+			 dev == 0x70);
 	const int sr2 = mfr == 0xef || mfr == 0xc8 || xmc || mfr == 0x5e ||
-			mfr == 0x68 || mfr == 0x85 || mfr == 0x0b || mfr == 0xa1;
+			mfr == 0x68 || mfr == 0x85 || mfr == 0x0b || mfr == 0xa1 ||
+			mfr == 0xe0 || mfr == 0xba || mfr == 0x54 || mfr == 0xd8 ||
+			mfr == 0xf8 || mfr == 0xe5;
 	const u_char mask = sr2 ? 0xfc : 0xbc;
 	struct hisfc_host *host = spi->host;
 	u_char sr[2], r = 0;
