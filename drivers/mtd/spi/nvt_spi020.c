@@ -91,6 +91,15 @@
 #define MFR_XMC			0x20
 #define MFR_ZBIT		0x5e
 #define MFR_BOYA		0x68
+#define MFR_PUYA		0x85
+#define MFR_XTX			0x0b
+#define MFR_FUDAN		0xa1
+#define MFR_PARAGON		0xe0
+#define MFR_ZETTA		0xba
+#define MFR_DQ			0x54
+#define MFR_XD			0xd8
+#define MFR_FIDELIX		0xf8
+#define MFR_DOSILICON		0xe5
 
 enum { XFER_NORMAL, XFER_STATUS, XFER_POLL };
 
@@ -235,7 +244,30 @@ static int sf_write_sr(const u8 *sr, unsigned int len)
  * set, and check that it went: a program or erase of a protected block
  * is accepted and dropped, which would pass for success.
  */
-static int sf_unprotect(u8 mfr)
+static bool sf_sr2_part(u8 mfr, u8 dev)
+{
+	switch (mfr) {
+	case MFR_XMC:
+		return dev == 0x40 || dev == 0x41 || dev == 0x50 || dev == 0x70;
+	case MFR_GIGADEVICE:
+	case MFR_WINBOND:
+	case MFR_ZBIT:
+	case MFR_BOYA:
+	case MFR_PUYA:
+	case MFR_XTX:
+	case MFR_FUDAN:
+	case MFR_PARAGON:
+	case MFR_ZETTA:
+	case MFR_DQ:
+	case MFR_XD:
+	case MFR_FIDELIX:
+	case MFR_DOSILICON:
+		return true;
+	}
+	return false;
+}
+
+static int sf_unprotect(const u8 *id)
 {
 	u8 sr[2];
 	u8 bp = SR1_BP_OTHER;
@@ -245,8 +277,7 @@ static int sf_unprotect(u8 mfr)
 		return ret;
 	if (sr[0] == 0xff)
 		return 0;
-	if (mfr == MFR_GIGADEVICE || mfr == MFR_WINBOND || mfr == MFR_XMC ||
-	    mfr == MFR_ZBIT || mfr == MFR_BOYA)
+	if (sf_sr2_part(id[0], id[1]))
 		bp = SR1_BP;
 	if (!(sr[0] & bp))
 		return 0;
@@ -429,7 +460,7 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 			printf("SF: JEDEC %06x: size unknown, taking 8 MiB\n", jedec);
 	}
 	sf.alen = size > SZ_16M ? 4 : 3;
-	sf.protect = sf_unprotect(id[0]) < 0;
+	sf.protect = sf_unprotect(id) < 0;
 
 	memset(flash, 0, sizeof(*flash));
 	flash->name = "nvt-spi020";
