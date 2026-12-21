@@ -3785,10 +3785,13 @@ static void spi_nor_openipc_unlock(struct spi_nor *nor)
 {
 	const u8 mfr = JEDEC_MFR(nor->info), dev = nor->info->id[1];
 	const bool xmc = mfr == 0x20 &&
-			 (dev == 0x40 || dev == 0x41 || dev == 0x60 || dev == 0x70);
+			 (dev == 0x40 || dev == 0x41 || dev == 0x50 ||
+			  dev == 0x70);
 	const bool sr2 = mfr == SNOR_MFR_WINBOND || mfr == SNOR_MFR_GIGADEVICE ||
 			 xmc || mfr == 0x5e || mfr == 0x68 ||
-			 mfr == 0x85 || mfr == 0x0b || mfr == 0xa1;
+			 mfr == 0x85 || mfr == 0x0b || mfr == 0xa1 ||
+			 mfr == 0xe0 || mfr == 0xba || mfr == 0x54 || mfr == 0xd8 ||
+			 mfr == 0xf8 || mfr == 0xe5;
 	u8 sr[2], r;
 
 	if (((mfr == SNOR_MFR_WINBOND || xmc) &&
