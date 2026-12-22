@@ -113,6 +113,10 @@ void hi_gpio_status(void);
 #undef CONFIG_SYS_BOOTCOUNT_ADDR
 #define CONFIG_SYS_BOOTCOUNT_ADDR (CONFIG_SYS_SDRAM_BASE + 0x1f20000)
 
+#if defined(VENDOR_HISILICON) && !defined(OPENIPC_BOOTLIMIT)
+#define OPENIPC_BOOTLIMIT 0
+#endif
+
 
 /* ---------- The shared environment's parameters ---------- */
 
