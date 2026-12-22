@@ -73,6 +73,13 @@ config TARGET_AK3918AV100X
 	help
 	  AnyCloud39AV100: AK3918AV100X, AK3918AV100XP and KM01D, 128 MiB.
 
+config TARGET_AK3918AV130
+	bool "AK3918AV130"
+	select AK39_AV130
+	help
+	  AnyCloud39AV130: AK3918AV130N and AK3918AV130L, 64 MiB, boot header
+	  AKH322LS.
+
 endchoice
 
 config AK39_EV200
@@ -90,6 +97,14 @@ config AK39_AV100
 	  The AK3918AV100 family (AnyCloud39AV100 and AnyCloud39EV300L): a
 	  24 MHz crystal, PLL2 for the peripherals, SPI0 at 0x21100000,
 	  shared pins in 3-bit fields from 0x178, SD on MCI1.
+
+config AK39_AV130
+	bool
+	select AK39_AV100
+	help
+	  The AK3918AV130: the AV100 family's clocks, with an SPI flash
+	  controller at 0x20120000, a FIFO UART, timers at 0x21110000 and the
+	  GMAC at 0x20240000. Its shared-pin fields are packed differently.
 
 config SYS_SOC
 	default "anyka"

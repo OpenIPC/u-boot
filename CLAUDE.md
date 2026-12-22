@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `openipc-anyka` is OpenIPC's U-Boot for Anyka's ARM926EJ-S camera SoCs:
 the AK3918EV200 (Cloud39E), the AK391xEV300 family (AnyCloud39EV300), the
-AK391xEV330 family (AnyCloud V500), the AK3918EV300L (AnyCloud39EV300L)
-and the AK3918AV100 (AnyCloud39AV100). The tree is **mainline U-Boot v2022.10**, the same
+AK391xEV330 family (AnyCloud V500), the AK3918EV300L (AnyCloud39EV300L),
+the AK3918AV100 (AnyCloud39AV100) and the AK3918AV130 (AnyCloud39AV130). The tree is **mainline U-Boot v2022.10**, the same
 release as `openipc-hisilicon`, `openipc-xm` and `openipc-gk710x`, plus:
 
 - the OpenIPC boot layer, carried over from `openipc-xm`, which took it from
@@ -58,8 +58,29 @@ its DDR script, and the DRAM: `ak3918av100` is the AK3918AV100N/P and KM01N,
 field `0x535335` (EV300L `0x535434`).
 
 Siblings not supported yet: the **AK3918EV300W** is the EV300L (its board
-DT includes the EV300L's). The **AK3918AV130** is another generation (SFC
-v2 at `0x21120000`, no GMAC).
+DT includes the EV300L's).
+
+The **AK3918AV130** (`AK39_AV130`, which selects `AK39_AV100`) has the AV100
+family's clocks, GPIO block, watchdog and MCI1 slot, and differs in:
+
+- SPI flash controller v2 at `0x20120000` (`drivers/mtd/spi/ak_sfc.c`, under
+  `ak_sflash.c`), which runs whole commands from register banks;
+- UART v2, with a FIFO and a data register (`serial_ak39v2.c`);
+- timer 0 at `0x21110000` (12 MHz, counts down) in place of the system
+  controller's;
+- the GMAC at `0x20240000` and a MAC_OPCLK with a PLL select (7:6) and two
+  ready bits (31, 30);
+- shared-pin fields one position lower than the AV100's from pad 16 on;
+- GPIO retention at `+0x260` bit 0, the chip id at `+0x3fc` (`0x565735`);
+- the boot header: magic `AKH322LS`, otherwise the AV100's, with a length in
+  units of 0x4000 on the three flashes seen. The script is the 130L SDK's
+  `[64M_Ram_Param1]`, the same on those three.
+
+Its SDK reads address 0 after watchdog, reset and SPI clock writes, to have
+them arrive in order; `ak_write_sync()` does that here. The PHY reset is
+GPIO 24 and the SD power GPIO 98 or 50 on those cameras. No AV130 camera has
+run this U-Boot yet: it is tested in qemu-bench only, whose MAC_OPCLK lacks
+the ready bits ("MAC clock divider not taken" is printed there).
 
 ## Relationship to mainline
 
@@ -72,7 +93,7 @@ git diff --diff-filter=M v2022.10 HEAD         # the mainline files we patched
 
 | Area | Location |
 | --- | --- |
-| SoC: ASIC clock, timer, watchdog reset, DRAM size | `arch/arm/mach-anyka/` (`ARCH_ANYKA`; `TARGET_AK39xx*`, `AK39_EV200/EV300/EV330/AV100`; register map in `include/mach/anyka.h`) |
+| SoC: ASIC clock, timer, watchdog reset, DRAM size | `arch/arm/mach-anyka/` (`ARCH_ANYKA`; `TARGET_AK39xx*`, `AK39_EV200/EV300/EV330/AV100/AV130`; register map in `include/mach/anyka.h`) |
 | Board: Ethernet pins and clocks, `misc_init_r` → `openipc_helper()` | `board/anyka/ak39/` |
 | UART0, non-DM | `drivers/serial/serial_ak39.c` (`AK39_SERIAL`) |
 | SPI NOR on SPI0, non-DM | `drivers/mtd/spi/ak_sflash.c` (`AK_SFLASH`). It provides `spi_flash_probe()` and fills `mtd->_read/_write/_erase`, as `gk_sflash` does on `openipc-gk710x` |
@@ -339,7 +360,7 @@ bash build.sh ak3918ev300   # one or more SoCs (CROSS_COMPILE defaults to arm-li
 
 The emulator is OpenIPC/qemu-bench (formerly qemu-hisilicon), machines
 `ak3918ev200`, `ak3916ev300`, `ak3918ev300`, `ak3919ev300`, `ak3918ev330`,
-`ak3919ev330`, `ak3918ev300l`, `ak3918av100` (`docs/anyka.md` there).
+`ak3919ev330`, `ak3918ev300l`, `ak3918av100`, `ak3918av130` (`docs/anyka.md` there).
 `-M <soc>,flash-file=<image>` does the mask ROM's job (on the EV330
 including loading the first stage), so it boots exactly the flashed bytes.
 
