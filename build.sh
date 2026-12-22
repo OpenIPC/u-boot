@@ -53,7 +53,7 @@ mkdir -p output
 overlay_shared() {
     # The last run's copies go first: if this one fails to bring the files,
     # there are none, not stale ones
-    rm -f common/openipc.c include/openipc.h \
+    rm -f common/openipc.c include/openipc.h include/openipc-spinor.h \
         include/configs/openipc-common.h openipc/common.config
     if [ -n "${OPENIPC_SHARED}" ]; then
         echo "OpenIPC layer: ${OPENIPC_SHARED}"

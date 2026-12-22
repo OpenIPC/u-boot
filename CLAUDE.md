@@ -95,7 +95,10 @@ table. `build.sh` refuses an image that reaches the environment.
   kernel (`arch/arm/mach-rockchip/openipc.c`).
 
 The Orange Pi 5 Plus's boot ROM tries the SPI NOR before the eMMC and
-the card: a loader there wins.
+the card: a loader there wins. This U-Boot has no SPI flash support
+(`openipc/rk3588_config`: no `ROCKCHIP_SFC`, `SPI_FLASH`, SPL SPI load or
+SPI image): no OpenIPC target boots from it, and mainline's SFC stack
+would read it in quad at 100 MHz.
 
 ## Boot logo
 
