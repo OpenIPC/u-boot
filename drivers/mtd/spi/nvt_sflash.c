@@ -157,6 +157,8 @@
 #define SR1_WIP			BIT(0)
 #define SR1_WEL			BIT(1)
 #define SR1_BP			0x7C	/* GigaDevice/Winbond and alikes: BP0-4 */
+#define SR2_CMP			0x40
+#define SR2_CMP_SRP1		0x41
 
 static void fl_addr_cycles(unsigned int row, unsigned int col)
 {
@@ -380,14 +382,17 @@ static int sf_unprotect(const u8 *id)
 
 	if (sr[0] == 0xff)
 		return 0;
-	if (!(sr[0] & bp))
+	/* QE lives in SR2, written as WRSR's second byte: keep it */
+	if (sr2)
+		sr[1] = sf_read_reg(CMD_RDSR2);
+	if (!(sr[0] & bp) && !(sr[1] & SR2_CMP_SRP1))
 		return 0;
 
-	printf("SF: block protection (SR1 %02x), clearing\n", sr[0]);
+	printf("SF: block protection (SR1 %02x SR2 %02x), clearing\n",
+	       sr[0], sr[1]);
 	sr[0] &= ~bp;
+	sr[1] &= ~SR2_CMP_SRP1;
 	if (sr2) {
-		/* QE lives in SR2, written as WRSR's second byte: keep it */
-		sr[1] = sf_read_reg(CMD_RDSR2);
 		ret = sf_write_sr(sr, 2);
 		if (!ret && sf_read_reg(CMD_RDSR) & bp)
 			ret = sf_write_sr(sr, 1);
@@ -395,9 +400,11 @@ static int sf_unprotect(const u8 *id)
 		ret = sf_write_sr(sr, 1);
 	}
 	sr[0] = sf_read_reg(CMD_RDSR);
-	if (ret || sr[0] & bp) {
-		printf("SF: block protection stays (SR1 %02x): writes refused\n",
-		       sr[0]);
+	if (sr2)
+		sr[1] = sf_read_reg(CMD_RDSR2);
+	if (ret || sr[0] & bp || sr[1] & SR2_CMP) {
+		printf("SF: block protection stays (SR1 %02x SR2 %02x): writes refused\n",
+		       sr[0], sr[1]);
 		return -EROFS;
 	}
 	return 0;
