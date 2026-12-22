@@ -3828,6 +3828,8 @@ static void spi_nor_openipc_unlock(struct spi_nor *nor)
 		sr[1] &= ~0x41;
 		spi_nor_openipc_wr(nor, SPINOR_OP_WRSR, sr, sr2 ? 2 : 1);
 		r = sr[1];
+		if (sr2 && spi_nor_openipc_rd(nor, SPINOR_OP_RDSR) & mask)
+			spi_nor_openipc_wr(nor, SPINOR_OP_WRSR, sr, 1);
 		if (sr2 && spi_nor_openipc_rd(nor, SPINOR_OP_RDCR) & 0x41)
 			spi_nor_openipc_wr(nor, 0x31, &r, 1);
 		sr[0] = spi_nor_openipc_rd(nor, SPINOR_OP_RDSR);
