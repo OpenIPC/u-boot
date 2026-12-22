@@ -29,6 +29,7 @@
 #include <linux/delay.h>
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
+#include <openipc-spinor.h>
 
 #define SPI_CON			(AK_SPI0_BASE + 0x00)
 #define SPI_STA			(AK_SPI0_BASE + 0x04)
@@ -72,16 +73,9 @@
 #define SR1_WIP			BIT(0)
 #define SR1_WEL			BIT(1)
 #define SR1_BP			0x7C	/* GigaDevice/Winbond and alikes: BP0-4 */
-#define SR1_BP_OTHER		0x3C	/* BP0-3 */
 
 /* Longer than any erase or program of the parts on these boards */
 #define SF_TIMEOUT_MS		3000
-
-#define MFR_GIGADEVICE		0xc8
-#define MFR_WINBOND		0xef
-#define MFR_XMC			0x20
-#define MFR_ZBIT		0x5e
-#define MFR_BOYA		0x68
 
 /* CON without the direction bits; set at probe */
 static u32 spi_con = CON_EN | CON_MASTER;
@@ -250,24 +244,25 @@ static int sf_write_sr(const u8 *sr, unsigned int len)
 }
 
 /* Clear the block protection a vendor loader may have left set */
-static void sf_unprotect(u8 mfr)
+static void sf_unprotect(const u8 *id)
 {
+	const int sr2 = openipc_spinor_sr2(id[0], id[1]);
+	const u8 bp = openipc_spinor_sr1_mask(sr2, id[0], id[1], id[2]) & SR1_BP;
 	u8 sr[2] = { sf_read_reg(CMD_RDSR) };
 
 	if (sr[0] == 0xff)
 		return;
-	if (mfr == MFR_GIGADEVICE || mfr == MFR_WINBOND || mfr == MFR_XMC ||
-	    mfr == MFR_ZBIT || mfr == MFR_BOYA) {
+	if (sr2) {
 		/* QE lives in SR2, written as WRSR's second byte: keep it */
-		if (sr[0] & SR1_BP) {
+		if (sr[0] & bp) {
 			printf("SF: block protection (SR1 %02x), clearing\n", sr[0]);
-			sr[0] &= ~SR1_BP;
+			sr[0] &= ~bp;
 			sr[1] = sf_read_reg(CMD_RDSR2);
 			sf_write_sr(sr, 2);
 		}
-	} else if (sr[0] & SR1_BP_OTHER) {
+	} else if (sr[0] & bp) {
 		printf("SF: block protection (SR1 %02x), clearing\n", sr[0]);
-		sr[0] &= ~SR1_BP_OTHER;
+		sr[0] &= ~bp;
 		sf_write_sr(sr, 1);
 	}
 }
@@ -446,7 +441,7 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	/* The last ID byte is log2 of the size on the parts these boards carry */
 	size = id[2] >= 0x14 && id[2] <= 0x18 ? 1 << id[2] : SZ_8M;
 
-	sf_unprotect(id[0]);
+	sf_unprotect(id);
 
 	memset(flash, 0, sizeof(*flash));
 	flash->name = "ak-sflash";
