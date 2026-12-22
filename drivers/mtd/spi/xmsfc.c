@@ -49,6 +49,7 @@
 
 #define SR1_WIP			BIT(0)
 #define SR1_BP			0x7C	/* Winbond-style: BP0-2, TB, SEC */
+#define SR2_CMP_SRP1		0x41
 #define SR3_WPS			BIT(2)
 
 #define OP_DONE(op)		BIT((op) - 1)
@@ -302,7 +303,7 @@ static void xmsfc_unprotect(u32 jedec)
 	const bool sr2_qe = openipc_spinor_sr2(mfr, dev);
 	const bool wps = openipc_spinor_wps(mfr, dev);
 	const u32 bp = openipc_spinor_sr1_mask(sr2_qe, mfr, dev, jedec) & SR1_BP;
-	u32 sr1, sr2, sr3;
+	u32 sr1, sr2 = 0, sr3;
 
 	if (wps) {
 		sr3 = xmsfc_read_reg(CMD_RDSR3, 1) & 0xff;
@@ -317,16 +318,16 @@ static void xmsfc_unprotect(u32 jedec)
 	sr1 = xmsfc_read_reg(CMD_RDSR, 1) & 0xff;
 	if (sr1 == 0xff)
 		return;
-	if (sr2_qe && (sr1 & bp)) {
+	if (sr2_qe)
 		sr2 = xmsfc_read_reg(CMD_RDSR2, 1) & 0xff;
-		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-		xmsfc_write_reg(CMD_WRSR, sr2 << 8 | (sr1 & ~bp), 2);
-		if (xmsfc_read_reg(CMD_RDSR, 1) & bp)
-			xmsfc_write_reg(CMD_WRSR, sr1 & ~bp, 1);
-	} else if (!sr2_qe && (sr1 & bp)) {
-		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-		xmsfc_write_reg(CMD_WRSR, sr1 & ~bp, 1);
-	}
+	if (!(sr1 & bp) && !(sr2 & SR2_CMP_SRP1))
+		return;
+	printf("SF: block protection (SR1 %02x SR2 %02x), clearing\n", sr1, sr2);
+	sr1 &= ~bp;
+	sr2 &= ~SR2_CMP_SRP1;
+	xmsfc_write_reg(CMD_WRSR, sr2 << 8 | sr1, sr2_qe ? 2 : 1);
+	if (sr2_qe && (xmsfc_read_reg(CMD_RDSR, 1) & bp))
+		xmsfc_write_reg(CMD_WRSR, sr1, 1);
 }
 
 /* Before the first erase or program, when the probe left protection alone */
