@@ -67,6 +67,7 @@
 
 #define SR1_WIP			BIT(0)
 #define SR1_BP			0x7C	/* GigaDevice/Winbond: BP0-4 */
+#define SR2_CMP_SRP1		0x41
 
 /* Longer than any erase or program of the parts on these boards */
 #define SF_TIMEOUT_MS		3000
@@ -138,11 +139,12 @@ static void sf_unprotect(u32 jedec)
 	}
 	if (sr2) {
 		/* QE lives in SR2, written as WRSR's second byte: keep it */
-		if (sr1 & bp) {
-			u32 sr2 = sf_reg_read(CMD_RDSR2, 1) & 0xff;
+		u32 sr2 = sf_reg_read(CMD_RDSR2, 1) & 0xff;
 
-			printf("SF: block protection (SR1 %02x), clearing\n", sr1);
-			sf_write_sr((sr1 & ~bp) << 8 | sr2, 2);
+		if ((sr1 & bp) || (sr2 & SR2_CMP_SRP1)) {
+			printf("SF: block protection (SR1 %02x SR2 %02x), clearing\n",
+			       sr1, sr2);
+			sf_write_sr((sr1 & ~bp) << 8 | (sr2 & ~SR2_CMP_SRP1), 2);
 			if (sf_reg_read(CMD_RDSR, 1) & bp)
 				sf_write_sr(sr1 & ~bp, 1);
 		}
