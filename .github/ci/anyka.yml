@@ -11,9 +11,10 @@ build:
     - { soc: ak3918ev300l, files: "output/u-boot-ak3918ev300l-*.bin" }
     - { soc: ak3918av100, files: "output/u-boot-ak3918av100-*.bin" }
     - { soc: ak3918av100x, files: "output/u-boot-ak3918av100x-*.bin" }
+    - { soc: ak3918av130, files: "output/u-boot-ak3918av130-*.bin" }
     - { soc: ak3918ev330, files: "output/u-boot-ak3918ev330-*.bin" }
     - { soc: ak3919ev330, files: "output/u-boot-ak3919ev330-*.bin" }
     - { soc: ak3918ev331, files: "output/u-boot-ak3918ev331-*.bin" }
 
 smoke:
-  soc: [ak3918ev200, ak3916ev300, ak3918ev300, ak3919ev300, ak3918ev300l, ak3918av100, ak3918av100x, ak3918ev330, ak3919ev330, ak3918ev331]
+  soc: [ak3918ev200, ak3916ev300, ak3918ev300, ak3919ev300, ak3918ev300l, ak3918av100, ak3918av100x, ak3918av130, ak3918ev330, ak3919ev330, ak3918ev331]
