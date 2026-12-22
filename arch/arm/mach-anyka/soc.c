@@ -134,9 +134,38 @@ static int ak_soc_init(void)
 int arch_cpu_init(void)
 {
 	writel(AK_WDT_CFG2_KEY, AK_SYS_WDT_CFG2);
+	ak_write_sync();
+#ifdef CONFIG_AK39_AV130
+	writel(0, AK_SYS_CLK_GATE);
+	writel(0, AK_SYS_SOFT_RST);
+	ak_write_sync();
+#endif
 	return ak_soc_init();
 }
 
+#ifdef CONFIG_AK39_AV130
+int timer_init(void)
+{
+	writel(0, AK_AV130_TIMER_CTRL);
+	writel(0, AK_AV130_TIMER_INT_EN);
+	writel(1, AK_AV130_TIMER_DIV);
+	writel(0xffffffff, AK_AV130_TIMER_LOAD);
+	writel(AK_AV130_TIMER_EN | AK_AV130_TIMER_RELOAD, AK_AV130_TIMER_CTRL);
+	gd->timebase_h = 0;
+	gd->timebase_l = 0;
+	return 0;
+}
+
+unsigned long notrace timer_read_counter(void)
+{
+	return ~readl(AK_AV130_TIMER_VALUE);
+}
+
+void board_quiesce_devices(void)
+{
+	writel(0, AK_AV130_TIMER_CTRL);
+}
+#else
 /*
  * Timer 1, free running from 0xffffffff at the crystal rate. The count is
  * read back through CTRL1 while READ_SEL is set.
@@ -173,6 +202,7 @@ void board_quiesce_devices(void)
 {
 	writel(0, AK_SYS_TIMER1_CTRL2);
 }
+#endif
 
 /*
  * The watchdog, armed the way the vendor U-Boots do it: an 8 s count,
@@ -183,8 +213,11 @@ void board_quiesce_devices(void)
 static void ak_wdt_arm(u32 count)
 {
 	writel(AK_WDT_CFG1_KEY | count, AK_SYS_WDT_CFG1);
+	ak_write_sync();
 	writel(AK_WDT_CFG2_KEY | AK_WDT_EN, AK_SYS_WDT_CFG2);
+	ak_write_sync();
 	writel(AK_WDT_CFG2_KEY | AK_WDT_EN | AK_WDT_FEED, AK_SYS_WDT_CFG2);
+	ak_write_sync();
 }
 
 void reset_cpu(void)

@@ -152,6 +152,11 @@ drop:
 #define AK_SYS_MAC_OPCLK	(AK_SYSCTRL_BASE + 0x18)
 #define AK_MAC_OPCLK_EN		BIT(8)
 #define AK_MAC_OPCLK_APPLY	BIT(9)
+/* AV130: the PLL in 7:6 (1 = PLL2), ready bits for it and for the divider */
+#define AK_MAC_OPCLK_PLL_MASK	(0x3 << 6)
+#define AK_MAC_OPCLK_PLL2	(0x1 << 6)
+#define AK_MAC_OPCLK_SRC_READY	BIT(31)
+#define AK_MAC_OPCLK_READY	BIT(30)
 #define AK_MAC_SPEED_100	BIT(23)		/* in +0x14 */
 #define AK_RST_MAC		BIT(13)
 
@@ -159,7 +164,11 @@ drop:
 static const struct {
 	u8 gpio, cfg, shift;
 } ak_gpio_pads[] = {
+#ifdef CONFIG_AK39_AV130
+	{ 24, 2, 12 }, { 57, 5, 21 },
+#else
 	{ 24, 2, 18 }, { 29, 3, 3 }, { 71, 8, 27 },
+#endif
 };
 
 static void ak_gpio_mux(uint gpio)
@@ -208,10 +217,47 @@ static void ak_phy_reset(void)
 	mdelay(200);
 }
 
+#ifdef CONFIG_AK39_AV130
+static int ak_mac_wait(u32 ready)
+{
+	int spins = 1000000;
+
+	while (!(readl(AK_SYS_MAC_OPCLK) & ready))
+		if (!--spins)
+			return -ETIMEDOUT;
+	return 0;
+}
+
+static int ak_mac_clock(uint div)
+{
+	int ret;
+
+	clrsetbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_PLL_MASK | 0x3f,
+			AK_MAC_OPCLK_PLL2 | div);
+	ret = ak_mac_wait(AK_MAC_OPCLK_SRC_READY);
+	setbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_APPLY);
+	ret |= ak_mac_wait(AK_MAC_OPCLK_READY);
+	setbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_EN);
+	return ret;
+}
+#else
+static int ak_mac_clock(uint div)
+{
+	int spins = 1000000;
+
+	clrbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_APPLY);
+	setbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_EN);
+	clrsetbits_le32(AK_SYS_MAC_OPCLK, 0x3f, div);
+	setbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_APPLY);
+	while ((readl(AK_SYS_MAC_OPCLK) & AK_MAC_OPCLK_APPLY) && --spins)
+		;
+	return spins ? 0 : -ETIMEDOUT;
+}
+#endif
+
 static void ak_eth_init(void)
 {
 	uint div = DIV_ROUND_UP(ak_pll2_clk(), 50000000) - 1;
-	int spins = 1000000;
 
 	clrsetbits_le32(AK_SYS_SHAREPIN_CFG(0), AK_MAC_PINS0_CLR, AK_MAC_PINS0);
 	clrsetbits_le32(AK_SYS_SHAREPIN_CFG(1), AK_MAC_PINS1_CLR, AK_MAC_PINS1);
@@ -229,13 +275,7 @@ static void ak_eth_init(void)
 
 	/* 100 Mbit/s, the 50 MHz RMII clock, the MAC's bus clock */
 	setbits_le32(AK_SYS_MAC_CLK, AK_MAC_SPEED_100);
-	clrbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_APPLY);
-	setbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_EN);
-	clrsetbits_le32(AK_SYS_MAC_OPCLK, 0x3f, min(div, 0x3fU));
-	setbits_le32(AK_SYS_MAC_OPCLK, AK_MAC_OPCLK_APPLY);
-	while ((readl(AK_SYS_MAC_OPCLK) & AK_MAC_OPCLK_APPLY) && --spins)
-		;
-	if (!spins)
+	if (ak_mac_clock(min(div, 0x3fU)))
 		printf("ETH:   MAC clock divider not taken\n");
 	clrbits_le32(AK_SYS_CLK_GATE, AK_CLK_MAC);
 	/*

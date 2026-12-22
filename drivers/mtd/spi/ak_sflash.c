@@ -31,6 +31,7 @@
 #include <linux/sizes.h>
 #include <openipc-spinor.h>
 
+#ifndef CONFIG_AK39_AV130
 #define SPI_CON			(AK_SPI0_BASE + 0x00)
 #define SPI_STA			(AK_SPI0_BASE + 0x04)
 #define SPI_INT			(AK_SPI0_BASE + 0x08)
@@ -57,6 +58,7 @@
 #define SPI_CHUNK		0x2000
 /* Polls of STA before a transfer is given up */
 #define SPI_SPINS		10000000
+#endif
 
 #define SZ_PAGE			256
 #define SZ_SECTOR		SZ_64K
@@ -72,11 +74,13 @@
 
 #define SR1_WIP			BIT(0)
 #define SR1_WEL			BIT(1)
+#define SR2_CMP_SRP1		0x41
 #define SR1_BP			0x7C	/* GigaDevice/Winbond and alikes: BP0-4 */
 
 /* Longer than any erase or program of the parts on these boards */
 #define SF_TIMEOUT_MS		3000
 
+#ifndef CONFIG_AK39_AV130
 /* CON without the direction bits; set at probe */
 static u32 spi_con = CON_EN | CON_MASTER;
 
@@ -194,6 +198,9 @@ static int sf_cmd(u8 op, int addr, const u8 *out, u8 *in, unsigned int len)
 	spi_select(false);
 	return ret;
 }
+#else
+#define sf_cmd	ak_sfc_cmd
+#endif
 
 static u8 sf_read_reg(u8 op)
 {
@@ -252,21 +259,18 @@ static void sf_unprotect(const u8 *id)
 
 	if (sr[0] == 0xff)
 		return;
-	if (sr2) {
-		/* QE lives in SR2, written as WRSR's second byte: keep it */
-		if (sr[0] & bp) {
-			printf("SF: block protection (SR1 %02x), clearing\n", sr[0]);
-			sr[0] &= ~bp;
-			sr[1] = sf_read_reg(CMD_RDSR2);
-			sf_write_sr(sr, 2);
-			if (sf_read_reg(CMD_RDSR) & bp)
-				sf_write_sr(sr, 1);
-		}
-	} else if (sr[0] & bp) {
-		printf("SF: block protection (SR1 %02x), clearing\n", sr[0]);
-		sr[0] &= ~bp;
+	/* QE lives in SR2, written as WRSR's second byte: keep it */
+	if (sr2)
+		sr[1] = sf_read_reg(CMD_RDSR2);
+	if (!(sr[0] & bp) && !(sr[1] & SR2_CMP_SRP1))
+		return;
+	printf("SF: block protection (SR1 %02x SR2 %02x), clearing\n",
+	       sr[0], sr[1]);
+	sr[0] &= ~bp;
+	sr[1] &= ~SR2_CMP_SRP1;
+	sf_write_sr(sr, sr2 ? 2 : 1);
+	if (sr2 && (sf_read_reg(CMD_RDSR) & bp))
 		sf_write_sr(sr, 1);
-	}
 }
 
 static int ak_sf_read(struct mtd_info *mtd, loff_t from, size_t len,
@@ -352,7 +356,9 @@ static int ak_sf_erase(struct mtd_info *mtd, struct erase_info *instr)
 #define SPI0_SHAREPIN3		(0x3 | 0x1f << 9)
 #endif
 
-#ifdef CONFIG_AK39_AV100
+#if defined(CONFIG_AK39_AV130)
+#define spi_hw_init	ak_sfc_init
+#elif defined(CONFIG_AK39_AV100)
 /*
  * AV100 family, after the SDK's ak_spi.c: the controller is the same, at
  * 0x21100000, but its clock is SYSCTRL +0x0c's divider of PLL2, changed
@@ -428,8 +434,10 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 
 	if (spi_hw_init())
 		return NULL;
+#ifndef CONFIG_AK39_AV130
 	spi_select(false);
 	writel(0, SPI_INT);
+#endif
 
 	if (sf_cmd(CMD_RDID, -1, NULL, id, 3)) {
 		printf("SF: SPI0 does not answer\n");

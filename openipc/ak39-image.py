@@ -2,25 +2,26 @@
 # SPDX-License-Identifier: GPL-2.0+
 """Put the Anyka AK39 boot ROM's header in front of u-boot.bin.
 
-  ak39-image.py ev200|ev300|ev300l|av100 <script.rvs> <u-boot.bin> <text_base> <out>
+  ak39-image.py ev200|ev300|ev300l|av100|av130 <script.rvs> <u-boot.bin> <text_base> <out>
   ak39-image.py ev330 <boot.bin> <u-boot.bin> <text_base> <out>
 
-EV200, EV300, EV300L and AV100: the ROM reads the 512-byte header at flash
+EV200, EV300, EV300L, AV100 and AV130: the ROM reads the 512-byte header at flash
 offset 0, replays its register script (PLLs, DDR controller), copies the
 payload that follows the header to the load address and starts it there.
 
   +0x000  ARM branch to the payload, for a ROM that enters at the header
   +0x004  magic: AKSH_240 (EV200), ANYKA_H3 (EV300), AK_H322L (EV300L),
-          ANYKA322 (AV100)
+          ANYKA322 (AV100), AKH322LS (AV130)
   +0x00c  payload length
-  +0x010  EV300L, AV100: 5 (the SDK's "spi divide")
-  +0x018  EV300L, AV100: 1 (the SDK's "single read mode")
+  +0x010  EV300L, AV100, AV130: 5 (the SDK's "spi divide")
+  +0x018  EV300L, AV100, AV130: 1 (the SDK's "single read mode")
   +0x01c  6, as in every header seen ("use outside RAM"; the AV100 SDK's
           ak_secureboot writes 0x84000000 into its signed images)
   +0x020  load address
-  +0x024  EV300L, AV100: 1 (the SDK's "use CPU mode", not DMA)
+  +0x024  EV300L, AV100, AV130: 1 (the SDK's "use CPU mode", not DMA)
   +0x02c  {address, value} pairs; 0x66668888 = delay, 0x66668881 = poll
-          {address, value}, 0x88888888 = end
+          {address, value}, 0x66668880 = an operation with {address, value}
+          that the AV130's script ends with, 0x88888888 = end
   +0x18c  SPIP: the SPI NOR descriptor (JEDEC ID, size, page, erase size);
           just the tag on the EV300L flash seen and in the AV100 SDK's
           vectors.S
@@ -49,7 +50,7 @@ HEADER_LEN = 0x200
 SCRIPT_OFF, SCRIPT_END = 0x2C, 0x18C
 SPIP_OFF = 0x18C
 
-DELAY, POLL, END = 0x66668888, 0x66668881, 0x88888888
+DELAY, POLL, OP80, END = 0x66668888, 0x66668881, 0x66668880, 0x88888888
 
 # EV330: where U-Boot goes in flash, and how much of it the first stage loads
 EV330_PREFIX = 0x1200
@@ -67,18 +68,25 @@ FAMILY = {
     "ev300l": (b"AK_H322L", b"SPIP"),
     # The AV100 SDK's vectors.S: the tag, nothing after it
     "av100": (b"ANYKA322", b"SPIP"),
+    "av130": (b"AKH322LS", b"SPIP"),
 }
 
 # Header words other than length and load address, by family
 EXTRA = {
     "ev300l": {0x10: 5, 0x18: 1, 0x24: 1},
     "av100": {0x10: 5, 0x18: 1, 0x24: 1},
+    "av130": {0x10: 5, 0x18: 1, 0x24: 1},
 }
 
 # Where U-Boot starts in flash, if not right after the header. The ROM
 # copies from HEADER_LEN on, whatever lies between.
 PAYLOAD_OFF = {
     "av100": 0x600,
+    "av130": 0x600,
+}
+
+LENGTH_UNIT = {
+    "av130": 0x4000,
 }
 
 
@@ -93,8 +101,9 @@ def script(path):
             last = int(words[1], 0) if len(words) > 1 else END
             out += struct.pack("<II", END, last)
             break
-        if words[0] == "poll":
-            out += struct.pack("<III", POLL, int(words[1], 0),
+        if words[0] in ("poll", "op80"):
+            op = POLL if words[0] == "poll" else OP80
+            out += struct.pack("<III", op, int(words[1], 0),
                                int(words[2], 0))
             continue
         if words[0] == "raw":
@@ -136,7 +145,9 @@ def main():
         struct.pack_into("<I", hdr, 0x00, 0xEA000000 | (start - 8) >> 2)
         hdr[0x04:0x0C] = magic
         gap = start - HEADER_LEN
-        struct.pack_into("<I", hdr, 0x0C, gap + len(uboot))
+        length = gap + len(uboot)
+        length += -length % LENGTH_UNIT.get(family, 1)
+        struct.pack_into("<I", hdr, 0x0C, length)
         struct.pack_into("<I", hdr, 0x1C, 6)
         struct.pack_into("<I", hdr, 0x20, text - gap)
         for off, val in EXTRA.get(family, {}).items():
