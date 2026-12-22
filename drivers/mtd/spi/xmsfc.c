@@ -321,6 +321,8 @@ static void xmsfc_unprotect(u32 jedec)
 		sr2 = xmsfc_read_reg(CMD_RDSR2, 1) & 0xff;
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
 		xmsfc_write_reg(CMD_WRSR, sr2 << 8 | (sr1 & ~bp), 2);
+		if (xmsfc_read_reg(CMD_RDSR, 1) & bp)
+			xmsfc_write_reg(CMD_WRSR, sr1 & ~bp, 1);
 	} else if (!sr2_qe && (sr1 & bp)) {
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
 		xmsfc_write_reg(CMD_WRSR, sr1 & ~bp, 1);
