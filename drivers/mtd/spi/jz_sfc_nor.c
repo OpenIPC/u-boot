@@ -557,6 +557,12 @@ static void sfc_unlock(u32 id)
 	r = sr[1];
 	sr[0] = sfc_read_reg(CMD_RDSR);
 	sr[1] = sr2 ? sfc_read_reg(0x35) : 0;
+	if (sr2 && sr[0] & mask) {
+		sr[0] &= ~mask;
+		sfc_write_reg(CMD_WRSR, sr, 1);
+		sr[0] = sfc_read_reg(CMD_RDSR);
+		sr[1] = sfc_read_reg(0x35);
+	}
 	if (sr[1] & 0x41) {
 		sfc_write_reg(0x31, &r, 1);
 		sr[1] = sfc_read_reg(0x35);
