@@ -259,6 +259,8 @@ static void sf_unprotect(const u8 *id)
 			sr[0] &= ~bp;
 			sr[1] = sf_read_reg(CMD_RDSR2);
 			sf_write_sr(sr, 2);
+			if (sf_read_reg(CMD_RDSR) & bp)
+				sf_write_sr(sr, 1);
 		}
 	} else if (sr[0] & bp) {
 		printf("SF: block protection (SR1 %02x), clearing\n", sr[0]);
