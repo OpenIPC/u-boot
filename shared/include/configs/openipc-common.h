@@ -183,7 +183,8 @@
 	"extras dtoverlay upgrade sensor* wlan* wifipdn vtun wg_* ssh_key netmode " \
 	"netaddr_fallback zram sdio_* sd_cd_gpio sd_power_gpio gpio_mmc gpio_motors " \
 	"pinmux motor_params ad_* xmispd vo_intf ptz_* resolution sdktype " \
-	"osmem_default devid manufacturer debug showlogo"
+	"osmem_default devid manufacturer debug showlogo " \
+	"nogmac_auto mdio_intf phy_addr use_mdio gpiomap phytype phyreset mma_size"
 #endif
 
 /*
