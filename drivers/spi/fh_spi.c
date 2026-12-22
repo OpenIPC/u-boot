@@ -83,7 +83,7 @@ static void fh_spi_hw_init(struct fh_spi_slave *fs)
 	writel(ctrlr0, fs->regs + SSI_CTRLR0);
 	/* SCLK = ssi_clk / BAUDR, BAUDR even and at least 2 */
 	div = DIV_ROUND_UP(FH_SPI0_CLK, fs->slave.max_hz ?: 1);
-	writel(max((div + 1) & ~1, 2U), fs->regs + SSI_BAUDR);
+	writel(clamp((div + 1) & ~1, 2U, 0xfffeU), fs->regs + SSI_BAUDR);
 	writel(0, fs->regs + SSI_IMR);
 	writel(0, fs->regs + SSI_DMACR);
 	writel(0, fs->regs + SSI_SER);
