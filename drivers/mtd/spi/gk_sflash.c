@@ -143,6 +143,8 @@ static void sf_unprotect(u32 jedec)
 
 			printf("SF: block protection (SR1 %02x), clearing\n", sr1);
 			sf_write_sr((sr1 & ~bp) << 8 | sr2, 2);
+			if (sf_reg_read(CMD_RDSR, 1) & bp)
+				sf_write_sr(sr1 & ~bp, 1);
 		}
 	} else if (sr1 & bp) {
 		printf("SF: block protection (SR1 %02x), clearing\n", sr1);
