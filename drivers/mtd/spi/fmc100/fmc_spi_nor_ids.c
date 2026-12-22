@@ -2549,6 +2549,10 @@ static int chip_spi_init(struct mtd_info_ex *mtd,
 
 	fmc_init_print(spi);
 	mtd_data_set(mtd, spiinfo, spi);
+	if (!mtd->numchips) {
+		memcpy(mtd->ids, ids, 3);
+		mtd->id_length = max_t(uint32_t, mtd->id_length, 3);
+	}
 
 	return ret;
 }
