@@ -8,7 +8,7 @@
 static inline int openipc_spinor_xmc_sr2(u8 mfr, u8 dev)
 {
 	return mfr == 0x20 &&
-	       (dev == 0x40 || dev == 0x41 || dev == 0x50 || dev == 0x70);
+	       (dev == 0x40 || dev == 0x41 || dev == 0x50);
 }
 
 static inline int openipc_spinor_sr2(u8 mfr, u8 dev)
