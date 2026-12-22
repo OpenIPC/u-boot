@@ -76,6 +76,14 @@
 #define ST_RXACTIVE		BIT(11)
 #define ST_FIFOFULL		BIT(12)
 #define ST_FIFOEMPTY		BIT(13)
+#ifdef CONFIG_AK39_AV130
+/* The command path is idle again, some clocks after RESPEND or CMDSENT */
+#define ST_RESPEND_DLY		BIT(26)
+#define ST_CMDSENT_DLY		BIT(27)
+#else
+#define ST_RESPEND_DLY		0
+#define ST_CMDSENT_DLY		0
+#endif
 #define ST_CMD_ERR		(ST_RESPCRCFAIL | ST_RESPTIMEOUT)
 #define ST_DATA_ERR		(ST_DATACRCFAIL | ST_DATATIMEOUT)
 
@@ -171,9 +179,17 @@ static int mci_power_gpio = -1;
 
 static void ak_mci_power_cycle(uint gpio)
 {
+#ifdef CONFIG_AK39_AV130
+	/* Both pads are GPIOs as function 0 */
+	if (gpio == 50)
+		clrbits_le32(AK_SYS_SHAREPIN_CFG(5), 0x7);
+	if (gpio == 98)
+		clrbits_le32(AK_SYS_SHAREPIN_CFG(9), 0x7 << 24);
+#else
 	if (gpio == 98)
 		clrsetbits_le32(AK_SYS_SHAREPIN_CFG(8), AK_AV100_PAD98_CLR,
 				AK_AV100_PAD98_GPIO);
+#endif
 	setbits_le32(AK_GPIO_DIR(gpio), BIT(gpio % 32));
 	setbits_le32(AK_GPIO_OUT(gpio), BIT(gpio % 32));
 	mdelay(100);
@@ -237,12 +253,20 @@ static void ak_mci_host_init(void)
 	ak_mci_pins();
 	clrbits_le32(AK_SYS_CLK_GATE, AK_CLK_MCI);
 	setbits_le32(AK_SYS_SOFT_RST, AK_RST_MCI);
+	ak_write_sync();
 	clrbits_le32(AK_SYS_SOFT_RST, AK_RST_MCI);
+	ak_write_sync();
 	writel(0, MCI_COMMAND);
 	writel(0, MCI_DATACTRL);
 	readl(MCI_STATUS);
 	ak_mci_set_clock(mci_clock);
 	mdelay(10);
+}
+
+static void ak_mci_settle(u32 status, u32 bit)
+{
+	if (bit && !(status & bit))
+		readl_poll_timeout(MCI_STATUS, status, status & bit, 1000);
 }
 
 static int ak_mci_cmd(uint opcode, uint resp_type, uint arg, bool with_data)
@@ -264,9 +288,14 @@ static int ak_mci_cmd(uint opcode, uint resp_type, uint arg, bool with_data)
 	writel(arg, MCI_ARGUMENT);
 	writel(ccon, MCI_COMMAND);
 
-	if (!(resp_type & MMC_RSP_PRESENT))
-		return readl_poll_timeout(MCI_STATUS, status,
-					  status & ST_CMDSENT, MCI_POLL_US);
+	if (!(resp_type & MMC_RSP_PRESENT)) {
+		int ret = readl_poll_timeout(MCI_STATUS, status,
+					     status & ST_CMDSENT, MCI_POLL_US);
+
+		if (!ret)
+			ak_mci_settle(status, ST_CMDSENT_DLY);
+		return ret;
+	}
 
 	if (readl_poll_timeout(MCI_STATUS, status,
 			       status & (ST_RESPEND | ST_CMD_ERR), MCI_POLL_US))
@@ -275,6 +304,7 @@ static int ak_mci_cmd(uint opcode, uint resp_type, uint arg, bool with_data)
 		return -ETIMEDOUT;
 	if (status & ST_RESPCRCFAIL)
 		return -EILSEQ;
+	ak_mci_settle(status, ST_RESPEND_DLY);
 	return 0;
 }
 
