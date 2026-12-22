@@ -46,6 +46,26 @@ erase; neither, and the probe fails. Its read width is decided as for
 any other part. `spi-nor-tiny.c` (an SPL that loads from NOR) takes any ID, sized
 by the capacity byte up to 16 MiB. The same change is on openipc-rockchip.
 
+## Flash clock, read width and write protection
+
+`drivers/mtd/spi/spi-nor-core.c`, with the shared layer's
+`OPENIPC_FLASH_READ_HZ` (50 MHz), `OPENIPC_FLASH_WRITE_HZ` (25 MHz) and
+`OPENIPC_FLASH_WIDTH` (1): reads use FAST READ (0x0B) where the controller
+can, plain READ at most 33 MHz, everything else the write clock, one data
+line; the clock the probe was given (device tree or `sf probe`) stays the
+ceiling. At probe `spi_nor_openipc_unlock()` clears write protection by
+the shared rule (`include/openipc-spinor.h`, OpenIPC/u-boot#403): 0x98
+and SR3 WPS where the part has them, SR1 SRP0/SEC/TB/BP, SR2 CMP/SRP1 (with
+0x31 when the two-byte WRSR leaves them), QE kept, and a warning when any
+stays set (WP# held low). The code is openipc-rockchip's.
+
+GM813x: `ftspi020` sets its divider (2, 4, 6 or 8 of the controller
+clock, read from the PMU as the GM8136 SDK kernel does) from the asked
+clock before each command, rounding down in frequency; at 8 it cannot go
+slower. GM8126: `ftssp010_nodm` sets its divider at each claim. No room
+for rockchip's `SF: Detected` suffix: it is left out, as on
+openipc-fullhan.
+
 ## Targets
 
 One die, a Faraday FA626TE (ARMv5TE; U-Boot builds it as ARM926EJ-S), in
