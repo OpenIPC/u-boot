@@ -389,6 +389,8 @@ static int sf_unprotect(const u8 *id)
 		/* QE lives in SR2, written as WRSR's second byte: keep it */
 		sr[1] = sf_read_reg(CMD_RDSR2);
 		ret = sf_write_sr(sr, 2);
+		if (!ret && sf_read_reg(CMD_RDSR) & bp)
+			ret = sf_write_sr(sr, 1);
 	} else {
 		ret = sf_write_sr(sr, 1);
 	}
