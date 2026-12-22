@@ -46,6 +46,23 @@ by the capacity byte up to 16 MiB. The same change is on openipc-rockchip.
 The V200/V210 builds leave SFDP off (no room): there an unknown part is
 sized by its capacity byte only.
 
+## Flash clock, read width and write protection
+
+`drivers/mtd/spi/spi-nor-core.c`, with the shared layer's
+`OPENIPC_FLASH_READ_HZ` (50 MHz), `OPENIPC_FLASH_WRITE_HZ` (25 MHz) and
+`OPENIPC_FLASH_WIDTH` (1): reads use FAST READ (0x0B) where the controller
+can, plain READ at most 33 MHz, everything else the write clock, one data
+line; the clock the probe was given (device tree or `sf probe`) stays the
+ceiling. At probe `spi_nor_openipc_unlock()` clears write protection by
+the shared rule (`include/openipc-spinor.h`, OpenIPC/u-boot#403): 0x98
+and SR3 WPS where the part has them, SR1 SRP0/SEC/TB/BP, SR2 CMP/SRP1 (with
+0x31 when the two-byte WRSR leaves them), QE kept, and a warning when any
+stays set (WP# held low). The code is openipc-rockchip's.
+
+`fh_spi` sets BAUDR from the slave's clock at every claim, so the caps
+and an `sf probe 0 <hz>` above them take effect. No room on V200 for
+rockchip's `SF: Detected` suffix (width, opcode, clocks): it is left out.
+
 ## Targets
 
 | Image (`<soc>`) | Target | Generation | CPU | DDR |
@@ -167,8 +184,9 @@ tool refuses one that does not, and says how much room is left:
 | FH885x V100 (2 scripts, ramboot) | 0x6000 | 232 KiB |
 | FH8626V100, FH8632 (1 script) | 0x2000 | 248 KiB |
 
-**V200 is the tight one** (about 2.6 KiB to spare on ARM1176 with LTO and GCC 15,
-with `REGEX` off to make room for the shared layer's network console).
+**V200 is the tight one** (1 KiB to spare on ARM1176 with LTO and GCC 15,
+with `REGEX`, the SFDP parser and the ISSI table off: ISSI parts take the
+generic entry).
 Check the build's "bytes to spare" after enabling anything, and after a
 change to `shared/`.
 

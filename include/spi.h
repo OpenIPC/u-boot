@@ -145,6 +145,7 @@ struct spi_slave {
 #else
 	unsigned int bus;
 	unsigned int cs;
+	uint max_hz;
 #endif
 	uint mode;
 	unsigned int wordlen;

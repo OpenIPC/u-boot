@@ -50,7 +50,6 @@
 struct fh_spi_slave {
 	struct spi_slave slave;
 	void __iomem *regs;
-	unsigned int baudr;
 	unsigned int mode;
 };
 
@@ -73,6 +72,7 @@ static void fh_spi_cs(struct fh_spi_slave *fs, int active)
 static void fh_spi_hw_init(struct fh_spi_slave *fs)
 {
 	u32 ctrlr0 = CTRLR0_DFS_8;	/* Motorola SPI, TX and RX */
+	unsigned int div;
 
 	if (fs->mode & SPI_CPHA)
 		ctrlr0 |= CTRLR0_SCPH;
@@ -81,7 +81,9 @@ static void fh_spi_hw_init(struct fh_spi_slave *fs)
 
 	writel(0, fs->regs + SSI_SSIENR);
 	writel(ctrlr0, fs->regs + SSI_CTRLR0);
-	writel(fs->baudr, fs->regs + SSI_BAUDR);
+	/* SCLK = ssi_clk / BAUDR, BAUDR even and at least 2 */
+	div = DIV_ROUND_UP(FH_SPI0_CLK, fs->slave.max_hz ?: 1);
+	writel(clamp((div + 1) & ~1, 2U, 0xfffeU), fs->regs + SSI_BAUDR);
 	writel(0, fs->regs + SSI_IMR);
 	writel(0, fs->regs + SSI_DMACR);
 	writel(0, fs->regs + SSI_SER);
@@ -122,7 +124,6 @@ struct spi_slave *spi_setup_slave(unsigned int bus, unsigned int cs,
 				  unsigned int max_hz, unsigned int mode)
 {
 	struct fh_spi_slave *fs;
-	unsigned int div;
 
 	if (!spi_cs_is_valid(bus, cs))
 		return NULL;
@@ -133,10 +134,7 @@ struct spi_slave *spi_setup_slave(unsigned int bus, unsigned int cs,
 
 	fs->regs = (void __iomem *)FH_SPI0_BASE;
 	fs->mode = mode;
-	/* SCLK = ssi_clk / BAUDR, BAUDR even and at least 2 */
-	div = DIV_ROUND_UP(FH_SPI0_CLK, max_hz ? max_hz : 1);
-	div = (div + 1) & ~1;
-	fs->baudr = clamp(div, 2U, 0xfffeU);
+	fs->slave.max_hz = max_hz;
 
 	fh_spi0_setup();
 	fh_gpio_output(FH_SPI0_CS_GPIO, 1);
