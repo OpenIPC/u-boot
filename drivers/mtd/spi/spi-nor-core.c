@@ -3787,7 +3787,7 @@ static void spi_nor_openipc_unlock(struct spi_nor *nor)
 	const u8 mfr = JEDEC_MFR(nor->info), dev = nor->info->id[1];
 	const bool sr2 = openipc_spinor_sr2(mfr, dev);
 	const u8 mask = openipc_spinor_sr1_mask(sr2, mfr, dev, nor->info->id[2]);
-	u8 sr[2], r;
+	u8 sr[2], r, v;
 
 	if ((openipc_spinor_wps(mfr, dev) &&
 	     !spi_nor_read_reg(nor, 0x15, &r, 1) && r != 0xff && r & BIT(2)) ||
@@ -3818,6 +3818,11 @@ static void spi_nor_openipc_unlock(struct spi_nor *nor)
 	spi_nor_write_reg(nor, SPINOR_OP_WRSR, sr, sr2 ? 2 : 1);
 	spi_nor_wait_till_ready(nor);
 	r = sr[1];
+	if (sr2 && !spi_nor_read_reg(nor, SPINOR_OP_RDSR, &v, 1) && v & mask) {
+		write_enable(nor);
+		spi_nor_write_reg(nor, SPINOR_OP_WRSR, sr, 1);
+		spi_nor_wait_till_ready(nor);
+	}
 	if (sr2 && !spi_nor_read_reg(nor, SPINOR_OP_RDCR, &sr[1], 1) &&
 	    sr[1] & 0x41) {
 		write_enable(nor);
