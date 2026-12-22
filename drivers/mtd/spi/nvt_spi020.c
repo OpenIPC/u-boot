@@ -231,7 +231,7 @@ static int sf_write_sr(const u8 *sr, unsigned int len)
  */
 static int sf_unprotect(const u8 *id)
 {
-	u8 sr[2];
+	u8 sr[2], v;
 	const bool sr2 = openipc_spinor_sr2(id[0], id[1]);
 	const u8 bp = openipc_spinor_sr1_mask(sr2, id[0], id[1], id[2]) & SR1_BP;
 	int ret = sf_read_reg(CMD_RDSR, &sr[0]);
@@ -250,6 +250,10 @@ static int sf_unprotect(const u8 *id)
 		ret = sf_read_reg(CMD_RDSR2, &sr[1]);
 		if (!ret)
 			ret = sf_write_sr(sr, 2);
+		if (!ret)
+			ret = sf_read_reg(CMD_RDSR, &v);
+		if (!ret && v & bp)
+			ret = sf_write_sr(sr, 1);
 	} else {
 		ret = sf_write_sr(sr, 1);
 	}
