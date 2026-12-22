@@ -1016,6 +1016,13 @@ static void hisfc350_unlock(struct hisfc_spi *spi, const u_char *id)
 	r = sr[1];
 	sr[0] = spi_general_get_flash_register(spi, SPI_CMD_RDSR);
 	sr[1] = sr2 ? spi_general_get_flash_register(spi, SPI_CMD_RDSR2) : 0;
+	if (sr2 && sr[0] & mask) {
+		sr[0] &= ~mask;
+		hisfc350_cmd(spi, SPI_CMD_WREN, NULL, 0);
+		hisfc350_cmd(spi, SPI_CMD_WRSR, sr, 1);
+		sr[0] = spi_general_get_flash_register(spi, SPI_CMD_RDSR);
+		sr[1] = spi_general_get_flash_register(spi, SPI_CMD_RDSR2);
+	}
 	if (sr[1] & 0x41) {
 		hisfc350_cmd(spi, SPI_CMD_WREN, NULL, 0);
 		hisfc350_cmd(spi, SPI_CMD_WRSR2, &r, 1);
