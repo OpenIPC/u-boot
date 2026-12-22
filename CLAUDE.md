@@ -25,8 +25,8 @@ lives on its own branch:
   that branch's `ci.yml`. Its own `CLAUDE.md` covers the boot header, the
   flash byte order and the kernel hand-off.
 - `openipc-anyka`: U-Boot for Anyka AK3918EV200, AK391xEV300,
-  AK391xEV330, AK3918EV300L and AK3918AV100 (N/P and X/XP), on the same
-  mainline release with the same OpenIPC layer.
+  AK391xEV330, AK3918EV300L, AK3918AV100 (N/P and X/XP) and
+  AK3918AV130, on the same mainline release with the same OpenIPC layer.
   CI: `build-anyka.yml`, called from that branch's `ci.yml`. Its own
   `CLAUDE.md` covers the boot headers, the EV330 first stage and the
   drivers.
@@ -182,7 +182,7 @@ their wall clock queued, not building.
 - It is `build-gk710x.yml` for `openipc-anyka`: the same job graph and
   `resolve`/`ref` rules, NOR only (256 KiB boot partition, header
   included; on the EV330 the 0x1200-byte header and first stage).
-- **No `hold`:** nine of the ten SoCs have machines of the same names in
+- **No `hold`:** ten of the eleven SoCs have machines of the same names in
   qemu-hisilicon (now OpenIPC/qemu-bench, the repository the `qemu` job
   clones): #161 or later; the EV300L #305 or later; the two AV100s #310 or
   later, which adds `ak3918av100x`. The AV100 ROM copies from flash 0x200
