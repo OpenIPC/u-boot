@@ -108,7 +108,8 @@ The console is mainline `ns16550`, non-DM.
 
 The vendor boot chain is kept on every die; only the partition `UBOOT` is
 ours. What follows up to "Hand-off" is infinity3; "Later dies" says what
-differs.
+differs. The open first stage that can replace IPL and IPL_CUST is in
+`openipc/sigmastar-spl`, see "Open first stage".
 
 - The mask ROM looks for the IPL at flash offset `0x4000` (the first
   16 KiB are zeros on every image seen). The **IPL** trains and sizes the
@@ -539,6 +540,22 @@ bash build.sh msc313e       # one or more SoCs (CROSS_COMPILE defaults to arm-li
   the uImage (SD, FAT, LZMA and xz included); the `UBOOT` partition holds 128 KiB. The image packer fails
   the build past that.
 - Python 3 with `lzma` is needed for the image.
+
+### Open first stage
+
+`openipc/sigmastar-spl` (openipl) does in one stage what IPL and IPL_CUST do.
+`SPL=open bash build.sh <soc>` writes `output/u-boot-<soc>-<nor|nand>-openspl.bin`
+beside the usual image, which does not change: a copy with openipl over every IPL
+and IPL_CUST erased (`tools/mkboot.py --into`); the flash tables stay, and so does
+Ifliegen's TF-A. **It has not run on silicon.** CI builds and boots both images of
+every leg, the open one as the artifact `openspl-<soc>`. The CI repository's
+`sigmastar` release takes both; the publish to OpenIPC/firmware takes `u-boot-<soc>`
+only.
+
+- A fix in the first stage is checked with its `tools/check_all.py`, which compares
+  it with the vendor's loaders. Those binaries are not in this repository.
+- It halts on a package strap it does not know; the vendor's infinity6 and 6b0
+  IPLs carry on. qemu-bench's machines for these need `bond=`.
 
 ## Verification
 

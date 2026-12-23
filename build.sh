@@ -12,6 +12,15 @@ if [ -n "${OPENIPC_SHARED}" ]; then
         { echo "OPENIPC_SHARED: no such directory" >&2; exit 1; }
 fi
 
+# SPL=open: beside each image the same one with openipc/sigmastar-spl in place
+# of the vendor's IPL and IPL_CUST, output/u-boot-<soc>-<nor|nand>-openspl.bin
+OPEN_SPL=${SPL}
+unset SPL
+case "${OPEN_SPL}" in
+    ''|open) ;;
+    *) echo "SPL=${OPEN_SPL}: only SPL=open is known" >&2; exit 1 ;;
+esac
+
 cd "$(dirname "$0")"
 
 export ARCH=arm
@@ -284,6 +293,18 @@ build_soc() {
     esac
 }
 
+build_open_spl() {
+    [ "${OPEN_SPL}" = open ] || return 0
+    case "$1" in
+        *-nand) image=output/u-boot-$1 config=NAND=1 ;;
+        *) image=output/u-boot-$1-nor config= ;;
+    esac
+    make -C openipc/sigmastar-spl SOC="${1%-nand}" CONFIG="${config}" \
+        OUT="${BOOT_SRCDIR}/output/build-$1-openspl" \
+        STOCK="${BOOT_SRCDIR}/${image}.bin" \
+        IMAGE="${BOOT_SRCDIR}/${image}-openspl.bin" replace
+}
+
 NOR_SOCS="msc313e msc316dc msc316dm ssd201 ssd202d ssr621q ssc325 ssc325de
     ssc327de ssc333 ssc335 ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q
     ssc377 ssc377d ssc377de ssc377qe ssc378de ssc378qe ssc029a ssc029b
@@ -298,8 +319,9 @@ SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
 
 rc=0
-for soc in ${SOCS}; do
-    build_soc "${soc}" || { echo "build failed for ${soc}" >&2; rc=1; }
+for target in ${SOCS}; do
+    build_soc "${target}" && build_open_spl "${target}" ||
+        { echo "build failed for ${target}" >&2; rc=1; }
 done
 
 exit ${rc}
