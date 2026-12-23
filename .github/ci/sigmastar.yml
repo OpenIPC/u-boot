@@ -62,7 +62,8 @@ build:
 smoke:
   # Every leg, on its own machine: the bond strap where the vendor
   # IPL refuses the machine's default (ssc029b on ssc029; the
-  # infinity6e NAND IPLs past QFN88)
+  # infinity6e NAND IPLs past QFN88), or openipc/sigmastar-spl does
+  # (infinity6 and 6b0, whose machines have none)
   include:
     - { soc: msc313e, machine: "msc313e", medium: nor }
     - { soc: msc316dc, machine: "msc316dc", medium: nor }
@@ -70,14 +71,14 @@ smoke:
     - { soc: ssd201, machine: "ssd201", medium: nor }
     - { soc: ssd202d, machine: "ssd202d", medium: nor }
     - { soc: ssr621q, machine: "ssr621q", medium: nor }
-    - { soc: ssc325, machine: "ssc325", medium: nor }
-    - { soc: ssc325de, machine: "ssc325de", medium: nor }
-    - { soc: ssc327de, machine: "ssc327de", medium: nor }
-    - { soc: ssc333, machine: "ssc333", medium: nor }
-    - { soc: ssc335, machine: "ssc335", medium: nor }
-    - { soc: ssc335de, machine: "ssc335de", medium: nor }
-    - { soc: ssc337, machine: "ssc337", medium: nor }
-    - { soc: ssc337de, machine: "ssc337de", medium: nor }
+    - { soc: ssc325, machine: "ssc325,bond=0x05", medium: nor }
+    - { soc: ssc325de, machine: "ssc325de,bond=0x0B", medium: nor }
+    - { soc: ssc327de, machine: "ssc327de,bond=0x0B", medium: nor }
+    - { soc: ssc333, machine: "ssc333,bond=0x05", medium: nor }
+    - { soc: ssc335, machine: "ssc335,bond=0x05", medium: nor }
+    - { soc: ssc335de, machine: "ssc335de,bond=0x15", medium: nor }
+    - { soc: ssc337, machine: "ssc337,bond=0x05", medium: nor }
+    - { soc: ssc337de, machine: "ssc337de,bond=0x15", medium: nor }
     - { soc: ssc30kd, machine: "ssc30kd", medium: nor }
     - { soc: ssc30kq, machine: "ssc30kq", medium: nor }
     - { soc: ssc338q, machine: "ssc338q", medium: nor }
@@ -98,14 +99,14 @@ smoke:
     - { soc: ssd201-nand, machine: "ssd201", medium: nand }
     - { soc: ssd202d-nand, machine: "ssd202d", medium: nand }
     - { soc: ssr621q-nand, machine: "ssr621q", medium: nand }
-    - { soc: ssc325-nand, machine: "ssc325", medium: nand }
-    - { soc: ssc325de-nand, machine: "ssc325de", medium: nand }
-    - { soc: ssc327de-nand, machine: "ssc327de", medium: nand }
-    - { soc: ssc333-nand, machine: "ssc333", medium: nand }
-    - { soc: ssc335-nand, machine: "ssc335", medium: nand }
-    - { soc: ssc335de-nand, machine: "ssc335de", medium: nand }
-    - { soc: ssc337-nand, machine: "ssc337", medium: nand }
-    - { soc: ssc337de-nand, machine: "ssc337de", medium: nand }
+    - { soc: ssc325-nand, machine: "ssc325,bond=0x05", medium: nand }
+    - { soc: ssc325de-nand, machine: "ssc325de,bond=0x0B", medium: nand }
+    - { soc: ssc327de-nand, machine: "ssc327de,bond=0x0B", medium: nand }
+    - { soc: ssc333-nand, machine: "ssc333,bond=0x05", medium: nand }
+    - { soc: ssc335-nand, machine: "ssc335,bond=0x05", medium: nand }
+    - { soc: ssc335de-nand, machine: "ssc335de,bond=0x15", medium: nand }
+    - { soc: ssc337-nand, machine: "ssc337,bond=0x05", medium: nand }
+    - { soc: ssc337de-nand, machine: "ssc337de,bond=0x15", medium: nand }
     - { soc: ssc30kd-nand, machine: "ssc30kd,bond=0x10", medium: nand }
     - { soc: ssc30kq-nand, machine: "ssc30kq,bond=0x10", medium: nand }
     - { soc: ssc338q-nand, machine: "ssc338q,bond=0x10", medium: nand }

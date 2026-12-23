@@ -152,7 +152,7 @@ jobs:
           done
 
       - name: Build ${{ matrix.soc }}
-        run: bash build.sh ${{ matrix.soc }}
+        run: SPL=open bash build.sh ${{ matrix.soc }}
 
       - name: Check partition fit
         run: |
@@ -186,8 +186,8 @@ jobs:
           # SPI NAND: the 768 KiB boot partition, the environment from
           # 0xC0000 (768k(boot),256k(env),-(ubi), as on openipc-hisilicon)
           case "${soc}" in
-            *-nand) check_kind nand 768 "output/u-boot-${soc}.bin" ;;
-            *) check_kind nor 256 "output/u-boot-${soc}-nor.bin" ;;
+            *-nand) check_kind nand 768 "output/u-boot-${soc}.bin output/u-boot-${soc}-openspl.bin" ;;
+            *) check_kind nor 256 "output/u-boot-${soc}-nor.bin output/u-boot-${soc}-nor-openspl.bin" ;;
           esac
           exit $rc
 
@@ -196,6 +196,22 @@ jobs:
         with:
           name: u-boot-${{ matrix.soc }}
           path: ${{ matrix.files }}
+          if-no-files-found: error
+
+      # openspl-<soc>: the same image with openipc/sigmastar-spl for the first
+      # stage, for testers. The release job takes it, publish does not.
+      - name: Mark a revision without the open first stage
+        run: |
+          [ -d openipc/sigmastar-spl ] ||
+            echo "not in this revision" > output/openspl-none.txt
+
+      - name: Upload open-first-stage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openspl-${{ matrix.soc }}
+          path: |
+            output/u-boot-${{ matrix.soc }}*-openspl.bin
+            output/openspl-none.txt
           if-no-files-found: error
 
   # Build qemu-system-arm once and share it with every smoke leg.
@@ -280,6 +296,11 @@ jobs:
         with:
           name: u-boot-${{ matrix.soc }}
 
+      - name: Download open-first-stage artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: openspl-${{ matrix.soc }}
+
       - name: Install QEMU runtime deps
         run: |
           # qemu-arm is built once in the `qemu` job and downloaded here,
@@ -294,7 +315,7 @@ jobs:
           fi
 
       - name: Smoke-test in QEMU
-        timeout-minutes: 3
+        timeout-minutes: 5
         run: |
           soc='${{ matrix.soc }}'
           MACHINE='${{ matrix.machine }}'
@@ -302,6 +323,13 @@ jobs:
             nor) UBOOT="u-boot-${soc}-nor.bin" ;;
             nand) UBOOT="u-boot-${soc}.bin" ;;
           esac
+          test -f "$UBOOT"
+          chmod +x ./qemu-arm
+          for UBOOT in "$UBOOT" "${UBOOT%.bin}-openspl.bin"; do
+          if [ ! -f "$UBOOT" ] && [ -f openspl-none.txt ]; then
+            echo "::warning::no open first stage in this revision"
+            continue
+          fi
           test -f "$UBOOT"
           echo "booting $UBOOT on -M $MACHINE"
           # NOR: 8 MiB (infinity3) or 16 MiB, U-Boot at 0, the rest erased.
@@ -320,7 +348,6 @@ jobs:
                       f.write(u[o:o + 2048].ljust(2048, b'\xff') + b'\xff' * 64)
           PY
           FLASH="-M $MACHINE,flash-file=/tmp/flash.bin"
-          chmod +x ./qemu-arm
           # Two boots: the first finds an erased environment and saves the
           # default one; the second must load it back.
           for boot in 1 2; do
@@ -357,7 +384,8 @@ jobs:
             echo "FAIL: the environment saved on the first boot did not land"
             exit 1
           fi
-          echo "PASS: u-boot reached the autoboot prompt, and its saved environment survived a reset"
+          echo "PASS: $UBOOT reached the autoboot prompt, and its saved environment survived a reset"
+          done
 
   # Mirror every built image to this repository's own SigmaStar release.
   release:
@@ -373,6 +401,12 @@ jobs:
         with:
           path: artifacts
           pattern: u-boot-*
+
+      - name: Download open-first-stage artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: openspl-*
 
       - name: Upload to releases
         uses: softprops/action-gh-release@v2

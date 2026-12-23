@@ -56,7 +56,9 @@ lives on its own branch:
   (SSC3xx), Iford (SSC029A/B/C), Ifado (SSC375), Ifliegen (SSC034A/B)
   and Mercury6 (SSC359G, NOR only), NOR and SPI NAND, on the same
   mainline release with the same OpenIPC layer, behind the vendor's IPL
-  and IPL_CUST, carried as binaries. CI: `build-sigmastar.yml`, called from that branch's
+  and IPL_CUST, carried as binaries; `SPL=open` also builds each image with the
+  open first stage in `openipc/sigmastar-spl`, which CI boots and puts in the
+  `sigmastar` release only, never in the publish. CI: `build-sigmastar.yml`, called from that branch's
   `ci.yml`. Its own `CLAUDE.md` covers the boot chain, the image layout
   and the kernel hand-off.
 - `openipc-ingenic`: U-Boot for Ingenic T10/T20/T21/T23/T30/T31 (XBurst) and
