@@ -21,7 +21,7 @@
  * Like ak_sflash on openipc-anyka, this driver provides spi_flash_probe()
  * itself, so mainline's non-DM spi_flash_*() wrappers, the sf command and
  * the environment in SPI flash work without the SPI and spi-nor layers.
- * 3-byte addresses: parts up to 16 MiB.
+ * 3-byte addresses.
  */
 
 #include <common.h>
@@ -36,7 +36,7 @@
 #include <linux/mtd/mtd.h>
 #include <linux/libfdt.h>
 #include <linux/sizes.h>
-#include <openipc-spinor.h>
+#include <openipc-spinor-bank.h>
 
 #define FL_MODULE0		(NVT_FLASH_BASE + 0x00)
 #define FL_DLL1			(NVT_FLASH_BASE + 0x08)
@@ -363,6 +363,22 @@ static int sf_write_sr(const u8 *sr, unsigned int len)
 	ret = fl_op(OP_CMD_ADDR, CMD_WRSR, len == 2 ? sr[0] << 8 | sr[1] : sr[0],
 		    false);
 	return ret ? ret : sf_wait_ready();
+}
+
+static int sf_set_bank(u8 bank)
+{
+	int ret = sf_write_enable();
+
+	if (ret)
+		return ret;
+	fl_addr_cycles(1, 1);
+	ret = fl_op(OP_CMD_ADDR, OPENIPC_CMD_WREAR, bank, false);
+	return ret ? ret : sf_wait_ready();
+}
+
+static int sf_get_bank(void)
+{
+	return sf_read_reg(OPENIPC_CMD_RDEAR);
 }
 
 /* Set when the block protection could not be cleared: writes are refused */
@@ -713,22 +729,8 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 		printf("SF: no flash (JEDEC id %06x)\n", jedec);
 		return NULL;
 	}
-	/*
-	 * The last ID byte is log2 of the size on the parts these boards
-	 * carry. Addresses are 3 bytes: past 16 MiB, only the first 16 MiB.
-	 */
-	if (id[2] > 0x18) {
-		size = SZ_16M;
-		if (!nvt_announced)
-			printf("SF: JEDEC %06x is over 16 MiB, using its first 16 MiB\n",
-			       jedec);
-	} else if (id[2] >= 0x10) {
-		size = 1 << id[2];
-	} else {
-		size = SZ_8M;
-		if (!nvt_announced)
-			printf("SF: JEDEC %06x: size unknown, taking 8 MiB\n", jedec);
-	}
+	size = openipc_spinor_bank_size(jedec, nvt_announced, sf_set_bank,
+					sf_get_bank);
 
 	nvt_protected = sf_unprotect(id) < 0;
 
@@ -752,6 +754,7 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	mtd->_read = nvt_sf_read;
 	mtd->_write = nvt_sf_write;
 	mtd->_erase = nvt_sf_erase;
+	openipc_spinor_bank_init(mtd);
 	mtd->priv = flash;
 
 	/* Once: the environment and common/openipc.c probe again and again */
