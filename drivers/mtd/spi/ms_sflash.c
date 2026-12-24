@@ -40,6 +40,7 @@
 #include <linux/delay.h>
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
+#include <openipc-spinor-bank.h>
 
 #define FSP_REG(r)		SS_REG(ss_fsp_bank(), r)
 #define FSP_WBF(i)		FSP_REG(0x60 + (i) / 2)	/* bytes 0-9 */
@@ -271,6 +272,29 @@ static int sf_wait_ready(void)
 		WATCHDOG_RESET();
 	} while (get_timer(start) < SF_TIMEOUT_MS);
 	return -ETIMEDOUT;
+}
+
+static int sf_set_bank(u8 bank)
+{
+	const u8 wbuf[3] = { CMD_WREN, OPENIPC_CMD_WREAR, bank };
+	int ret;
+
+#ifdef CONFIG_SS_FSP_SW_CS
+	ret = sf_wren();
+	if (!ret)
+		ret = sf_cmd(wbuf + 1, 2, NULL, 0);
+#else
+	ret = fsp_run(wbuf, 3, FSP_SIZES(1, 2, 0), 0, CTRL_CMD2, NULL, 0);
+#endif
+	return ret ? ret : sf_wait_ready();
+}
+
+static int sf_get_bank(void)
+{
+	u8 v;
+	int ret = sf_read_cmd(OPENIPC_CMD_RDEAR, &v, 1);
+
+	return ret ? ret : v;
 }
 
 /* BDMA reads its source from DDR: a page goes through here */
@@ -534,11 +558,8 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 		printf("SF: no flash (JEDEC id %06x)\n", jedec);
 		return NULL;
 	}
-	/*
-	 * The last ID byte is log2 of the size on the parts these boards
-	 * carry; the XIU window and 3-byte addresses end at 16 MiB
-	 */
-	size = id[2] >= 0x14 && id[2] <= 0x18 ? 1 << id[2] : SZ_8M;
+	size = openipc_spinor_bank_size(jedec, ms_announced, sf_set_bank,
+					sf_get_bank);
 
 	sf_unprotect(id[0]);
 
@@ -561,6 +582,7 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	mtd->_read = ms_sf_read;
 	mtd->_write = ms_sf_write;
 	mtd->_erase = ms_sf_erase;
+	openipc_spinor_bank_init(mtd);
 	mtd->priv = flash;
 
 	/* Once: the environment and common/openipc.c probe again and again */
