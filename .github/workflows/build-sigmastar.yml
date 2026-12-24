@@ -220,6 +220,11 @@ jobs:
     if: needs.resolve.outputs.needs_qemu == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Here once for the cache key and the checkout: when only the checkout
+    # moved, the cache kept handing out the old commit's build (#433).
+    env:
+      QEMU_REPO: https://github.com/OpenIPC/qemu-bench
+      QEMU_REF: d59d34bd5f5c9c295a066338926cd67c831c3866
     steps:
       # The QEMU build is minutes of every run and its source rarely moves.
       # Keyed on the source commit and the runner image, it is built once
@@ -229,7 +234,7 @@ jobs:
         id: qsrc
         run: |
           echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-          echo "rev=23a9b145f5d807c05f895f9d576410f7c3bd9712" >> "$GITHUB_OUTPUT"
+          echo "rev=${QEMU_REF}" >> "$GITHUB_OUTPUT"
 
       - name: Cache the QEMU build
         id: qcache
@@ -250,9 +255,6 @@ jobs:
 
       - name: Build qemu-system-arm
         if: steps.qcache.outputs.cache-hit != 'true'
-        env:
-          QEMU_REPO: https://github.com/OpenIPC/qemu-bench
-          QEMU_REF: 23a9b145f5d807c05f895f9d576410f7c3bd9712
         run: |
           git init -q qemu-hisilicon
           cd qemu-hisilicon

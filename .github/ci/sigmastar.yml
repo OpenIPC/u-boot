@@ -39,7 +39,9 @@ build:
     - { soc: ssc337de-nand, files: "output/u-boot-ssc337de-nand.bin" }
     - { soc: ssc337de, files: "output/u-boot-ssc337de-nor.bin" }
     - { soc: ssc338q-nand, files: "output/u-boot-ssc338q-nand.bin" }
+    - { soc: ssc339g-nand, files: "output/u-boot-ssc339g-nand.bin" }
     - { soc: ssc338q, files: "output/u-boot-ssc338q-nor.bin" }
+    - { soc: ssc339g, files: "output/u-boot-ssc339g-nor.bin" }
     - { soc: ssc377-nand, files: "output/u-boot-ssc377-nand.bin" }
     - { soc: ssc377, files: "output/u-boot-ssc377-nor.bin" }
     - { soc: ssc377d-nand, files: "output/u-boot-ssc377d-nand.bin" }
@@ -82,6 +84,7 @@ smoke:
     - { soc: ssc30kd, machine: "ssc30kd", medium: nor }
     - { soc: ssc30kq, machine: "ssc30kq", medium: nor }
     - { soc: ssc338q, machine: "ssc338q", medium: nor }
+    - { soc: ssc339g, machine: "ssc339g", medium: nor }
     - { soc: ssc377, machine: "ssc377", medium: nor }
     - { soc: ssc377d, machine: "ssc377d", medium: nor }
     - { soc: ssc377de, machine: "ssc377de", medium: nor }
@@ -110,6 +113,7 @@ smoke:
     - { soc: ssc30kd-nand, machine: "ssc30kd,bond=0x10", medium: nand }
     - { soc: ssc30kq-nand, machine: "ssc30kq,bond=0x10", medium: nand }
     - { soc: ssc338q-nand, machine: "ssc338q,bond=0x10", medium: nand }
+    - { soc: ssc339g-nand, machine: "ssc339g", medium: nand }
     - { soc: ssc377-nand, machine: "ssc377", medium: nand }
     - { soc: ssc377d-nand, machine: "ssc377d", medium: nand }
     - { soc: ssc377de-nand, machine: "ssc377de", medium: nand }
