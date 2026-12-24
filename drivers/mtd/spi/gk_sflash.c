@@ -20,8 +20,7 @@
  * gk_sflash_v1_00.c, single-lane only; like them it provides
  * spi_flash_probe() itself, so mainline's non-DM spi_flash_*() wrappers, the
  * sf command and the environment in SPI flash work without the SPI and
- * spi-nor layers. Parts up to 16 MiB: the 4-byte/bank-register path of the
- * vendor code is left out.
+ * spi-nor layers. 3-byte addresses.
  */
 
 #include <common.h>
@@ -33,7 +32,7 @@
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
 #include <linux/byteorder/swab.h>
-#include <openipc-spinor.h>
+#include <openipc-spinor-bank.h>
 
 #define SF_DATA			(GK_SFLASH_BASE + 0x00)
 #define SF_COMMAND		(GK_SFLASH_BASE + 0x04)
@@ -113,6 +112,27 @@ static int sf_write_sr(u32 val, unsigned int nbytes)
 	       SF_COMMAND);
 	writel(val, SF_DATA);
 	return sf_wait_ready();
+}
+
+static u8 sf_bank;
+
+static int sf_set_bank(u8 bank)
+{
+	int ret;
+
+	sf_cmd(CMD_WREN);
+	writel(OPENIPC_CMD_WREAR | SF_SEND_CMD | SF_RWN_WRITE | SF_BYTES(1),
+	       SF_COMMAND);
+	writel(bank, SF_DATA);
+	ret = sf_wait_ready();
+	if (!ret)
+		sf_bank = bank;
+	return ret;
+}
+
+static int sf_get_bank(void)
+{
+	return sf_reg_read(OPENIPC_CMD_RDEAR, 1) & 0xff;
 }
 
 /* Clear the block protection a vendor loader may have left set */
@@ -284,6 +304,7 @@ static int gk_sf_write(struct mtd_info *mtd, loff_t to, size_t len,
 		       size_t *retlen, const u_char *buf)
 {
 	u8 page[SZ_PAGE];
+	const u32 base = (u32)sf_bank << 24;
 	u32 addr = to & ~3;
 	unsigned int head = to & 3;
 	unsigned int i;
@@ -292,9 +313,13 @@ static int gk_sf_write(struct mtd_info *mtd, loff_t to, size_t len,
 
 	if (to + len > mtd->size)
 		return -EINVAL;
-	sf_swap_detect(to, len, buf);
-	sf_swap_next = to + len;
-	end = !to && sf_swap_end ? max_t(u32, sf_swap_end, len) : sf_swap_end;
+	sf_swap_detect(base + to, len, buf);
+	sf_swap_next = base + to + len;
+	/* The rest of a write that goes on into the next bank counts too */
+	if (!base && !to && sf_swap_end && openipc_bank.left)
+		sf_swap_end = max_t(u32, sf_swap_end, len + openipc_bank.left);
+	end = !base && !to && sf_swap_end ? max_t(u32, sf_swap_end, len) :
+					    sf_swap_end;
 	*retlen = 0;
 	while (len) {
 		unsigned int room = SZ_PAGE - (addr & (SZ_PAGE - 1));
@@ -303,7 +328,7 @@ static int gk_sf_write(struct mtd_info *mtd, loff_t to, size_t len,
 
 		memset(page, 0xff, span);
 		memcpy(page + head, buf, n);
-		for (i = 0; i < span && addr + i < end; i += 4)
+		for (i = 0; i < span && base + addr + i < end; i += 4)
 			put_unaligned_le32(swab32(get_unaligned_le32(page + i)),
 					   page + i);
 		ret = sf_program(addr, page, span / 4);
@@ -353,9 +378,8 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 		printf("SF: no flash (JEDEC id %06x)\n", jedec);
 		return NULL;
 	}
-	/* The last ID byte is log2 of the size on the parts these boards carry */
-	size = (jedec & 0xff) >= 0x14 && (jedec & 0xff) <= 0x18 ?
-		1 << (jedec & 0xff) : SZ_8M;
+	size = openipc_spinor_bank_size(jedec, gk_announced, sf_set_bank,
+					sf_get_bank);
 
 	sf_unprotect(jedec);
 
@@ -379,6 +403,7 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	mtd->_read = gk_sf_read;
 	mtd->_write = gk_sf_write;
 	mtd->_erase = gk_sf_erase;
+	openipc_spinor_bank_init(mtd);
 	mtd->priv = flash;
 
 	/* Once: the environment and common/openipc.c probe again and again */
