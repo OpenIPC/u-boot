@@ -1,4 +1,4 @@
-# infinity6e: SSC30KD, SSC30KQ, SSC338Q (SDK "Pudding")
+# infinity6e: SSC30KD, SSC30KQ, SSC338Q, SSC339G (SDK "Pudding")
 
 Nothing here was tested on silicon. Code: src/soc/infinity6e/, tools/profiles/infinity6e.py, tools/infinity6e_builds.py,
 tools/infinity6e_handoff.py. Registers are written bank.index; address = 0x1F000000 + bank*0x200 + index*4.
@@ -39,6 +39,7 @@ The strap does not say which rate a board needs; that is the vendor's choice of 
 | 46f0b9a2, dcad3640 (fastboot) | HW_REV=0 FAST_INIT=2 DDR_BOARD=2 |
 | 05fe94c3 b428f40f d55a46de | none: FAST_INIT=2 without RTC set-up and 0034.0f, strap 20 without its mode write |
 | 7d4a3f37 | none: a later stage at another address, not an IPL |
+| fd73d85b, b4c578d, the Anjoy MC800G's (SSC339G, strap 3F) | HW_REV=0 DDR_BOARD=1, the default of SOC=ssc339g |
 The rest of the 54 are IPL_CUSTs.
 
 ## Differences between builds
