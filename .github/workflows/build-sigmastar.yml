@@ -252,7 +252,7 @@ jobs:
         if: steps.qcache.outputs.cache-hit != 'true'
         env:
           QEMU_REPO: https://github.com/OpenIPC/qemu-bench
-          QEMU_REF: 23a9b145f5d807c05f895f9d576410f7c3bd9712
+          QEMU_REF: d59d34bd5f5c9c295a066338926cd67c831c3866
         run: |
           git init -q qemu-hisilicon
           cd qemu-hisilicon

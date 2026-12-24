@@ -311,6 +311,7 @@ firmware. Remove the card and the camera boots from flash.
 | `ssc325` | Cortex-A7 | from the MIU | NOR | infinity6 |
 | `ssc333` `ssc335` `ssc335de` `ssc337` `ssc337de` | Cortex-A7 | from the MIU | NOR | infinity6b0 |
 | `ssc30kd` `ssc30kq` `ssc338q` | Cortex-A7 | from the MIU | NOR | infinity6e |
+| `ssc339g` | Cortex-A7 | from the MIU | NOR, SPI NAND | infinity6e, the Anjoy MC800G's IPL chain |
 | `ssc377` `ssc377d` `ssc377de` `ssc377qe` `ssc378de` `ssc378qe` | Cortex-A7 | from the MIU | NOR | infinity6c |
 | `ssr621q` | Cortex-A7 | 256 MiB | NOR | infinity2m |
 | `ssc325de` `ssc327de` | Cortex-A7 | from the MIU | NOR | infinity6 |
