@@ -223,6 +223,18 @@ config NVT_OSMEM
 	  NT98633 NVR's tree 0x57600000), the AArch32 NA51103 board its
 	  loader tree's /memory (AHB80N04R-MH-V3 0x6e00000 of 256 MiB).
 
+config NVT_REOLINK_SP_OFFSET
+	hex "Flash offset of Reolink's sp partition, for the factory MAC"
+	depends on NVT_NA51089 && ENV_IS_IN_NAND && CMD_NET
+	default 0x0
+	help
+	  Where Reolink's firmware keeps the board's static parameters:
+	  "CSPS", then an XML document with the MAC in its <TmpMacAddr>
+	  element. While ethaddr is unset, U-Boot takes it from there and
+	  saves the environment before anything attaches UBI, which covers
+	  this part of the flash in OpenIPC's layout. 0 for a board without
+	  the partition.
+
 config SYS_SOC
 	default "novatek"
 
