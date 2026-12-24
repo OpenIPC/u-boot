@@ -28,6 +28,7 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |
 | Ifado | `ssc375` `ssc373` | Dahua IPC-HDW1433V-A-IL2 NOR (IPL, CIS, IPL_CUST) | **no silicon**; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
 | Ifliegen | `ssc034a` `ssc034b`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
+| infinity6e | `ssc339g`, NOR and SPI NAND | Anjoy MC800G NAND (IPL, IPL_CUST) | **no silicon**; qemu `ssc339g` |
 | Mercury6 | `ssc359g` | Anjoy MC-D80 NOR (IPL, IPL_CUST) | **no silicon**; qemu `ssc359g`, to the vendor kernel's userspace |
 | SPI NAND | `<soc>-nand` for every infinity2m, 6, 6b0, 6e, 6c part, `ssc029a`, `ssc034a/b` | the dies' NAND IPLs (published images, i2m, Maruko, Iford and Ifliegen SDKs) | **no silicon**; qemu, openipc-hisilicon's 768k/256k/UBIFS layout |
 
@@ -164,6 +165,15 @@ IPL_CUST at `0x10000`, the uImage at `0x20000`.
   IPL_CUST from `0x10000` through the MXP table as g6759541 does, and the
   rest of the boot partition is unchanged. qemu-bench's `ssr621q` machine
   defaults to bond `0x1E`; run it with `bond=0x1B` to take the silicon's path.
+- And the SSC339G (`openipc/infinity6e-ssc339g-ipl.bin`, `-ipl-cust.bin`;
+  `build_die` takes a part's own IPL_CUST the same way, `build_nand` for this
+  part only). Bond `0x3F`: external DDR3, 512 MiB on the Anjoy MC800G (DTB
+  model "INFINITY6E SSC013A-S01A"). The die's IPL knows the bond, but has the
+  DDR values of the four-layer EVB (it prints `MCP32_1866_4X EVB`); the
+  MC800G's, b4c578d, has those of a six-layer board (`MCP32_1866_4X 6L`,
+  "miu settings for 6 layer board"). qemu does not model the difference: both
+  boot there. The two stages are the camera's own pair, each its header's size
+  (`0x55B0`, `0x60C0`), and serve NOR and SPI NAND.
 - The MXP table is the one blob for all of them, and also serves infinity2m,
   whose SDK has no such layout (it has MXP at `0x20000`, U-Boot at `0x30000`,
   environment at `0x5D000`, which collide with OpenIPC's). Its entries for IPL
@@ -653,6 +663,11 @@ upstream at the time). **Nothing here has run on silicon.**
 - Every image, NOR and NAND, as CI's smoke test runs it (two boots to the
   autoboot prompt, the second loading the environment the first saved), on
   its own machine: 52 of 52.
+- `ssc339g` (qemu-bench `ssc339g`, bond `0x3F`), NOR and NAND, with the
+  vendor's stages and with `SPL=open`: the chain, 512 MiB, `sf`/`nand` erase,
+  write, read back, the environment across `reset`, DHCP and a TFTP CRC. The
+  open stage is `HW_REV=0 DDR_BOARD=1`; against b4c578d on `compare.py` its only
+  difference is the wait for a missing RTC supply.
 - **Not run on any machine:** media (ISP, encoders); `ssc378*` kernels; 4 KiB page
   NAND; the infinity2m card power pad as a real pad (PAD_TTL0, taken as already
   GPIO). A `ssc338q` at bond 0 (QFN88) boots U-Boot, but both the vendor's and

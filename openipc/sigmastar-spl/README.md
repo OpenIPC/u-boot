@@ -21,7 +21,7 @@ only, and the mask ROM accepting an unsigned image of ours is unproven too.
 | infinity2m | SSD201, SSD202D, SSR621Q | DDR2, DDR3 | NOR, SPI NAND, SD | 14736 / 36864 |
 | infinity6 | SSC323, SSC325, SSC325DE, SSC327DE | DDR2, DDR3 | NOR, SPI NAND, SD | 13328 / 36864 |
 | infinity6b0 | SSC333, SSC335, SSC335DE, SSC337, SSC337DE | DDR2, DDR3 | NOR, SPI NAND, SD | 13680 / 36864 |
-| infinity6e | SSC30KD, SSC30KQ, SSC338Q | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 14848 / 40960 |
+| infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 14848 / 40960 |
 | infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18016 / 36864 |
 | mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16512 / 32768 |
 | ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 15888 / 32768 |
@@ -41,6 +41,7 @@ the chip tells the DRAM:
 - **msc313e** and **msc318** have a fixed DDR type.
 - **infinity6**: `DDR_SET=0` is DDR3-1866 as in most vendor builds, `1` the values of g1cfaee6,
   `2` DDR3-2133. Take what the board's own loader has.
+- **ssc339g** (infinity6e) has the DRAM values of a six-layer board, as its one known camera needs.
 - **mercury6-ddr1866**, **infinity7-lpddr4** and the **pioneer5-...** names pick a DRAM too.
 
 ## Boot images

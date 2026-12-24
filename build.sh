@@ -94,7 +94,8 @@ build_infinity3() {
 # SigmaStar infinity2m and infinity6*: the same IPL and IPL_CUST, the layout
 # of OpenIPC's vendor U-Boot (openipc/sigmastar-image.py). All parts of a die
 # share its stages; only U-Boot's Kconfig target differs. A part whose package
-# the die's IPL does not know brings its own, openipc/<die>-<soc>-ipl.bin.
+# or DRAM the die's IPL does not know brings its own, openipc/<die>-<soc>-ipl.bin
+# and, where the pair comes together, -ipl-cust.bin.
 build_die() {
     soc=$1
     die=$2
@@ -110,10 +111,13 @@ build_die() {
     make ${make_opts} </dev/null || return 1
 
     ipl=openipc/${die}-ipl.bin
+    cust=openipc/${die}-ipl-cust.bin
     [ -f openipc/${die}-${soc}-ipl.bin ] && ipl=openipc/${die}-${soc}-ipl.bin
+    [ -f openipc/${die}-${soc}-ipl-cust.bin ] && \
+        cust=openipc/${die}-${soc}-ipl-cust.bin
 
     python3 openipc/sigmastar-image.py --ipl ${ipl} \
-        --ipl-cust openipc/${die}-ipl-cust.bin ${table} --tag "${tag}" \
+        --ipl-cust ${cust} ${table} --tag "${tag}" \
         --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
         --out "output/u-boot-${soc}-nor.bin"
 }
@@ -138,6 +142,12 @@ build_nand() {
     [ -f openipc/${die}-nand-ipl.bin ] && ipl=openipc/${die}-nand-ipl.bin
     [ -f openipc/${die}-nand-ipl-cust.bin ] && \
         cust=openipc/${die}-nand-ipl-cust.bin
+    # The SSC339G's stages read either flash; the SSR621Q's are from a NOR
+    # camera and its NAND image keeps the die's
+    if [ "${soc}" = ssc339g ]; then
+        ipl=openipc/${die}-${soc}-ipl.bin
+        cust=openipc/${die}-${soc}-ipl-cust.bin
+    fi
 
     python3 openipc/sigmastar-image.py --nand --ipl ${ipl} --ipl-cust ${cust} \
         --gcis openipc/${die}-nand-sni.bin --pni openipc/${die}-nand-pni.bin \
@@ -258,7 +268,7 @@ build_soc() {
             build_die "${soc}" infinity6 I6 "${mxp}" ;;
         ssc333|ssc335|ssc335de|ssc337|ssc337de)
             build_die "${soc}" infinity6b0 I6B0 "${mxp}" ;;
-        ssc30kd|ssc30kq|ssc338q)
+        ssc30kd|ssc30kq|ssc338q|ssc339g)
             build_die "${soc}" infinity6e I6E "${mxp}" ;;
         ssc377|ssc377d|ssc377de|ssc377qe|ssc378de|ssc378qe)
             build_die "${soc}" infinity6c I6C \
@@ -285,7 +295,7 @@ build_soc() {
             build_nand "${soc%-nand}" infinity6 I6 ;;
         ssc333-nand|ssc335-nand|ssc335de-nand|ssc337-nand|ssc337de-nand)
             build_nand "${soc%-nand}" infinity6b0 I6B0 ;;
-        ssc30kd-nand|ssc30kq-nand|ssc338q-nand)
+        ssc30kd-nand|ssc30kq-nand|ssc338q-nand|ssc339g-nand)
             build_nand "${soc%-nand}" infinity6e I6E ;;
         *)
             echo "unsupported SoC: ${soc}" >&2
@@ -307,11 +317,11 @@ build_open_spl() {
 
 NOR_SOCS="msc313e msc316dc msc316dm ssd201 ssd202d ssr621q ssc325 ssc325de
     ssc327de ssc333 ssc335 ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q
-    ssc377 ssc377d ssc377de ssc377qe ssc378de ssc378qe ssc029a ssc029b
+    ssc339g ssc377 ssc377d ssc377de ssc377qe ssc378de ssc378qe ssc029a ssc029b
     ssc029c ssc375 ssc373 ssc034a ssc034b ssc359g"
 NAND_SOCS="ssd201 ssd202d ssr621q ssc325 ssc325de ssc327de ssc333 ssc335
-    ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q ssc377 ssc377d ssc377de
-    ssc377qe ssc378de ssc378qe"
+    ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q ssc339g ssc377 ssc377d
+    ssc377de ssc377qe ssc378de ssc378qe"
 ALL_SOCS="${NOR_SOCS} $(for s in ${NAND_SOCS}; do echo "${s}-nand"; done)
     ssc029a-nand ssc034a-nand ssc034b-nand"
 

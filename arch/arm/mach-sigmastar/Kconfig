@@ -148,6 +148,13 @@ config TARGET_SSC338Q
 	  infinity6e. The IPL sets up the DDR; dram_init() reads its size
 	  from the MIU.
 
+config TARGET_SSC339G
+	bool "SSC339G"
+	select SS_INFINITY6E
+	help
+	  infinity6e in a BGA. The IPL sets up the DDR; dram_init() reads its
+	  size from the MIU.
+
 config TARGET_SSC377
 	bool "SSC377"
 	select SS_INFINITY6C
