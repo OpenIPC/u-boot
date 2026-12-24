@@ -1,0 +1,27 @@
+name: Shared tests
+
+on:
+  pull_request:
+    branches: [openipc]
+    paths:
+      - shared/**
+      - .github/workflows/shared-tests.yml
+  push:
+    branches: [openipc]
+    paths:
+      - shared/**
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: SPI NOR sizes and access past 16 MiB
+        run: |
+          gcc -Wall -Werror -Ishared/tests/stub -Ishared/include \
+            -o /tmp/spinor-bank shared/tests/spinor-bank.c
+          /tmp/spinor-bank

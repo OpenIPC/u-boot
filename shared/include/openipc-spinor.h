@@ -5,6 +5,16 @@
 
 #include <linux/types.h>
 
+/* Bytes by the JEDEC capacity code, the ID's third byte; 0: not a size */
+static inline u32 openipc_spinor_size(u8 cap)
+{
+	if (cap >= 0x10 && cap <= 0x1c)
+		return 1U << cap;
+	if (cap >= 0x20 && cap <= 0x22)
+		return 1U << (cap - 6);
+	return 0;
+}
+
 static inline int openipc_spinor_xmc_sr2(u8 mfr, u8 dev)
 {
 	return mfr == 0x20 &&

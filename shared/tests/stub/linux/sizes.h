@@ -1,0 +1,2 @@
+#define SZ_8M	0x00800000
+#define SZ_16M	0x01000000
