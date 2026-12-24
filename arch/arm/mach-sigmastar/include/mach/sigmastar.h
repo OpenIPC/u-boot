@@ -2,7 +2,7 @@
 /*
  * SigmaStar (MStar) camera SoCs: infinity3 (MSC313E, MSC316DC, MSC316DM),
  * infinity2m (SSD201, SSD202D), infinity6 (SSC325), infinity6b0 (SSC333,
- * SSC335, SSC337), infinity6e (SSC30K, SSC338Q), infinity6c (SSC377,
+ * SSC335, SSC337), infinity6e (SSC30K, SSC338Q, SSC339G), infinity6c (SSC377,
  * SSC378) and Mercury6 (SSC359G). They share the memory map and most of the register map; what
  * differs is under the die's name below.
  *
