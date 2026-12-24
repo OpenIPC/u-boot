@@ -4,6 +4,7 @@
 ******************************************************************************/
 
 #include <common.h>
+#include <openipc-spinor.h>
 #include <linux/mtd/mtd.h>
 #include "spi_ids.h"
 
@@ -2167,11 +2168,8 @@ static struct spi_info spi_info_generic = {
 /* A part not in the table: sized by its capacity byte, read on one line */
 struct spi_info *hisfc350_generic_info(const unsigned char *ids)
 {
-	const unsigned char cap = ids[2];
-	unsigned long size = 0;
+	const unsigned long size = openipc_spinor_size(ids[2]);
 
-	if (cap >= 0x14 && cap <= 0x19)
-		size = 1UL << cap;
 	printf("Spi: JEDEC id %02x%02x%02x is not in the table, %s\n",
 	       ids[0], ids[1], ids[2], size ? "probing it" : "no size in it");
 	if (!size)

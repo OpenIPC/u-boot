@@ -3,6 +3,7 @@
  */
 
 #include <common.h>
+#include <openipc-spinor.h>
 #include <asm/io.h>
 #include <linux/mtd/mtd.h>
 #include <linux/bug.h>
@@ -2563,16 +2564,16 @@ static int chip_spi_init(struct mtd_info_ex *mtd,
 /*
  * JESD216 layout: the 8-byte SFDP header (whose byte 6 is the number of
  * parameter headers) followed by 8-byte parameter headers, one per
- * table. Find the Basic Flash Parameter Table and take the density and
- * the address width out of it.
+ * table. Find the Basic Flash Parameter Table and take the density out
+ * of it.
  */
 static int fmc_spi_nor_sfdp_size(struct fmc_spi *spi, u_char cs,
-				 unsigned long *size, unsigned int *addrcycle)
+				 unsigned long *size)
 {
 	unsigned char hdr[SFDP_HEADER_LEN];
 	unsigned char ph[8];
 	unsigned char bfpt[2 * 4];
-	unsigned int i, nph, ptr, ndw, d1, d2, density;
+	unsigned int i, nph, ptr, ndw, d2, density;
 	unsigned long long bits;
 
 	if (fmc100_read_sfdp(spi, cs, 0, hdr, sizeof(hdr)))
@@ -2601,10 +2602,7 @@ static int fmc_spi_nor_sfdp_size(struct fmc_spi *spi, u_char cs,
 	if (ndw < 2 || fmc100_read_sfdp(spi, cs, ptr, bfpt, sizeof(bfpt)))
 		return -1;
 
-	/* DWORD 1 bits [18:17] hold the address width, DWORD 2 the
-	 * density: either 2^n bits (bit 31 set) or n + 1 bits. */
-	d1 = bfpt[0] | (bfpt[1] << 8) | (bfpt[2] << 16) |
-	     ((unsigned int)bfpt[3] << 24);
+	/* DWORD 2 is the density: either 2^n bits (bit 31 set) or n + 1 bits. */
 	d2 = bfpt[4] | (bfpt[5] << 8) | (bfpt[6] << 16) |
 	     ((unsigned int)bfpt[7] << 24);
 
@@ -2621,28 +2619,22 @@ static int fmc_spi_nor_sfdp_size(struct fmc_spi *spi, u_char cs,
 	if (*size < (4 * _64K) || *size > 0x80000000UL)
 		return -1;
 
-	/* Only leave 3-byte addressing when SFDP asks for more. */
-	*addrcycle = (*size > _16M && ((d1 >> 17) & 0x3)) ?
-		     SPI_NOR_4BYTE_ADDR_LEN : SPI_NOR_3BYTE_ADDR_LEN;
-
 	return 0;
 }
 
-/* Sized by SFDP, else by the ID's capacity byte up to 16 MiB; neither: not probed */
+/* Sized by SFDP, else by the ID's capacity byte; neither: not probed */
 static struct spi_nor_info *fmc_spi_nor_unknown_info(struct fmc_spi *spi,
 						     u_char cs, const u_char *ids)
 {
 	unsigned long size = 0;
-	unsigned int addrcycle = SPI_NOR_3BYTE_ADDR_LEN;
 
-	if (fmc_spi_nor_sfdp_size(spi, cs, &size, &addrcycle)) {
-		size = ids[2] >= 0x14 && ids[2] <= 0x18 ? 1UL << ids[2] : 0;
-		addrcycle = SPI_NOR_3BYTE_ADDR_LEN;
-	}
+	if (fmc_spi_nor_sfdp_size(spi, cs, &size))
+		size = openipc_spinor_size(ids[2]);
 	if (!size)
 		return NULL;
 	fmc_spi_nor_generic_info.chipsize = size;
-	fmc_spi_nor_generic_info.addrcycle = addrcycle;
+	fmc_spi_nor_generic_info.addrcycle = size > _16M ?
+		SPI_NOR_4BYTE_ADDR_LEN : SPI_NOR_3BYTE_ADDR_LEN;
 	return &fmc_spi_nor_generic_info;
 }
 
