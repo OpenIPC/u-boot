@@ -31,7 +31,7 @@
 #include <linux/delay.h>
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
-#include <openipc-spinor.h>
+#include <openipc-spinor-bank.h>
 
 #define SZ_PAGE			256
 #define SZ_SECTOR		0x10000
@@ -330,6 +330,20 @@ static void xmsfc_unprotect(u32 jedec)
 		xmsfc_write_reg(CMD_WRSR, sr1, 1);
 }
 
+static int xmsfc_set_bank(u8 bank)
+{
+#ifdef CONFIG_XM_SFC_V2
+	writel(bank, XM_SFC_RAM);
+#endif
+	xmsfc_write_reg(OPENIPC_CMD_WREAR, bank, 1);
+	return 0;
+}
+
+static int xmsfc_get_bank(void)
+{
+	return xmsfc_read_reg(OPENIPC_CMD_RDEAR, 1) & 0xff;
+}
+
 /* Before the first erase or program, when the probe left protection alone */
 static void xmsfc_unprotect_once(void)
 {
@@ -406,9 +420,8 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	for (i = 0; i < ARRAY_SIZE(xmsfc_ids); i++)
 		if (xmsfc_ids[i].jedec == jedec)
 			name = xmsfc_ids[i].name;
-	/* The last ID byte is log2 of the size on every part listed */
-	size = (jedec & 0xff) >= 0x14 && (jedec & 0xff) <= 0x19 ?
-		1 << (jedec & 0xff) : SZ_8M;
+	size = openipc_spinor_bank_size(jedec, xmsfc_announced, xmsfc_set_bank,
+					xmsfc_get_bank);
 	if (!name) {
 		printf("SF: unknown JEDEC id %06x, assuming %u MiB\n", jedec,
 		       size >> 20);
@@ -442,6 +455,7 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	mtd->_read = xmsfc_mtd_read;
 	mtd->_write = xmsfc_mtd_write;
 	mtd->_erase = xmsfc_mtd_erase;
+	openipc_spinor_bank_init(mtd);
 	mtd->priv = flash;
 
 	xmsfc_bus_mode();
