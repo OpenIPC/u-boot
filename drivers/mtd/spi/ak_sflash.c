@@ -14,7 +14,7 @@
  * spi_flash code. Like gk_sflash on openipc-gk710x, this driver provides
  * spi_flash_probe() itself, so mainline's non-DM spi_flash_*() wrappers,
  * the sf command and the environment in SPI flash work without the SPI and
- * spi-nor layers. Single lane, 3-byte addresses: parts up to 16 MiB.
+ * spi-nor layers. Single lane, 3-byte addresses.
  *
  * The AV100 family (AV100, EV300L) has the same controller at another
  * address, with its clock divider moved out to the system controller
@@ -29,7 +29,7 @@
 #include <linux/delay.h>
 #include <linux/mtd/mtd.h>
 #include <linux/sizes.h>
-#include <openipc-spinor.h>
+#include <openipc-spinor-bank.h>
 
 #ifndef CONFIG_AK39_AV130
 #define SPI_CON			(AK_SPI0_BASE + 0x00)
@@ -250,6 +250,20 @@ static int sf_write_sr(const u8 *sr, unsigned int len)
 	return ret ? ret : sf_wait_ready();
 }
 
+static int sf_set_bank(u8 bank)
+{
+	int ret = sf_write_enable();
+
+	if (!ret)
+		ret = sf_cmd(OPENIPC_CMD_WREAR, -1, &bank, NULL, 1);
+	return ret ? ret : sf_wait_ready();
+}
+
+static int sf_get_bank(void)
+{
+	return sf_read_reg(OPENIPC_CMD_RDEAR);
+}
+
 /* Clear the block protection a vendor loader may have left set */
 static void sf_unprotect(const u8 *id)
 {
@@ -448,8 +462,8 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 		printf("SF: no flash (JEDEC id %06x)\n", jedec);
 		return NULL;
 	}
-	/* The last ID byte is log2 of the size on the parts these boards carry */
-	size = id[2] >= 0x14 && id[2] <= 0x18 ? 1 << id[2] : SZ_8M;
+	size = openipc_spinor_bank_size(jedec, ak_announced, sf_set_bank,
+					sf_get_bank);
 
 	sf_unprotect(id);
 
@@ -473,6 +487,7 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	mtd->_read = ak_sf_read;
 	mtd->_write = ak_sf_write;
 	mtd->_erase = ak_sf_erase;
+	openipc_spinor_bank_init(mtd);
 	mtd->priv = flash;
 
 	/* Once: the environment and common/openipc.c probe again and again */
