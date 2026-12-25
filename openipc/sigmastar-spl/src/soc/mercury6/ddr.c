@@ -464,6 +464,7 @@ const struct ddr_board *ddr_init(unsigned int bond, int resume)
 		rmw16(ANA(0x44), 0x10, 0);
 		rmw16(ANA(0x45), 0, 0x200);
 	}
+	print("DDR:   ");
 	print(b->w->name);
 	print(resume ? ", resume\r\n" : "\r\n");
 	return b;

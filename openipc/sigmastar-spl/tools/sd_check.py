@@ -42,6 +42,8 @@ OURS_ONLY = {
     'infinity6b0': (0x1413, (0xF, 0x47, 4)),
     'mercury6': (0x1413, (0x103E, 0x00, 1)),
 }
+# the vendor leaves DMA where the ROM has set it, SRAM after a start from a card
+NO_BOOT_CLEAR = 'infinity3', 'infinity6'
 PLATFORM = (0x101E, 0x103C, 0x103E, 0x1038, 0x1133, 0x000E, 0x000F, 0x003F, 0x1419)
 BASE, FILE = 0x23200000, 0x23A00000
 CFLAGS = '-std=gnu11 -Os -Wall -Wextra -Werror -march=armv7-a -mthumb -mfloat-abi=soft ' \
@@ -185,7 +187,10 @@ def compare(job):
         lambda: card_of('sdhc' if kind in ('narrow', 'mute') else kind, FirstOf, wide=wide,
                         mute=(8, 55) if kind == 'mute' else ())
     a, b = run_vendor(root, family, mk(), regs), run_ours(image, store, v[2], v[4], mk(), regs)
-    return family, seed, kind, story(a, regs), story(b, regs), a.err, b.err
+    ours = story(b, regs)
+    if family in NO_BOOT_CLEAR:
+        ours = [e for e in ours if e != ('write', name(bank(v[2], 0x37)), 0)]
+    return family, seed, kind, story(a, regs), ours, a.err, b.err
 
 
 def load(job):
@@ -193,6 +198,8 @@ def load(job):
     data = payload(300001)
     files = [('NOTES.TXT', payload(700, 3)), ('UBOOT', data), ('IPL_CUST', payload(18000, 2))]
     kind, bits, how = what
+    if 'one file' in how:
+        files[1:] = [('IPL', payload(0x20000, 4) + data)]
     size = {12: 4, 16: 32, 32: 40}[bits] << 20
     fs = fat_fs(size, files, bits, {12: 4, 16: 4, 32: 1}[bits],
                 random.Random(5) if 'scattered' in how else None,
@@ -200,7 +207,8 @@ def load(job):
     img = fs if 'whole' in how else mbr(size + (1 << 20), [(6, 2048, fs)])
     k = {'bad': {5000: 1, 2600: 2}} if 'retry' in how else {}
     c = (Deaf if 'CMD12' in how else Card)(bytes(img), kind, **k)
-    x = run_ours(image, store, host, detect, c, background(0, {}),
+    regs = {bank(host, 0x37): 7} if 'ROM card' in how else {}
+    x = run_ours(image, store, host, detect, c, background(0, regs),
                  stuck='no reset' in how)
     got = bytes(x.u.mem_read(FILE, len(data)))
     ok = x.err == 'back' and x.result[:3] == (0, 0, 0) and x.result[4] == len(data) and \
@@ -261,8 +269,10 @@ def main():
         print('%d runs against the vendor, %d events: %d differ' % (n, events, bad))
         where = {f: (VENDOR[f][2], VENDOR[f][4]) if f in VENDOR else OURS_ONLY[f] for f in every}
         jobs = [(f, *built[f], *where[f], w) for f in every
-                for w in ([('sdhc', 32, 'mbr')] if f != every[0] else
-                          [('sdhc', 32, 'mbr'), ('sdhc', 32, 'whole scattered'),
+                for w in ([('sdhc', 32, 'mbr'), ('sdhc', 32, 'mbr ROM card'),
+                           ('sdhc', 32, 'mbr one file ROM card')] if f != every[0] else
+                          [('sdhc', 32, 'mbr'), ('sdhc', 32, 'mbr ROM card'),
+                           ('sdhc', 32, 'mbr one file ROM card'), ('sdhc', 32, 'whole scattered'),
                            ('sdsc', 16, 'mbr scattered'), ('sdv1', 12, 'whole'),
                            ('sdv1', 16, 'whole scattered'), ('sdhc', 32, 'mbr retry'), ('sdhc', 32, 'mbr no CMD12'),
                            ('sdhc', 32, 'mbr no reset'),

@@ -16,9 +16,7 @@ uint32_t soc_init(void)
 	if (CFG_DDR_SET == 3)
 		keep = resume_wanted();
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", DDR type ");
-	print_hex(type, 2);
-	print("\r\n");
+	banner("DDR type", type);
 	if (CFG_DDR_SET != 3)
 		keep = resume_wanted();
 	if (CFG_RESET_CAUSE && !keep)
@@ -37,13 +35,13 @@ uint32_t soc_init(void)
 		resume_leave();
 	ddr_open();
 	soc_analog_trim();
+	print("DDR:   ");
 	print(ddr);
-	print(", ");
+	print("\r\n");
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_hex(size >> 20, 3);
-	print("h MiB\r\n");
+	print_mib(size >> 20);
 	if (ddr_bist(size))
 		halt("BIST failed");
 	print("BIST OK\r\n");

@@ -1,6 +1,6 @@
 # infinity6b0: SSC333, SSC335(DE), SSC337(DE)
 
-Nothing here was tested on silicon. bank.index = 0x1F000000 + bank*0x200 + index*4.
+On silicon: SSC335DE, package 0a, DDR3 1866, 128 MiB, from an SD card to U-Boot's prompt. Nothing else. bank.index = 0x1F000000 + bank*0x200 + index*4.
 Images: IPL b05=g05c44be (OpenIPC ships it) b24=g24c6467 b40=g40bd5ed b8e=g8e218b4 b5f=g5f1da5a;
 IPL_CUST 849d6fd6 (g05c44be) b083609a (g24c6467) b1184f79 (g40bd5ed) 91c68679 (g8e218b4)
 43cc3eb7 (g5f1da5a) b428a803 (ga5fc26a).

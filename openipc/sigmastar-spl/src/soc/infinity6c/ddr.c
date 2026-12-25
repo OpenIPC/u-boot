@@ -595,6 +595,7 @@ const struct ddr_type *ddr_init(unsigned int bond)
 	dram_modes(b);
 #endif
 	ddr_efuse_trim();
+	print("DDR:   ");
 	print(b->type->name);
 	print("\r\n");
 	return b->type;

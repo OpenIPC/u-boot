@@ -359,7 +359,11 @@ class Bench:
                     if reg(5) | reg(6) << 16 != n * size:
                         self.log.append((self.us, 'E', 'DMA length', n, size))
                     d, e = c.transfer(n, size)
-                    self.u.mem_write(DRAM + (reg(3) | reg(4) << 16), d)
+                    to = reg(3) | reg(4) << 16
+                    if not reg(0x37) & 4:
+                        self.u.mem_write(DRAM + to, d)
+                    elif to + len(d) <= 0x40000:
+                        self.u.mem_write(IMI + to, d)
                     status |= e
                     event |= 4 if e == 0x20 else 1 | (e and 4)
             else:

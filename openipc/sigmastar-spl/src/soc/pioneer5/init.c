@@ -23,9 +23,7 @@ uint32_t soc_init(void)
 	rmw16(REG(0x103C, 0x60), 0x0380, 0x0080);
 	soc_cpu_clock_init();
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(r16(REG(CHIPTOP, 0x48)) & 0xF7, 2);
-	print("\r\n");
+	banner("package", r16(REG(CHIPTOP, 0x48)) & 0xF7);
 	if (CFG_RESET_CAUSE)
 		reset_cause();
 	resume = r16(SLEEP_MARK) == 0xBABE;
@@ -38,6 +36,7 @@ uint32_t soc_init(void)
 	}
 	soc_plls_init();
 	stamp(0, "MIU+");
+	print("DDR:   ");
 	print(ddr_set.name);
 	print("\r\n");
 	soc_ddr_init(resume);
@@ -48,8 +47,7 @@ uint32_t soc_init(void)
 	mib = soc_ddr_size();
 	if (!mib)
 		halt("no DRAM");
-	print_hex(mib, 5);
-	print("h MiB\r\n");
+	print_mib(mib);
 	if (dram_bist(mib > 1024 ? BIST_MAX : BIST_END(mib)))
 		halt("BIST failed");
 	print("BIST OK\r\n");

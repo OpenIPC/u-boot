@@ -84,12 +84,12 @@ void soc_clocks_init(void)
 void soc_reset_cause(void)
 {
 	if (!(r16(REG(PM_RESET, 0x00)) & 2)) {
-		print("power-on reset\r\n");
+		print("Reset: power-on\r\n");
 	} else if (r16(REG(WDT, 0x02)) & 1) {
-		print("watchdog reset\r\n");
+		print("Reset: watchdog\r\n");
 		rmw16(REG(WDT, 0x02), 0, 1);
 	} else {
-		print("software reset\r\n");
+		print("Reset: software\r\n");
 	}
 }
 

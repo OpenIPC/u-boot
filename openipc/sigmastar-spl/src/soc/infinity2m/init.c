@@ -50,9 +50,7 @@ uint32_t soc_init(void)
 		soc_pads_init(b);
 	soc_clocks_init();
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(bond, 2);
-	print("\r\n");
+	banner("package", bond);
 	if (!b)
 		halt("unknown package");
 	if (CFG_RESET_CAUSE)
@@ -77,8 +75,7 @@ uint32_t soc_init(void)
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_hex(size >> 20, 3);
-	print("h MiB\r\n");
+	print_mib(size >> 20);
 	ddr_bist_reset();
 	if (CFG_BIST) {
 		if (ddr_bist(size))

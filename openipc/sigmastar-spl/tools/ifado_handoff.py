@@ -75,7 +75,7 @@ def main():
     if a.boot:
         text = boot(a.qemu, a.machine, ours, a.boot)
         print(text)
-        sys.exit(not ('openipl' in text and 'U-Boot 20' in text and ANSWER in text))
+        sys.exit(not ('OpenIPC SPL' in text and 'U-Boot 20' in text and ANSWER in text))
     n = int.from_bytes(stock[UBOOT + 12:UBOOT + 16], 'big')
     uboot = lzma.decompress(stock[UBOOT + 64:UBOOT + 64 + n])
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(2) as ex:
