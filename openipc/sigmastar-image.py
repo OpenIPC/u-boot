@@ -329,6 +329,23 @@ def iford_nand(args):
     write_image(args.out, nand_cis_boot(args, sni, cis[0x1000:], stages))
 
 
+def ifado_nand(args):
+    """
+    Ifado's SPI NAND, our own first stage as IPL, no vendor's being known: the
+    CIS in block 0 (a flash record with BL0PBA 1 and no backup IPL, the PNI,
+    the flash list), IPL in block 1, our uImage in 2-5.
+    """
+    flash = read(args.ifado_nand_flash)
+    payload = lzma.compress(read(args.uboot), format=lzma.FORMAT_XZ,
+                            check=lzma.CHECK_CRC64, preset=6)
+    tag = ("MVX4##%-4s" % args.tag).replace(" ", "#") + "openIPC#CM_UBT2110#XVM"
+    img = uimage(payload, tag[:32], 0x23E00000)
+    blk = 0x20000
+    stages = (("IPL", blk, blk, read(args.ipl)), ("UBOOT", 2 * blk, 4 * blk, img))
+    sni = snib_fix(flash[:0x400], 1, 0)
+    write_image(args.out, nand_cis_boot(args, sni, flash[0x400:], stages))
+
+
 def write_image(path, boot):
     """The boot area as far as it holds data: what follows is erased flash,
     and the image is no bigger than what it carries, as OpenIPC's others."""
@@ -351,6 +368,7 @@ def main():
     table.add_argument("--gcis")
     ap.add_argument("--iford-cis", help="Iford: CIS area, 0xE000-0x18000")
     ap.add_argument("--ifado-flash", help="Ifado: records of sigmastar-flash-table.py")
+    ap.add_argument("--ifado-nand-flash", help="Ifado NAND: the same for SPI NAND")
     ap.add_argument("--ifliegen-tfa", help="Ifliegen: TF-A's u-bl32.bin")
     ap.add_argument("--ifliegen-nri", help="Ifliegen: flash.nri")
     ap.add_argument("--ifliegen-list", help="Ifliegen: flash_list.nri")
@@ -376,6 +394,8 @@ def main():
         return iford_nand(args)
     if args.ifliegen_sni:
         return ifliegen_nand(args)
+    if args.ifado_nand_flash:
+        return ifado_nand(args)
     if args.ifado_flash:
         return ifado(args)
     ipl, cust = read(args.ipl), read(args.ipl_cust)

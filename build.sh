@@ -198,6 +198,28 @@ build_ifado() {
         --out "output/u-boot-${soc}-nor.bin"
 }
 
+build_ifado_nand() {
+    soc=$1
+    builddir=${BOOT_SRCDIR}/output/build-${soc}-nand
+    spldir=${BOOT_SRCDIR}/output/build-${soc}-nand-spl
+    make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
+
+    rm -rf "${builddir}" "${spldir}"
+    mkconfig "${builddir}" openipc/openipc_config openipc/ifado_config \
+        openipc/${soc}_config openipc/nand_config && \
+    make ${make_opts} olddefconfig </dev/null >/dev/null && \
+    make ${make_opts} </dev/null && \
+    make -C openipc/sigmastar-spl SOC="${soc}" CONFIG="NAND=1 SD=1" \
+        OUT="${spldir}" && \
+    python3 openipc/sigmastar-flash-table.py openipc/ifado-nand-flash.txt \
+        "${spldir}/flash.bin" || return 1
+
+    python3 openipc/sigmastar-image.py --ipl "${spldir}/ipl.bin" \
+        --ifado-nand-flash "${spldir}/flash.bin" --tag IFDO \
+        --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
+        --out "output/u-boot-${soc}-nand.bin"
+}
+
 # SigmaStar Ifliegen: IPL, TF-A's SP_MIN, IPL_CUST, then U-Boot
 build_ifliegen() {
     soc=$1
@@ -288,6 +310,8 @@ build_soc() {
             build_ifliegen "${soc}" ;;
         ssc029a-nand)
             build_iford_nand ssc029a ;;
+        ssc375-nand|ssc373-nand)
+            build_ifado_nand "${soc%-nand}" ;;
         ssc034a-nand|ssc034b-nand)
             build_ifliegen_nand "${soc%-nand}" ;;
         ssd201-nand|ssd202d-nand|ssr621q-nand)
@@ -311,7 +335,7 @@ build_soc() {
 build_open_spl() {
     [ "${OPEN_SPL}" = open ] || return 0
     case "$1" in
-        ssc375|ssc373) return 0 ;;
+        ssc375|ssc373|ssc375-nand|ssc373-nand) return 0 ;;
         *-nand) image=output/u-boot-$1 config=NAND=1 ;;
         *) image=output/u-boot-$1-nor config= ;;
     esac
@@ -332,7 +356,7 @@ NAND_SOCS="ssd201 ssd202d ssr621q ssc325 ssc325de ssc327de ssc333 ssc335
     ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q ssc339g ssc377 ssc377d
     ssc377de ssc377qe ssc378de ssc378qe"
 ALL_SOCS="${NOR_SOCS} $(for s in ${NAND_SOCS}; do echo "${s}-nand"; done)
-    ssc029a-nand ssc034a-nand ssc034b-nand"
+    ssc029a-nand ssc375-nand ssc373-nand ssc034a-nand ssc034b-nand"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
