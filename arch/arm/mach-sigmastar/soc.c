@@ -217,22 +217,22 @@ static const struct ss_mem_row *ss_mem_row(void)
 
 #ifdef CONFIG_SS_KEEP_BLOCK
 /*
- * The kept block: 36 KiB of DDR that a reset leaves as it was and that
+ * The kept block: 40 KiB of DDR that a reset leaves as it was and that
  * neither U-Boot nor the kernel uses. Its first 32 KiB are for the
- * kernel's ramoops, its last page holds the boot counter's word, which
+ * kernel's ramoops, the page after them holds the boot counter's word, which
  * U-Boot counts in and the firmware clears once it is up (bootcount-clear,
  * through /dev/mem). The kernel is told where both are: bcargs.
  *
  * The IPLs of infinity6 and later fill the DDR with a test pattern at every
- * start, all but its last 1 MiB, so the block is the DDR's last 36 KiB:
+ * start, all but its last 1 MiB, so the block is the DDR's last 40 KiB:
  * above LX_MEM on infinity6, 6b0 and 6e, whose LX_MEM stops short of the
  * DDR's end, and taken from the kernel by mmap_reserved= where LX_MEM is
  * all of it (infinity6c, Ifado). infinity2m's IPL fills nothing, but the
  * DDR above LX_MEM is the SDK's memory map, up to the frame buffer at its
- * end: there the block is the last 36 KiB below it, and LX_MEM is that
+ * end: there the block is the last 40 KiB below it, and LX_MEM is that
  * much shorter.
  */
-#define SS_KEEP_SIZE		0x9000
+#define SS_KEEP_SIZE		0xA000
 #define SS_KEEP_RAMOOPS_SIZE	0x8000
 
 ulong ss_keep_base(void)
@@ -246,7 +246,7 @@ ulong ss_keep_base(void)
 
 /*
  * The boot counter (drivers/bootcount/bootcount.c, one word: the magic's
- * upper half and the count) in the kept block's last page. A word the
+ * upper half and the count) behind the kept block's ramoops. A word the
  * firmware cleared, or one lost with the power, reads as no count.
  */
 #define SS_BOOTCOUNT_ADDR	(ss_keep_base() + SS_KEEP_RAMOOPS_SIZE)
