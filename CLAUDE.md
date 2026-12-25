@@ -557,7 +557,10 @@ bash build.sh msc313e       # one or more SoCs (CROSS_COMPILE defaults to arm-li
 `SPL=open bash build.sh <soc>` writes `output/u-boot-<soc>-<nor|nand>-openspl.bin`
 beside the usual image, which does not change: a copy with openipl over every IPL
 and IPL_CUST erased (`tools/mkboot.py --into`); the flash tables stay, and so does
-Ifliegen's TF-A. **It has not run on silicon.** CI builds and boots both images of
+Ifliegen's TF-A. It has run on two boards, an SSC335DE and an SSC375A
+(strap `0x18`), on no other die. The image must have the header form of the
+die's vendor IPLs, or the mask ROM may refuse it: `openipc/sigmastar-spl/docs/header.md`,
+`mkipl.py` checks it. CI builds and boots both images of
 every leg, the open one as the artifact `openspl-<soc>`. The CI repository's
 `sigmastar` release takes both; the publish to OpenIPC/firmware takes `u-boot-<soc>`
 only.

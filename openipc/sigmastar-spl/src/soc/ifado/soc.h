@@ -3,6 +3,7 @@
 #define SOC_H
 
 #define SOC_NAME	"ifado"
+#define SOC_IPL_HEADER	0x20
 #define SOC_CPU_MODE	0x13
 
 /* 6 MHz generic timer; the PIU timer 0030.10 is not started by this loader */

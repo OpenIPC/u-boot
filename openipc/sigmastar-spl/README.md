@@ -3,9 +3,10 @@
 An open first-stage loader for MStar and SigmaStar camera SoCs, in C. It takes the place of
 the vendor's `IPL` and `IPL_CUST`: clocks, DRAM set-up and training, then U-Boot from flash.
 
-**On silicon only the SSC335DE has run it**: started from an SD card, DDR3 at 1866, up to
-U-Boot's prompt. Starting from flash and every other part are compared with the vendor's
-loaders in emulation only.
+**On silicon two boards have run it**: an SSC335DE, started from an SD card, DDR3 at 1866, up
+to U-Boot's prompt, and an SSC375A (ifado, package strap 18), started from SPI NOR at power-on,
+64 MiB DDR2 at 1333, up to a Linux login. Every other part is compared with the vendor's loaders
+in emulation only.
 
 ## Build
 
@@ -164,6 +165,7 @@ runs everything on fresh builds, or with `-k REGEX` a part of it:
 
 - **builds**: every register write and delay, in order, against each vendor build, with random
   fuses, reset values, DRAM sizes and data eyes. Register reads are not compared.
+- **headers**: `mkipl.py`'s table of forms against every vendor IPL, and our images.
 - **boot, auth, slots, stores, systems**: from reset to the next stage in Unicorn or QEMU, with
   flash chips, signatures and broken images.
 - **hand-off**: both chains stopped at U-Boot's first instruction in qemu-bench; CPU registers,
@@ -203,7 +205,9 @@ More, by family, in `docs`.
 ## Image header
 
 `IPL_` at 4, size at 8, at 0x0C a checksum of the bytes from 0x10: the sum of the 32-bit words
-on infinity3, 2m, 6, 6b0 and 6e, CRC-16/MODBUS and a mark on the others. `tools/mkipl.py` writes it.
+on infinity3, 2m, 6, 6b0 and 6e, CRC-16/MODBUS and a version on the others. With version 4 bytes 0x10-0x1F
+are free and the image ends in `_LPI`. `tools/mkipl.py` writes it and stops the build if the form is not
+the one of the die's vendor IPLs: `docs/header.md`.
 
 ## Origin
 

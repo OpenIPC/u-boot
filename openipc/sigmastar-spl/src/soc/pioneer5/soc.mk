@@ -1,3 +1,4 @@
+IPL_LEAST := 23072
 STORAGE := EMMC
 SOC_OBJS := init.o soc.o ddr.o pm51.o nanya_4g_2666.o nanya_8g_2666.o \
 	nanya_16g_3200.o samsung_16g_2666.o fields.o

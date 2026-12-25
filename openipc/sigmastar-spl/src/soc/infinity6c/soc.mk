@@ -1,3 +1,4 @@
+IPL_LEAST := 22368
 STORAGE := NAND SD EMMC USB
 SOC_OBJS := init.o soc.o ddr.o train.o flash.o otp.o \
 	fastboot.o jump.o lz4.o

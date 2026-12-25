@@ -25,6 +25,8 @@ STACK_TOP := 0x18000
 # for the key and the signature behind the image, and for code that runs in DRAM
 TRAILER_ROOM := 0x110
 MONITOR_ROOM := 0
+# the smallest vendor IPL of the die: ours is filled up to it
+IPL_LEAST := 0
 include $(SOC_DIR)/soc.mk
 VARIANT := $(strip $(SOC_CONFIG_$(SOC)))
 VERSION := $(or $(shell TZ=UTC git log -1 --abbrev=11 --date=format-local:"%b %d %Y - %H:%M:%S +0000" --format="g%h (%cd)" 2>/dev/null),unknown)
@@ -53,7 +55,7 @@ CFLAGS := -std=gnu11 -Os -Wall -Wextra -Werror $(CPU_FLAGS) -mthumb \
 LDFLAGS := -nostdlib -static -no-pie -Wl,--gc-sections -Wl,--build-id=none \
 	   -Wl,--no-warn-rwx-segments -Wl,-T,$(LDSCRIPT) \
 	   -Wl,--defsym=IPL_LIMIT=$(IPL_LIMIT),--defsym=VAR_LIMIT=$(VAR_LIMIT),--defsym=STACK_TOP=$(STACK_TOP) \
-	   -Wl,--defsym=TRAILER_ROOM=$(TRAILER_ROOM),--defsym=MONITOR_ROOM=$(MONITOR_ROOM) -Wl,-Map,$(OUT)/ipl.map
+	   -Wl,--defsym=TRAILER_ROOM=$(TRAILER_ROOM),--defsym=MONITOR_ROOM=$(MONITOR_ROOM),--defsym=IPL_LEAST=$(IPL_LEAST) -Wl,-Map,$(OUT)/ipl.map
 OBJECTS := $(addprefix $(OUT)/,$(OBJS) $(SOC_OBJS))
 HEADERS := $(OUT)/config $(wildcard src/include/*.h $(SOC_DIR)/*.h) Makefile $(SOC_DIR)/soc.mk
 
@@ -62,7 +64,7 @@ vpath %.S $(SOC_DIR) src/cpu
 
 $(OUT)/ipl.bin: $(OUT)/ipl.elf tools/mkipl.py
 	$(Q)$(CROSS_COMPILE)objcopy -O binary $< $(OUT)/ipl.raw
-	$(Q)python3 tools/mkipl.py $(OUT)/ipl.raw $@ $(HEADER) $(TRAILER)
+	$(Q)python3 tools/mkipl.py $(OUT)/ipl.raw $@ --family $(FAMILY) --least $(IPL_LEAST) $(HEADER) $(TRAILER)
 
 $(OUT)/ipl.elf: $(OBJECTS) $(LDSCRIPT) $(OUT)/config
 	$(Q)$(CC) $(CFLAGS) $(LDFLAGS) $(OBJECTS) -o $@
