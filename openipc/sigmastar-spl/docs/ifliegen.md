@@ -182,9 +182,12 @@ From ifado by vpath, unchanged: nor.c, uimage.c, cust.c, start.S. From infinity6
 
 ## On silicon
 
-One SSC385 camera (package 04, 64 MiB, SPI NOR) has run a build of it with test marks: DRAM start and
-memory test, NOR read, the monitor, U-Boot, and Linux with both cores. Nothing else has: not the other
-packages, not SPI NAND, SD, suspend or the fuse service.
+One SSC385 camera (package 04, 64 MiB, SPI NOR) starts with it from a whole-flash image: DRAM start and memory
+test, NOR read, the monitor, U-Boot, OpenIPC's Linux. The second core also came up later, from the running system.
+Not run on silicon: the other packages, SPI NAND, SD, suspend, the fuse service.
+
+Do not write to the DMA's FIFO (1107.17) for debugging once U-Boot has left DMA mode: a build whose second core did
+that hung where Linux opens its console, and the same build without it starts.
 
 ## Checks (in an emulator)
 - ifliegen_builds.py: every vendor build with a step table against ours with the matching options, 8 packages, random fuses,
