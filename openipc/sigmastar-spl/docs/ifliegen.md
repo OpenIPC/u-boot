@@ -180,7 +180,13 @@ addresses. Own ones: flash clock without tables 2f20 (done), XZ 3bac 4640 (share
 | soc.h: UBOOT_MAX | U-Boot may only grow to TF-A | `#ifndef` in load.h |
 From ifado by vpath, unchanged: nor.c, uimage.c, cust.c, start.S. From infinity6c: fastboot.c (included), lz4.c.
 
-## Checks (none on silicon)
+## On silicon
+
+One SSC385 camera (package 04, 64 MiB, SPI NOR) has run a build of it with test marks: DRAM start and
+memory test, NOR read, the monitor, U-Boot, and Linux with both cores. Nothing else has: not the other
+packages, not SPI NAND, SD, suspend or the fuse service.
+
+## Checks (in an emulator)
 - ifliegen_builds.py: every vendor build with a step table against ours with the matching options, 8 packages, random fuses,
   reset values, DRAM sizes and BIST failures; register writes in order and delays. 1840 runs, 784058 events, 471 halts on both sides,
   152 double BIST failures, 0 mismatches. Known differences are taken out only where they are as described in the tool: second
@@ -200,7 +206,7 @@ From ifado by vpath, unchanged: nor.c, uimage.c, cust.c, start.S. From infinity6
 - ifliegen_handoff.py (QEMU): all 8 packages, registers at U-Boot's entry: only the listed ones differ. `--boot`: U-Boot's
   prompt answers `bdinfo` on all 8, also with `--no-tfa` and with IPL_CUST (`--chain`). SPI NAND to the prompt on ssc034a.
 - Mutations caught: synthesizer, DDR delay, fuse field, resume delay, slot tie.
-- Not covered: USB beyond the store's own checks, a real RTOS or OP-TEE, silicon.
+- Not covered: USB beyond the store's own checks, a real RTOS or OP-TEE.
 - Shared eMMC driver, found by its own check: host register 0x37 is 0 at the vendor and left alone by ours, 16 of 16 runs.
 - **A chain test with one part's image is not enough**: CHAIN_CUST failed on SSC034B only, since share() passed on the placeholder
   flash record; the 34A image has a real one.

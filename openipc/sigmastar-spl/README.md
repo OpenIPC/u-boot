@@ -3,9 +3,9 @@
 An open first-stage loader for MStar and SigmaStar camera SoCs, in C. It takes the place of
 the vendor's `IPL` and `IPL_CUST`: clocks, DRAM set-up and training, then U-Boot from flash.
 
-**On silicon only the SSC335DE has run it**: started from an SD card, DDR3 at 1866, up to
-U-Boot's prompt. Starting from flash and every other part are compared with the vendor's
-loaders in emulation only.
+**On silicon two parts have run it**: the SSC335DE from an SD card, DDR3 at 1866, up to U-Boot's
+prompt, and the SSC385 from SPI NOR, DDR2 at 1333, up to Linux on both cores. Every other part is
+compared with the vendor's loaders in emulation only.
 
 ## Build
 
