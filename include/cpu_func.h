@@ -70,6 +70,14 @@ void invalidate_dcache_range(unsigned long start, unsigned long stop);
 void invalidate_dcache_all(void);
 void invalidate_icache_all(void);
 
+#ifdef CONFIG_SYS_DCACHE_BOOTM
+void bootm_dcache_on(void);
+void bootm_dcache_off(void);
+#else
+static inline void bootm_dcache_on(void) {}
+static inline void bootm_dcache_off(void) {}
+#endif
+
 enum {
 	/* Disable caches (else flush caches but leave them active) */
 	CBL_DISABLE_CACHES		= 1 << 0,
