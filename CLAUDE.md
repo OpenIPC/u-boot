@@ -302,9 +302,10 @@ not Iford's MCM write at bank `0x1132`), with:
   sets PM sleep reg 9 bit 11, without which the console prints but takes no
   input (qemu does not model it); the 8250 then serves the console.
 - SP_MIN stays in the DDR's last 128 KiB as the kernel's PSCI, `0x23FE0000`
-  at 64 MiB and `0x27FE0000` at 128 MiB (`--ifliegen-tfa-load`; the open first
-  stage works it out): the binary is position independent, and `LX_MEM` leaves
-  it only that. U-Boot keeps to the first 48 MiB, as the SDK's (`CONFIG_SGS_RAM_SIZE`), or the kernel hangs at its
+  at 64 MiB and `0x27FE0000` at 128 MiB (`--ifliegen-tfa-load`): the binary is
+  position independent, and `LX_MEM` leaves it only that. The open first stage
+  puts its own PSCI there (`src/soc/ifliegen/psci.S`: second core, reset; no
+  suspend) and its images have no TF-A. U-Boot keeps to the first 48 MiB, as the SDK's (`CONFIG_SGS_RAM_SIZE`), or the kernel hangs at its
   first PSCI call. DDR is probed (no size register known), up to 128 MiB.
 - `memlx`/`memsz`: the SDK's set_config, `0x7FE0000`/`0x5000000` at 128 MiB,
   `0x3FE0000`/`0x2000000` at 64 MiB. Machine 5120 (MACH_TYPE_IFACKEL, its
@@ -562,8 +563,8 @@ bash build.sh msc313e       # one or more SoCs (CROSS_COMPILE defaults to arm-li
 `openipc/sigmastar-spl` (openipl) does in one stage what IPL and IPL_CUST do.
 `SPL=open bash build.sh <soc>` writes `output/u-boot-<soc>-<nor|nand>-openspl.bin`
 beside the usual image, which does not change: a copy with openipl over every IPL
-and IPL_CUST erased (`tools/mkboot.py --into`); the flash tables stay, and so does
-Ifliegen's TF-A. **It has not run on silicon.** CI builds and boots both images of
+and IPL_CUST erased (`tools/mkboot.py --into`), Ifliegen's TF-A too; the flash
+tables stay. **It has not run on silicon.** CI builds and boots both images of
 every leg, the open one as the artifact `openspl-<soc>`. The CI repository's
 `sigmastar` release takes both; the publish to OpenIPC/firmware takes `u-boot-<soc>`
 only.

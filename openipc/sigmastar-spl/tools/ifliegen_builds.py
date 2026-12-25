@@ -235,7 +235,7 @@ def main():
             if opt not in built:
                 out = '%s/%s' % (a.out, (opt or 'plain').replace(' ', '-'))
                 subprocess.run(['make', '--no-print-directory', 'SOC=ifliegen', 'OUT=' + out,
-                                'CONFIG=' + opt], check=True, stdout=subprocess.DEVNULL)
+                                'CONFIG=TFA=1 ' + opt], check=True, stdout=subprocess.DEVNULL)
                 built[opt] = open(out + '/ipl.bin', 'rb').read(), symbols(out + '/ipl.elf')
             ours, sym = built[opt]
             jobs = [(vendor, ours, sym, b, kw, labels, MARK_AT if kind == 'resume' else None, old)

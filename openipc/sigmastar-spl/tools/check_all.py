@@ -34,13 +34,14 @@ BUILDS = {
     'infinity6-set1': ('infinity6', 'DDR_SET=1'), 'infinity6-set2': ('infinity6', 'DDR_SET=2'),
     'infinity6c-update': ('infinity6c', 'FLASH_TABLE_UPDATE=1'),
     'infinity6-nand': ('infinity6', 'NAND=1 PARTS=1'),
+    'ifliegen': ('ifliegen', 'TFA=1'), 'ifliegen-psci': ('ifliegen', ''),
     'iford-otp': ('ssc029b', 'EFUSE_SERVICE=1'), 'iford-od': ('ssc029b', 'OVERDRIVE=1 PARTS=1'),
     'iford-tee': ('ssc029a', 'OPTEE=1'), 'ssc029b/FAST_BOOT=3': ('ssc029b', 'FAST_BOOT=3'),
     **{x + '-full': (x, 'BL31=2 PM51=1') for x in (
         'pioneer5', 'pioneer5-nanya-8g', 'pioneer5-nanya-16g', 'pioneer5-samsung-16g')},
 }
 PLAIN = ('infinity3 msc313e msc316dc msc316dm infinity2m infinity6 infinity6b0 infinity6e infinity6c '
-         'mercury6 ifado ssc029a ssc029b ssc029c ifliegen infinity7 infinity7-lpddr4 pioneer5').split()
+         'mercury6 ifado ssc029a ssc029b ssc029c infinity7 infinity7-lpddr4 pioneer5').split()
 FULL = 'infinity6c ifado ifliegen ssc029b'.split()
 
 
@@ -148,7 +149,7 @@ def checks(a):
     for s in 'ssc375', 'ssc373':
         jobs[s + ' hand-off'] = hand('ifado_handoff', s, s, b('ifado/ipl.bin'))
     for s in 'ssc034a', 'ssc034b':
-        jobs[s + ' hand-off'] = hand('ifliegen_handoff', s, s, b('ifliegen/ipl.bin'))
+        jobs[s + ' hand-off'] = hand('ifliegen_handoff', s, s, b('ifliegen-psci/ipl.bin'))
     for s, m in ('ssc029a', 'ssc029a'), ('ssc029b', 'ssc029b,bond=0x10'), ('ssc029c', 'ssc029b'):
         jobs[s + ' hand-off'] = hand('iford_handoff', s, m, b(s + '/ipl.bin'))
     return jobs
@@ -205,7 +206,7 @@ def main():
                 o.write(i.read().ljust(16 << 20, b'\xff'))
     with ThreadPoolExecutor(8) as ex:
         todo = [(n, n) for n in PLAIN] + [(n, s, c) for n, (s, c) in BUILDS.items()]
-        todo += [(n, n, '', ('everything', 'nochain')) for n in FULL]
+        todo += [(n, *BUILDS.get(n, (n, '')), ('everything', 'nochain')) for n in FULL]
         list(ex.map(lambda x: make(a, *x), todo[:len(PLAIN)]))
         list(ex.map(lambda x: make(a, *x), todo[len(PLAIN):]))
     with ThreadPoolExecutor(a.j) as ex:

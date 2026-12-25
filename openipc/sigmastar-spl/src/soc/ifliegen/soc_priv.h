@@ -4,9 +4,9 @@
 
 #include <stdint.h>
 
-/* start TF-A, Linux's PSCI, from the partition TF_A and let it enter U-Boot */
+/* the vendor's TF-A from the partition TF_A for Linux's PSCI, instead of psci.S */
 #ifndef CFG_TFA
-#define CFG_TFA		1
+#define CFG_TFA		0
 #endif
 /* what to start without U-Boot: 1 Linux, 2 an RTOS, 3 Linux and an RTOS on the second core */
 #ifndef CFG_FAST_BOOT
@@ -25,6 +25,9 @@
 /* go back to a kernel that TF-A has suspended to DRAM */
 #ifndef CFG_RESUME
 #define CFG_RESUME	0
+#endif
+#if CFG_RESUME && !CFG_TFA
+#error "RESUME=1 needs TFA=1: psci.S does not suspend"
 #endif
 
 /* open the bus to the normal world, for an OP-TEE that sets it up again */
@@ -80,5 +83,7 @@ void __attribute__((noreturn)) resume_jump(void);
 void urdma_on(void);
 void urdma_off(void);
 void leave_marks(void);
+
+extern const uint8_t psci_image[], psci_cold[], psci_image_end[];
 
 #endif

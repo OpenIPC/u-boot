@@ -30,7 +30,7 @@
 #define SBOT_TAIL	0x20
 
 
-static uint32_t tfa_base, tfa_entry, next_entry;
+static uint32_t secure_base, secure_entry, next_entry;
 
 /* 104 and 133 MHz come from a synthesiser of their own */
 static void nor_synth(uint32_t set, uint8_t a, uint8_t b, uint8_t c)
@@ -107,18 +107,18 @@ void leave_marks(void)
 		w16(REG(0x1018, 0x1F), 0x9D);
 }
 
-/* the last code: TF-A enters its first argument as the normal world */
+/* the last code: the monitor enters its first argument as the normal world */
 static void __attribute__((noreturn)) next_stage(void)
 {
-	void (*tfa)(uint32_t next, uint32_t r1, uint32_t arm, uint32_t r3) =
-		(void (*)(uint32_t, uint32_t, uint32_t, uint32_t))tfa_entry;
+	void (*monitor)(uint32_t next, uint32_t r1, uint32_t arm, uint32_t r3) =
+		(void (*)(uint32_t, uint32_t, uint32_t, uint32_t))secure_entry;
 
 	if (CFG_BOOT_TIMES)
 		memcpy((void *)TIMES_KEPT, (const void *)TIMES, TIMES_SIZE);
 	asm volatile("mcr p15, 0, %0, c7, c5, 0; dsb; isb" : : "r" (0));
-	if (!tfa_entry)
+	if (!secure_entry)
 		jump_arm(next_entry);
-	tfa(next_entry, 0, 1, 0);
+	monitor(next_entry, 0, 1, 0);
 	for (;;)
 		;
 }
@@ -144,7 +144,7 @@ static const char *tfa_header(uint8_t *hdr, uint32_t room, uint32_t *size, uint3
 		return "bad TF-A header CRC";
 	if (hdr[UIMAGE_COMP] || *size > TFA_ROOM || *size + UIMAGE_HDR > room || entry >= *size)
 		return "bad TF-A image";
-	tfa_entry = tfa_base + entry;
+	secure_entry = secure_base + entry;
 	return 0;
 }
 
@@ -178,8 +178,8 @@ static const char *tfa_read(const struct store *from, const struct extent *e)
 	}
 	if (xz_crc32(data, size, 0) != crc)
 		return "bad TF-A data CRC";
-	memset((void *)tfa_base, 0, TFA_ROOM);
-	memcpy((void *)tfa_base, data, size);
+	memset((void *)secure_base, 0, TFA_ROOM);
+	memcpy((void *)secure_base, data, size);
 	return 0;
 }
 
@@ -210,7 +210,7 @@ static const char *tfa_load(const struct store *from)
 		return "no TF-A partition";
 	why = tfa_read(from, &e);
 	if (why)
-		tfa_entry = 0;
+		secure_entry = 0;
 	return why;
 }
 
@@ -293,7 +293,7 @@ static const struct store *boot_store(uint16_t source)
 	return 0;
 }
 
-static const char *tfa_prepare(const struct store *from, uint32_t entry)
+static const char *monitor_prepare(const struct store *from, uint32_t entry)
 {
 #if CFG_TFA
 	const struct store *flash = boot_store(r16(BOOT_SOURCE) & SOURCE_ANY);
@@ -303,7 +303,7 @@ static const char *tfa_prepare(const struct store *from, uint32_t entry)
 		flash = &nor_store;
 	if (CFG_SD && from == &sd_store)
 		why = tfa_load(from);
-	if (!tfa_entry)
+	if (!secure_entry)
 		why = tfa_load(flash);
 	if (why && auth_wanted())
 		return why;
@@ -313,6 +313,8 @@ static const char *tfa_prepare(const struct store *from, uint32_t entry)
 	}
 #else
 	(void)from;
+	memcpy((void *)secure_base, psci_image, psci_image_end - psci_image);
+	secure_entry = secure_base + (psci_cold - psci_image);
 #endif
 	next_entry = entry;
 	leave_marks();
@@ -326,11 +328,11 @@ void __attribute__((noreturn)) system_start(const struct store *from, uint32_t e
 	const char *why;
 
 	urdma_on();
-	why = tfa_prepare(from, entry);
+	why = monitor_prepare(from, entry);
 	if (why)
 		halt(why);
 #if CFG_FAST_BOOT == 3
-	if (!tfa_entry)
+	if (!secure_entry)
 		halt("no TF-A to start the second core");
 #endif
 	uart_drain();
@@ -345,7 +347,7 @@ const char *soc_load(uint32_t dram_size, uint32_t *entry)
 	const char *why = "";
 
 	/* the last 128 KiB: Linux is given all the memory below */
-	tfa_base = DRAM_BASE + dram_size - TFA_ROOM;
+	secure_base = DRAM_BASE + dram_size - TFA_ROOM;
 	if (auth_wanted() && r16(SOC_KEY_FUSE) & SOC_KEY_EC)
 		return "signed with an elliptic curve key, only RSA is supported";
 	if (CFG_UART_LOAD && r16(REG(MAILBOX, 0x03)) == ROM_SERIAL) {
@@ -380,7 +382,7 @@ const char *soc_load(uint32_t dram_size, uint32_t *entry)
 	if (*entry == SOC_CUST_ADDR && share(dram_size))
 		return "no flash tables for IPL_CUST";
 #endif
-	why = tfa_prepare(from, *entry);
+	why = monitor_prepare(from, *entry);
 	*entry = (uint32_t)next_stage;
 	return why;
 }

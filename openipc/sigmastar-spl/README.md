@@ -54,9 +54,9 @@ ssc385, ssc385d and ssc387 have openipl only: one image, `output/u-boot-<soc>-<n
 `make image` leaves `build/<soc>/boot.bin` for NOR: openipl, and U-Boot as an xz uImage where
 the family's layout has it. With `UBOOT_DIR` U-Boot is built out of tree from a clean tree that
 `build.sh` has put the shared layer in;
-with `UBOOT=u-boot.bin` a ready one is taken. There is nothing of the vendor's in the image,
-except that ifliegen needs TF-A's SP_MIN for Linux's PSCI (`TFA=`, by default the one in
-`UBOOT_DIR`), for which no source is public.
+with `UBOOT=u-boot.bin` a ready one is taken. There is nothing of the vendor's in the image.
+On ifliegen Linux needs PSCI to start the second core: `psci.S` answers it. `CONFIG=TFA=1` takes the
+vendor's TF-A instead (`TFA=`, by default the one in `UBOOT_DIR`).
 
     python3 tools/mkboot.py --soc FAMILY --ipl ipl.bin --into stock.bin --out boot.bin
 
