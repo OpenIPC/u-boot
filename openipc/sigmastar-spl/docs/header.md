@@ -2,7 +2,8 @@
 
 What the mask ROM reads first. No mask ROM was dumped, so what exactly it checks is not known. What the vendor's images
 look like is: 228 IPLs from cameras and SDKs. `tools/mkipl.py` writes ours in the same form and stops the build at
-another one (`FORMS`); `tools/header_check.py VENDOR` holds that table against the vendor's files.
+another one (`FORMS`); `tools/header_check.py VENDOR` holds that table against the vendor's files, `tools/header_check.py
+ifado=ipl.bin` only one of ours against the table.
 
 | offset | field | source |
 |---|---|---|

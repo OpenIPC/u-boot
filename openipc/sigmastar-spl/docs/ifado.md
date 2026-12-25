@@ -4,11 +4,13 @@ Vendor images in openipl-vendor/ifado, in pairs:
 
 | short | IPL | IPL_CUST | from | packages (101E.48 & 0x7F) |
 |---|---|---|---|---|
-| iD | b3aba10d (6d40100, g1952c8f) | 3a59f57d | Dahua, = openipc/ifado-ipl.bin without its trailer | 10 11 14 15 18 19 |
+| iD | b3aba10d (6d40100, g1952c8f) | 3a59f57d | Dahua | 10 11 14 15 18 19 |
 | iT | 1d3e027b | 175367f5 | Tiandy SSC373 | those + 00 04 21 23 25 29 |
 | iS | d37e861a | feea987e | SSC375 dump, oldest | same as iT |
 
 Packages: 00 04 10 14 18 DDR2-1333 64 MB; 11 15 19 21 25 29 DDR3-2133 128 MB; 23 DDR3 256 MB.
+Bits [5:4]: 1 QFN88, 2 QFN128 by the names in the IPLs; 0 has no name. The strap does not tell SSC373 from SSC375: a
+board with a chip marked SSC373 (22 pins a side) has 14, the vendor's IPL prints it as `D-14`. One said to be marked SSC375A has 18.
 For the packages iD has, its DDR values are the ones of iT. iS has older values: CFG DDR_SET=1.
 
 ## The framework ("IMG_LD" loaders: ifado, iford, ifliegen)
@@ -63,15 +65,19 @@ At the IPL's size rounded up to 0x1000: 0x8000 with iD, 0x9000 with iT; the offs
 - The signature is either 00 01 FF.. 00 + digest (**no DigestInfo**), or RSA-PSS (SHA-256, MGF1, any salt length).
 - Keys are big-endian moduli inside the images: IPL at size - 0x10 - keylen, IPL_CUST at size - keylen (nothing behind
   it). First word 0: use the fused key. IPL_CUST: digest of `size` bytes, signature right behind.
-- **Proof that this is the scheme: the shipped openipc/ifado-ipl.bin and Dahua's IPL_CUST carry valid signatures**
+- **Proof that this is the scheme: Dahua's IPL and IPL_CUST carry valid signatures**
   that verify with the public key in the IPL. The headers' flags are 0, so nobody checks them.
 - Signed U-Boot: a uImage called "sbot" whose payload is [real uImage, padded to 16] [32 bytes "SSTARSBT" if
   encrypted] [signature] [32 zero bytes if not encrypted]. The digest covers the payload up to the signature.
 - **A chip with the secure boot fuse set**: the mask ROM checks the IPL first, against the key in the fuses, so an
-  unsigned loader most likely never starts and the console stays empty. That is not tried on a chip. Neither image of
-  ours can help there: U-Boot has no signature of the board maker's. Look before writing the flash: bit 0 of
+  unsigned loader most likely never starts. The SDK's guide for Iford says the ROM then prints `AUTH ERR`, maybe at
+  38400 or 57600 baud. That is not tried on a chip. Our images
+  cannot help there: U-Boot has no signature of the board maker's. Look before writing the flash: bit 0 of
   `0x1F0071C0` (0038.70) is 1 on such a chip, `md.w 1f0071c0 1` in a U-Boot or `devmem 0x1F0071C0 16` in Linux.
   If openipl does run on one, from a card for instance, it says "Fuses: secure boot is on" and goes on.
+- Boot source, 0038.70: bit 5 NOR, bit 4 "NOR, skip SD", bit 2 SPI NAND, bit 3 "SPI NAND, skip SD", bit 12 USB (the
+  vendor's kernel for this die). So the mask ROM has a card as a source; what a board is strapped to and the name of the
+  file there are not known (`IPL` on the SSC335DE).
 - "SSTARSBT" block: +0x0A key slot, +0x0B bit 0 encrypted, bits 1-2 mode (0 ECB, 1 CTR, 2 CBC), +0x10 IV. The AES
   key is in the fuses: slots 1-8 AES-128, 9-12 AES-256. The inner uImage's 64-byte header stays plain.
 - Vendor bugs: PSS with a 4096-bit key never ends (8-bit counter over 479 bytes); each digest is also written to
@@ -148,7 +154,7 @@ for CHAIN_CUST=1. Without it: "SHM:not initial, initcall fail".
 - Unknown package: we stop with a message, the vendor loops.
 - No good U-Boot in the flash: the vendor's IPL_CUST reports `XZ_DATA_ERROR` and jumps to what it has. We check the
   CRC first, look for `UBOOT` or `IPL` on an SD card (SD=1), then wait for a uImage on the serial line.
-- No training exists to compare: the vendor's DDR set-up is a fixed table per package, ours has the same values in the
+- No training exists to compare (one strap, 18, has run on a board): the vendor's DDR set-up is a fixed table per package, ours has the same values in the
   same order with the same delays. What a board can still get wrong is the package strap and the DRAM die inside.
 - Status fields whose record names no register to read (XM25QH64C, XM25QH128C, NM25Q128, W25Q64J and more): the vendor
   does not unlock them and writes the quad bit over the whole register. We read the register the write command
@@ -159,7 +165,9 @@ for CHAIN_CUST=1. Without it: "SHM:not initial, initcall fail".
 ## Where a start stopped, by the last line
 | last line | where |
 |---|---|
-| nothing | the mask ROM did not take the IPL (secure boot fuse, flash not written or not read), or the wrong UART |
+| `E:CDSPI HDR ERR` | the mask ROM found no header it takes: the image is not at 0, not whole, or its form is wrong (header.md) |
+| `AUTH ERR` | the mask ROM wants a signature: secure boot fuse |
+| nothing | the wrong UART or speed, no power, or our code before its first line |
 | `Reset: ...` | in the clocks and registers of the DDR set-up; `unknown package [HALT]`: no table for this strap |
 | `DDR:   set up, ` | switching the MIU to its PLL |
 | `DDR:   set up, PLL on, BIST ` | the hardware BIST; `failed, status xxxx` is 1012.70, twice and we stop |
@@ -169,13 +177,20 @@ for CHAIN_CUST=1. Without it: "SHM:not initial, initcall fail".
 | `NOR ... in the chip list` | reading U-Boot; `send tabs, ...`: the reason is in the lines before |
 | `Jumping to U-Boot` | the hand-off, or U-Boot before its banner |
 
-## Checks
-One board has run it, SSC375A at package strap 18 with 64 MiB DDR2, from NOR at power-on (header.md); all else is
-emulation:
+## On silicon
+One board, 25 Dec 2026: chip said to be marked SSC375A, package strap 18, 64 MiB DDR2, NOR c84018 (GD25Q128, its record
+asks for the plain fast read 0B), our loader and U-Boot alone.
+- Proven there: the mask ROM takes the header (header.md), start at power-on, clocks, UART, the DDR2 values of strap 18
+  with BIST and our own test, NOR in one-bit mode, the CRC and unpacking of U-Boot, the hand-off; then U-Boot with its
+  environment, OpenIPC's kernel, a DHCP lease and the login.
+- Not tried: reset and warm start, a start in the cold or many in a row, the other straps, DDR3 and 128 MiB, quad
+  reads, SPI NAND, SD, the serial load, signed images.
+
+## Checks in emulation
 - compare.py --soc ifado (iD): 60 runs, 562072 events. ifado_builds.py (iD, iT, iS): 366 runs, 3158678 events, 31
   halts on both sides, 30 double BIST failures. No mismatches; writes in order, and delays.
 - ifado_bootcheck.py (Unicorn, to U-Boot): iD on package 15 and iT on 00 (`--bond 0x00`), 117 boots each with the 30 NOR
-  records of openipc/ifado-cis.bin, 0 differ but for what iT sets up beyond ours (watchdog, audio, end of the BIST).
+  records of openipc/ifado-nor-flash.txt, 0 differ but for what iT sets up beyond ours (watchdog, audio, end of the BIST).
 - ifado_auth.py: 64 signed or encrypted boots, 0 differ (engine models are ours). ifado_otp.py: 864 fuse calls, 0
   differ; it calls the function behind the SMC. The SMC path itself ran only for our monitor, in QEMU.
 - ifado_handoff.py (QEMU): packages 15 11 10 14 on ssc375 and 00 04 10 on ssc373, only the listed differences. `--boot`:
