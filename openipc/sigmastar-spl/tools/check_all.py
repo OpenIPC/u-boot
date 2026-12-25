@@ -87,6 +87,8 @@ def checks(a):
                             *q, *out('iflst')],
         'ifliegen systems': ['ifliegen_systems', nor('ssc034a'), nor('ssc034b'), v + '/ifliegen',
                              *q, *out('iflsy')],
+        'ifliegen monitor': ['ifliegen_monitor', a.uboot + '/openipc/ifliegen-tf-a.bin', b('ifliegen-psci')],
+        'ifliegen calls': ['ifliegen_calls', nor('ssc034a'), *q, *out('iflca')],
         'iford builds': ['iford_builds', v + '/iford', '--runs', '3', '--jobs', '6', *out('iford')],
         'iford boot': ['iford_bootcheck', nor('ssc029b'), b('ssc029b')],
         'iford auth': ['iford_auth', nor('ssc029b'), b('ssc029b')],

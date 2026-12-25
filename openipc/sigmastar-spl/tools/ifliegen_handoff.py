@@ -25,13 +25,13 @@ EXPECTED = {'100d.60', '100d.61', '100d.62', '100d.75', '100d.76', '1004.00',
             '1107.17'} | {'1002.%02x' % n for n in (2, *range(4, 0x11))}
 # IPL_CUST's receive ring, for its serial upgrade only
 EXPECTED |= {'1107.%02x' % n for n in (0, 2, 8, 9, 0xA, 0xD)}
-# where the second core goes, in the vendor's TF-A and in psci.S
+# where the second core goes, in the vendor's TF-A and in ours
 EXPECTED |= {'1020.14'}
 # the last command, where the vendor has written the record of a listed chip to the flash
 EXPECTED |= {'100d.%02x' % n for n in (0, 1, 2, 0x78, 0x79)}
 
 
-# the monitor's own: psci.S has one vector table and no MMU
+# the monitor's own: ours has one vector table and no MMU
 MONITOR = {'MVBAR', 'SCR_S', 'SCTLR_EL1_S', 'VBAR_EL1_S'}
 
 

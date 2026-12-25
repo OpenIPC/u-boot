@@ -313,8 +313,8 @@ static const char *monitor_prepare(const struct store *from, uint32_t entry)
 	}
 #else
 	(void)from;
-	memcpy((void *)secure_base, psci_image, psci_image_end - psci_image);
-	secure_entry = secure_base + (psci_cold - psci_image);
+	memcpy((void *)secure_base, monitor_image, monitor_image_end - monitor_image);
+	secure_entry = secure_base;
 #endif
 	next_entry = entry;
 	leave_marks();

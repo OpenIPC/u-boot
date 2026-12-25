@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-/* the vendor's TF-A from the partition TF_A for Linux's PSCI, instead of psci.S */
+/* the vendor's TF-A from the partition TF_A for Linux's PSCI, instead of monitor.c */
 #ifndef CFG_TFA
 #define CFG_TFA		0
 #endif
@@ -22,12 +22,9 @@
 #ifndef CFG_LZ4
 #define CFG_LZ4		0
 #endif
-/* go back to a kernel that TF-A has suspended to DRAM */
+/* go back to a kernel that was suspended to DRAM */
 #ifndef CFG_RESUME
-#define CFG_RESUME	0
-#endif
-#if CFG_RESUME && !CFG_TFA
-#error "RESUME=1 needs TFA=1: psci.S does not suspend"
+#define CFG_RESUME	1
 #endif
 
 /* open the bus to the normal world, for an OP-TEE that sets it up again */
@@ -84,6 +81,6 @@ void urdma_on(void);
 void urdma_off(void);
 void leave_marks(void);
 
-extern const uint8_t psci_image[], psci_cold[], psci_image_end[];
+extern const uint8_t monitor_image[], monitor_image_end[];
 
 #endif

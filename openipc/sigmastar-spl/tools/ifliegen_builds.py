@@ -231,7 +231,8 @@ def main():
                 print('%s halt: the build does not look for disabled parts' % build)
                 continue
             tz = 'tz_ipl_init_setup' in labels.values()
-            opt = ('DDR_SET=1 ' * old + 'TZ_OPEN=1 ' * tz + {'plain': '', 'halt': 'DISABLED_HALT=1', 'resume': 'RESUME=1'}[kind]).strip()
+            opt = ('DDR_SET=1 ' * old + 'TZ_OPEN=1 ' * tz + 'RESUME=0 ' * (NO_RESUME in vendor) +
+                   'DISABLED_HALT=1' * (kind == 'halt')).strip()
             if opt not in built:
                 out = '%s/%s' % (a.out, (opt or 'plain').replace(' ', '-'))
                 subprocess.run(['make', '--no-print-directory', 'SOC=ifliegen', 'OUT=' + out,

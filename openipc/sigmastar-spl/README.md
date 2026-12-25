@@ -55,8 +55,8 @@ ssc385, ssc385d and ssc387 have openipl only: one image, `output/u-boot-<soc>-<n
 the family's layout has it. With `UBOOT_DIR` U-Boot is built out of tree from a clean tree that
 `build.sh` has put the shared layer in;
 with `UBOOT=u-boot.bin` a ready one is taken. There is nothing of the vendor's in the image.
-On ifliegen Linux needs PSCI to start the second core: `psci.S` answers it. `CONFIG=TFA=1` takes the
-vendor's TF-A instead (`TFA=`, by default the one in `UBOOT_DIR`).
+On ifliegen Linux needs PSCI to start the second core: `src/soc/ifliegen/monitor.c`
+answers it, with suspend and the fuse service (**it can burn fuses**). `CONFIG=TFA=1` takes the vendor's TF-A instead (`TFA=`, by default the one in `UBOOT_DIR`).
 
     python3 tools/mkboot.py --soc FAMILY --ipl ipl.bin --into stock.bin --out boot.bin
 
@@ -187,7 +187,8 @@ DRAM's timing: the vendor's DDR4 training fails there as ours does.
 - With `AUTH` U-Boot does not start without a valid signature. The vendor's infinity2m and
   infinity3 loaders start encrypted images unsigned; `DECRYPT=1` does that too. Not signed, as
   the images have no signature for them: BL31 on infinity7 and pioneer5 (CRC only), and PM51
-  (`PM51=1`, header only). `RESUME=1` goes back to what is in DRAM without a signature.
+  (`PM51=1`, header only). `RESUME=1`, the default on ifliegen, goes back to what is
+  in DRAM without a signature.
 
 More, by family, in `docs`.
 

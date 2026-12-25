@@ -76,6 +76,22 @@ $(OUT)/%.o: %.c $(HEADERS) | $(OUT)
 $(OUT)/%.o: %.S $(HEADERS) | $(OUT)
 	$(Q)$(CC) $(CFLAGS) -c $< -o $@
 
+$(OUT)/secure_%.o: %.c $(HEADERS) | $(OUT)
+	$(Q)$(CC) $(CFLAGS) -fpie -c $< -o $@
+
+$(OUT)/secure_%.o: %.S $(HEADERS) | $(OUT)
+	$(Q)$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/secure.elf: $(addprefix $(OUT)/secure_,$(SECURE_OBJS)) $(SOC_DIR)/monitor.ld
+	$(Q)$(CC) $(CFLAGS) -nostdlib -static -no-pie -Wl,--build-id=none -Wl,--no-warn-rwx-segments \
+		-Wl,--pic-veneer,-T,$(SOC_DIR)/monitor.ld $(filter %.o,$^) -o $@
+
+$(OUT)/secure.bin: $(OUT)/secure.elf
+	$(Q)$(CROSS_COMPILE)objcopy -O binary $< $@
+
+$(OUT)/monitor_image.o: monitor_image.S $(OUT)/secure.bin
+	$(Q)$(CC) $(CFLAGS) -Wa,-I$(OUT) -c $< -o $@
+
 $(OUT)/config: FORCE | $(OUT)
 	$(Q)echo '$(SOC) $(CONFIG) $(VERSION)' | cmp -s - $@ || echo '$(SOC) $(CONFIG) $(VERSION)' > $@
 
