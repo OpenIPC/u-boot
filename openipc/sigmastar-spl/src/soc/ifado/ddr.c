@@ -384,6 +384,7 @@ const struct ddr_type *ddr_init(unsigned int bond)
 	dig(0x78, 0);
 	mask_all(0, 0, 0);
 	dig(0x0F, 0x8C08);
+	print("DDR:   ");
 	print(b->type->name);
 	print("\r\n");
 	return b->type;

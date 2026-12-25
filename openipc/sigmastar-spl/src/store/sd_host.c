@@ -180,7 +180,7 @@ static void set_up(uint8_t idx, uint32_t arg, uint16_t kind, uint32_t to, uint16
 	put(FUNC_CTL, host.func);
 	if (host.gen > 1 && !host.mmc)
 		put(JOB_PATH, 0);
-	if (host.gen && !host.mmc)
+	if (!host.mmc)
 		put(BOOT, 0);
 	put(SD_MODE, host.mode | host.width | (n && !host.mmc ? MODE_STOP_CLK : 0));
 	put(SD_CTL, rsp | host.ctl);

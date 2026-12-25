@@ -3,8 +3,9 @@
 An open first-stage loader for MStar and SigmaStar camera SoCs, in C. It takes the place of
 the vendor's `IPL` and `IPL_CUST`: clocks, DRAM set-up and training, then U-Boot from flash.
 
-**Nothing here has run on silicon.** It is compared with the vendor's loaders in emulation
-only, and the mask ROM accepting an unsigned image of ours is unproven too.
+**On silicon only the SSC335DE has run it**: started from an SD card, DDR3 at 1866, up to
+U-Boot's prompt. Starting from flash and every other part are compared with the vendor's
+loaders in emulation only.
 
 ## Build
 
@@ -17,18 +18,18 @@ only, and the mask ROM accepting an unsigned image of ours is unproven too.
 
 | Family | Parts | DRAM | Boots from | Loader / room, bytes |
 |---|---|---|---|---|
-| infinity3 | MSC313E, MSC316DC, MSC316DM, MSC316DE, MSC316QE, MSC318 | DDR2, DDR3 | NOR, SD | 13936 / 45056 |
-| infinity2m | SSD201, SSD202D, SSR621Q | DDR2, DDR3 | NOR, SPI NAND, SD | 14736 / 36864 |
-| infinity6 | SSC323, SSC325, SSC325DE, SSC327DE | DDR2, DDR3 | NOR, SPI NAND, SD | 13328 / 36864 |
-| infinity6b0 | SSC333, SSC335, SSC335DE, SSC337, SSC337DE | DDR2, DDR3 | NOR, SPI NAND, SD | 13680 / 36864 |
-| infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 14848 / 40960 |
-| infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18016 / 36864 |
-| mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16512 / 32768 |
-| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 15888 / 32768 |
-| iford | SSC029A, SSC029B, SSC029C, iford-lpddr4x | DDR3, DDR4, LPDDR4X | NOR, SPI NAND, SD, eMMC, USB | 19088 / 57344 |
-| ifliegen | SSC034A, SSC034B | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 17424 / 49152 |
-| infinity7 | infinity7-lpddr4 | DDR4, LPDDR4 | eMMC | 17344 / - |
-| pioneer5 | pioneer5-nanya-8g, pioneer5-nanya-16g, pioneer5-samsung-16g | DDR4 | eMMC | 16400 / - |
+| infinity3 | MSC313E, MSC316DC, MSC316DM, MSC316DE, MSC316QE, MSC318 | DDR2, DDR3 | NOR, SD | 14224 / 45056 |
+| infinity2m | SSD201, SSD202D, SSR621Q | DDR2, DDR3 | NOR, SPI NAND, SD | 15008 / 36864 |
+| infinity6 | SSC323, SSC325, SSC325DE, SSC327DE | DDR2, DDR3 | NOR, SPI NAND, SD | 13648 / 36864 |
+| infinity6b0 | SSC333, SSC335, SSC335DE, SSC337, SSC337DE | DDR2, DDR3 | NOR, SPI NAND, SD | 14000 / 36864 |
+| infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 15136 / 40960 |
+| infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18304 / 36864 |
+| mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16816 / 32768 |
+| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 16176 / 32768 |
+| iford | SSC029A, SSC029B, SSC029C, iford-lpddr4x | DDR3, DDR4, LPDDR4X | NOR, SPI NAND, SD, eMMC, USB | 19376 / 57344 |
+| ifliegen | SSC034A, SSC034B | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 17728 / 49152 |
+| infinity7 | infinity7-lpddr4 | DDR4, LPDDR4 | eMMC | 17648 / - |
+| pioneer5 | pioneer5-nanya-8g, pioneer5-nanya-16g, pioneer5-samsung-16g | DDR4 | eMMC | 16704 / - |
 
 Sizes are of the default build. Everything but NOR is an option: `NAND=1`, `SD=1`, `EMMC=1`,
 `USB=1`; the make fails where a family has no such thing. infinity7 and pioneer5 start U-Boot
@@ -60,6 +61,48 @@ except that ifliegen needs TF-A's SP_MIN for Linux's PSCI (`TFA=`, by default th
 
 puts openipl in an image that already has the vendor's stages, on NOR or SPI NAND. NAND needs
 this: the mask ROM reads the chip's record from the first pages, and those tables are kept.
+
+## Booting from an SD card or USB
+
+For a camera whose flash is empty, broken or removed. Tried on the SSC335DE; the other
+infinity6b0 parts, SSC333, SSC335, SSC337 and SSC337DE, have the same loader.
+
+1. Format an SD card as FAT32.
+2. Copy `u-boot-<soc>-nor-openspl.bin` to its root directory and **rename it to `IPL`**: capital
+   letters, no extension. Windows hides extensions, so turn them on and check that the name is
+   not `IPL.bin`.
+3. Put the card in and power the camera on. The mask ROM is known to take the card when it cannot
+   read the flash: with the chip removed, or with pin 6 (clock) of a SOIC-8 SPI NOR shorted to
+   ground at power-on. Remove the short once text appears.
+
+The serial console, 115200 8N1, then shows
+
+    OpenIPC SPL g0123456789a (Dec 25 2026 - 12:00:00 +0000)
+    SoC:   infinity6b0, package 0a
+    Reset: power-on
+    DDR:   DDR3 1866
+    DRAM:  128 MiB
+    BIST OK
+    memtest OK
+    Trying to boot from SD
+    SD card
+    IPL on the card, 231480 bytes
+
+and U-Boot. One file is enough: the ROM starts the loader at its beginning, which takes U-Boot
+from the same file. To try another U-Boot, put its uImage next to it as `UBOOT`; that one goes
+first. With a card in, these builds look there before the flash on every start.
+
+**U-Boot saves its environment to the flash at `0x40000` when it finds none there.** Back up a
+flash with the vendor's firmware before you start U-Boot with it connected.
+
+The file has to be the `-nor-openspl` one: the ordinary images have the vendor's loader, which on
+these parts cannot read a card, and in the NAND ones the loader is not at the beginning. On the
+other families SD is an option here, `SD=1`, that is off in the images, and nobody has tried
+renaming the file there; on infinity3 it cannot work, as the image has the loader at `0x4000`.
+
+**USB:** renaming a file does not help there, a USB stick is not known to start any of these
+parts. Over USB the mask ROM is a device that waits for SigmaStar's tool on a PC; `USB=1` builds
+of infinity6c, iford and ifliegen go on with that session. Once U-Boot runs, it can read a stick.
 
 ## Options
 

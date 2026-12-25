@@ -309,6 +309,9 @@ build_open_spl() {
         *-nand) image=output/u-boot-$1 config=NAND=1 ;;
         *) image=output/u-boot-$1-nor config= ;;
     esac
+    case "$1" in
+        ssc333*|ssc335*|ssc337*) config="${config} SD=1" ;;
+    esac
     make -C openipc/sigmastar-spl SOC="${1%-nand}" CONFIG="${config}" \
         OUT="${BOOT_SRCDIR}/output/build-$1-openspl" \
         STOCK="${BOOT_SRCDIR}/${image}.bin" \

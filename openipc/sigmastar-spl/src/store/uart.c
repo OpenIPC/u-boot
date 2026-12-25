@@ -27,6 +27,16 @@ int uart_probe(void)
 	return 0;
 }
 
+void uart_wait_tabs(void)
+{
+	unsigned int seen = 0;
+
+	print("send tabs, then U-Boot's uImage, to load it from the serial port\r\n");
+	while (seen < TABS)
+		if (UART_RX_READY() && UART_RX() == TAB)
+			seen++;
+}
+
 static uint32_t kept;
 
 static void receive(uint8_t *to, uint32_t len)

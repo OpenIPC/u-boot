@@ -88,11 +88,11 @@ void soc_publish_part(void)
 void soc_reset_cause(void)
 {
 	if (r16(REG(WDT, 0x02)) & 1)
-		print("watchdog reset\r\n");
+		print("Reset: watchdog\r\n");
 	else if (r16(REG(PMPOR, 0x01)) & 1)
-		print("software reset\r\n");
+		print("Reset: software\r\n");
 	else
-		print("power-on reset\r\n");
+		print("Reset: power-on\r\n");
 }
 
 void soc_clocks_init(void)

@@ -86,7 +86,6 @@ const char *soc_load(uint32_t dram_size, uint32_t *entry)
 		return why;
 	print(why);
 	print("\r\n");
-	while (!uart_probe())
-		;
+	uart_wait_tabs();
 	return store_load(&uart_store, dram_size, entry);
 }

@@ -18,7 +18,7 @@ struct sd_slot {
 	/* the bit is low with a card in */
 	uint32_t detect;
 	uint16_t detect_bit;
-	/* host: 1 has BOOT to clear, 2 also JOB_PATH, 3 also JOB_MODE */
+	/* host: 2 has JOB_PATH to clear, 3 also JOB_MODE */
 	uint8_t gen;
 	uint8_t off_ms, on_ms;
 	const struct sd_step *setup, *off, *on, *slow, *fast;

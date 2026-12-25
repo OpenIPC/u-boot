@@ -251,6 +251,7 @@ int ddr_init(unsigned int bond)
 		return -1;
 	}
 	type = t;
+	print("DDR:   ");
 	print(t->name);
 	print("\r\n");
 

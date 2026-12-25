@@ -132,7 +132,7 @@ void soc_reset_cause(const struct board *b)
 		if (dog)
 			rmw16(REG(WDT, 0x02), 0, 1);
 	}
-	print(dog ? "watchdog reset\r\n" : soft ? "software reset\r\n" : "power-on reset\r\n");
+	print(dog ? "Reset: watchdog\r\n" : soft ? "Reset: software\r\n" : "Reset: power-on\r\n");
 }
 
 static void utmi_init(uint16_t bank, uint16_t companion)
