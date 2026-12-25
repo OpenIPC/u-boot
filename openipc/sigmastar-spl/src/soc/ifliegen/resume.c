@@ -115,6 +115,25 @@ static uint32_t dma_crc(const struct mark *m)
 	return r16(BDMA(0x0C)) | (uint32_t)r16(BDMA(0x0D)) << 16;
 }
 
+/* the mark in the RTC outlives a power cut, the DRAM does not */
+static void __attribute__((noreturn)) start_over(const char *why)
+{
+	print(why);
+	print(", starting over\r\n");
+	uart_drain();
+	rmw16(PM_POR, 0, 1);
+	rmw16(WDT_CLEAR, 0, 1);
+	if (r16(CHIP_REVISION) >> 8 <= 1) {
+		rmw16(FLASH_RESET, 0, 2);
+		rmw16(FLASH_RESET, 4, 0);
+		rmw16(FLASH_RESET, 0, 8);
+	}
+	delay_ticks(15 * TICKS_1MS);
+	w8(CHIP_RESET, CHIP_RESET_KEY);
+	delay_ticks(100 * TICKS_1MS);
+	halt("no reset");
+}
+
 void resume_jump(void)
 {
 	volatile struct mark *m = (volatile struct mark *)DRAM_BASE;
@@ -122,9 +141,9 @@ void resume_jump(void)
 
 	if (now.magic[0] != MARK_MAGIC0 || now.magic[1] != MARK_MAGIC1 ||
 	    now.version != 1 || now.valid != MARK_VALID)
-		halt("nothing to resume in DRAM");
+		start_over("nothing to resume in DRAM");
 	if ((now.len | now.len_high) && dma_crc(&now) != now.crc)
-		halt("the suspended system is damaged");
+		start_over("the suspended system is damaged");
 	m->valid = 0;
 	leave_marks();
 	print("resume at ");

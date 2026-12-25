@@ -41,7 +41,8 @@ the start of the DRAM and copies sleep.c to the SRAM. That stops the DRAM's clie
 (`suspend_crc=`), puts the DRAM into self-refresh, turns its PHY and PLL off and writes 0A5A, then 0A58 to 103E.09 (103E.35 if 101E.48
 bits 3-4 are 1). **That is a pin: the board has to cut the power on it and restore it on the alarm.** Without that the chip stands
 still until a power cycle, with the vendor's too. The kernel's RTC driver has left CBA0 in 0034.42, by which the loader (RESUME) knows
-to wake the DRAM and jump back.
+to wake the DRAM and jump back. The RTC keeps that mark when the camera loses power asleep, the DRAM keeps nothing: the vendor's
+loader then stands still at "nothing to resume" until the next power cycle. Ours clears the mark, resets the chip and starts normally.
 1004.00 counts the steps, A001 to A005.
 
 CPU_SUSPEND to standby is a WFI. To power-down it is one too, a core has no switch, but ours then starts the core at the address it was

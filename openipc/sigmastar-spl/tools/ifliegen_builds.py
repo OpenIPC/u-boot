@@ -12,6 +12,7 @@ differences are taken out of one side only where they are as described, and coun
   size   the older DDR value set does not write the DRAM size to 1659.0D
   pads   the SD and eMMC builds leave the SPI flash controller alone
   drain  before the suspended kernel, 2 ms for the last of our console to leave the UART
+  restart  without a suspended kernel in the DRAM the vendor's stands still, ours resets the chip
 """
 import argparse
 import glob
@@ -52,6 +53,7 @@ MODES_AGAIN = bytes.fromhex('42f22e')
 DEAD = ('fail', 'fail')
 DRAIN = 'D', 0, 0, 24000
 FAIL_MARK = ('W', 1, reg(0x000E, 0x2E), 0x79)
+POR, WDT_CLEAR, FLASH_RESET = reg(0x0006, 0x01), reg(0x0030, 0x02), reg(0x003F, 0x1D)
 MARK_AT = IMI + 0x3E000
 
 
@@ -112,6 +114,15 @@ def without(ev, regs):
     return ev[:at[0]] + ev[at[0] + len(regs):] if len(at) == 1 else ev
 
 
+def restart(ev):
+    """Where the reset at the end starts, None if it is not one."""
+    for flash in ([], [FLASH_RESET] * 3):
+        want = [0, POR, WDT_CLEAR, *flash, 0, FAIL_MARK[2], 0]
+        if [x[2] for x in ev[-len(want):]] == want and ev[-len(want)] == DRAIN and ev[-2] == FAIL_MARK:
+            return len(ev) - len(want)
+    return None
+
+
 def one(job):
     vendor, ours, sym, package, kw, labels, resume, old = job
     at = vendor.find(DELAY)
@@ -145,6 +156,11 @@ def one(job):
         return package, len(eo), known, 'dead' if good else 'second BIST failure: %d of %d, %s' % (
             len(eo), cut, o.err)
     halted = v.err == o.err == 'halt'
+    if resume and halted:
+        if restart(eo) is None:
+            return package, len(eo), known, 'no reset: %s' % ' | '.join(map(name, eo[-9:]))
+        known.add('restart')
+        del eo[restart(eo):]
     bad = next((i for i, (a, b) in enumerate(zip(ev, eo)) if a != b), None)
     if bad is None and len(ev) != len(eo):
         bad = min(len(ev), len(eo))

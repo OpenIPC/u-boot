@@ -48,12 +48,6 @@ enum { CORE_ON, CORE_OFF, CORE_PENDING };
 #define SRAM_OPEN		REG(0x11FE, 0x21)
 #define GICC_CTLR		0x16002000u
 #define GICC_NO_BYPASS		0x1E0
-#define PM_POR			REG(0x0006, 0x01)
-#define WDT_CLEAR		REG(0x0030, 0x02)
-#define CHIP_REVISION		REG(0x001E, 0x67)
-#define FLASH_RESET		REG(0x003F, 0x1D)
-#define CHIP_RESET		REG(0x000E, 0x2E)
-#define CHIP_RESET_KEY		0x79
 
 #define SCR_WAKE		6
 
