@@ -25,6 +25,7 @@
 #define SS_XIU_FLASH_BASE	0x14000000
 
 /* Banks */
+#define SS_BANK_PMPOR		0x0006
 #define SS_BANK_PMSLEEP		0x000E
 #define SS_BANK_PMGPIO		0x000F
 #define SS_BANK_FSP_PM		0x0016
@@ -70,6 +71,13 @@
 /* PM sleep reg 0x2E: 0x79 resets the chip */
 #define SS_PM_RESET		SS_REG(SS_BANK_PMSLEEP, 0x2E)
 #define SS_PM_RESET_KEY		0x79
+#define SS_PM_REBOOT_TYPE	SS_REG(SS_BANK_PMPOR, 0x01)
+
+#define SS_WDT_CLR		SS_REG(SS_BANK_TIMER0, 0x00)
+#define SS_WDT_RST		SS_REG(SS_BANK_TIMER0, 0x02)
+#define SS_WDT_RST_FLAG		BIT(0)
+#define SS_WDT_MAX_L		SS_REG(SS_BANK_TIMER0, 0x04)
+#define SS_WDT_MAX_H		SS_REG(SS_BANK_TIMER0, 0x05)
 
 /* infinity6e: the bond, which says which FSP the flash is on */
 #define SS_CHIP_BOND		SS_REG(SS_BANK_CHIPTOP, 0x48)
@@ -134,6 +142,7 @@
 #ifndef __ASSEMBLY__
 void ss_miu_flush(void);
 unsigned int ss_fsp_bank(void);
+void ss_watchdog_stop(void);
 void ss_set_mem_env(void);
 unsigned long ss_keep_base(void);
 int ms_sdmmc_initialize(void);

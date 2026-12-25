@@ -35,7 +35,6 @@ ARGS = 'console=ttyS0,115200 root=/dev/ram'
 RTOS_ARGS = 'heap=1M rtosrd_addr=0x22800000 rtosrd_size=0x20000 loader=1 rtos_master=%d'
 I_CACHE, SVC, MONITOR, TRAP = 0x1000, 0x1D3, 0x1D6, 0xBAD
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-f.PNI = 0xF000
 
 
 def probe(out, load, tags, tag, cross):

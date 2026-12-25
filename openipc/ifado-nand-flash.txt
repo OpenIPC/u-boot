@@ -1,0 +1,169 @@
+nand
+default spare=64 page=2048 block_pages=64 sector=512 clock=54 ipl_block=10 ipl_copy=27 backups=3
+  backup_step=1 ecc_on=00@b0:10 otp_lock=00@b0:80 otp_on=00@b0:40 unlock_srp0=00@a0:80 read=6b+8
+  program=32 random=34 rom_id=eeee010006 rom_spare=64 rom_page=2048 rom_sector=512
+  rom_block_pages=64 rom_blocks=1024 rom_ipl_block=10 rom_ipl_copy=27 rom_backups=3
+  rom_backup_step=1
+W25N01JWZEIG id=efbc21 blocks=1024 clock=80 ipl_copy=24 backup_step=2 flags=34 busy_us=5000000
+  unlock_tb=00@a0:4 unlock_bp=00@a0:78 unlock_srp0=- read=ed/2+16 cache_read=1 cache_next=ed+18
+  cache_last=00@b0/1:8
+SPINANDVER vendor=SIGMASTAR id=eeee010006 spare=- page=- block_pages=- sector=- clock=-
+  has_phase=232 phase=1 ecc_on=- otp_lock=- otp_on=- unlock_srp0=- random=-
+W25N01JWZEIG id=efbc21 blocks=1024 clock=80 flags=34 busy_us=5000000 unlock_tb=00@a0:4
+  unlock_bp=00@a0:78 unlock_srp0=- read=ed/2+16 cache_read=1 cache_next=ed+18 cache_last=00@b0/1:8
+  rom_flags=3 rom_clock=86 rom_dma=1 rom_drive=010201020102 rom_read=6b0200000800000003000000
+  rom_quad=1f0fb001
+GD5F4GQ4UAYIG vendor=GIGADEVICE id=c8f4 spare=128 blocks=0x1000 phase=3 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+GD5F1GQ4UAYIG vendor=GIGADEVICE id=c8f1 blocks=1024 has_phase=177 phase=2 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+GD5F1GQ4UAW vendor=GIGADEVICE id=c810 blocks=1024 has_phase=208 phase=1 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+GD5F1GQ4UBYIG vendor=GIGADEVICE id=c8d1 spare=128 blocks=1024 has_phase=209 phase=2 flags=50
+  busy_us=35000 unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1
+GD5F2GQ4UBYIG vendor=GIGADEVICE id=c8d2 blocks=2048 has_phase=150 phase=2 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+GD5F1GQ4UBYIGNO vendor=GIGADEVICE id=c8d5 blocks=1024 has_phase=149 phase=2 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+GD5F1GQ4UEYIH vendor=GIGADEVICE id=c8d9 blocks=1024 has_phase=169 phase=2 info_end=48 flags=34
+  busy_us=5000000 unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0/1:1 cache_read=2
+  cache_next=31 cache_last=3f cache_check=24
+GD5F2GQ5UEYIGR vendor=GIGADEVICE id=c852 blocks=2048 has_phase=22 phase=2 flags=34 busy_us=50000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+GD5F1GM7UExxG vendor=GIGADEVICE id=c891 blocks=1024 flags=42 busy_us=500000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1
+GD5F2GM7UExxG vendor=GIGADEVICE id=c892 blocks=2048 flags=42 busy_us=500000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+GD5F1GQ5UEYIH id=c831 blocks=1024 flags=34 busy_us=50000 unlock_cmp=00@a0:2 unlock_bp=00@a0:38
+  unlock_srp0=00:80*0 quad_on=00@b0:1
+GD5F1GQ5UEYIG id=c851 blocks=1024 flags=34 busy_us=50000 unlock_cmp=00@a0:2 unlock_bp=00@a0:38
+  unlock_srp0=- quad_on=00@b0:1
+GD5F4GQ6xExxG vendor=GIGADEVICE id=c855 spare=128 blocks=0x1000 flags=34 busy_us=5000000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1
+GD5F4GM5UFYIG vendor=GIGADEVICE id=b468c8 spare=128 page=0x1000 blocks=2048 flags=34
+  busy_us=5000000 unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1
+GD5F4GM8 vendor=GIGADEVICE id=c895 blocks=0x1000 flags=50 busy_us=50000000 unlock_cmp=00@a0:20
+  unlock_bp=00@a0:38 quad_on=00@b0:1
+W25N512GV vendor=WINBOND id=efaa20 blocks=512 has_phase=176 phase=2 flags=34 busy_us=500000
+  unlock_tb=00@a0:4 unlock_bp=00@a0:78 unlock_srp1=00@a0:1 cache_read=1 cache_next=eb+8
+  cache_last=0f@b0/1:8
+W25N01GV vendor=WINBOND id=efaa21 blocks=1024 has_phase=179 phase=2 info_end=48 flags=34
+  busy_us=5000000 unlock_tb=00@a0:4 unlock_bp=00@a0:78 unlock_srp1=00@a0:1 cache_read=1
+  cache_next=eb+8 cache_last=0f@b0/1:8
+W25N01KV vendor=WINBOND id=efae21 blocks=1024 flags=50 busy_us=5000000 unlock_tb=00@a0:4
+  unlock_bp=00@a0:78 unlock_srp1=00@a0:1 read=6b/2+8 program=32/2 random=34/2
+W25M02GV vendor=WINBOND id=efab21 blocks=2048 has_phase=184 phase=2 ecc_on=- otp_lock=- otp_on=-
+  unlock_srp0=- read=- program=- random=-
+W25N02KV vendor=WINBOND id=efaa22 spare=128 blocks=2048 flags=34 busy_us=5000000 unlock_tb=00@a0:4
+  unlock_bp=00@a0:78 unlock_srp1=00@a0:1
+W25N04KV vendor=WINBOND id=efaa23 spare=128 blocks=2048 flags=18 busy_us=50000000 unlock_tb=00@a0:4
+  unlock_bp=00@a0:78 unlock_srp1=00@a0:1
+MX35LF1G24AD vendor=MXIC id=c21403 spare=128 blocks=1024 flags=34 busy_us=500000 ecc_on=-
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/3+8
+MX35LF2G24AD vendor=MXIC id=c22403 spare=128 blocks=2048 planes=2 flags=290 busy_us=500000 ecc_on=-
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32@1000/2
+  random=34@1000/2
+MX35LF1GE4AB vendor=MXIC id=c212 blocks=1024 has_phase=204 phase=1 info_end=48 flags=34
+  busy_us=500000 unlock_cmp=00@a0:2 unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1 program=32+8
+  cache_next=31 cache_last=3f cache_busy=00@c0/1:40 cache_check=4
+MX35LF2GE4AB vendor=MXIC id=c222 blocks=2048 planes=2 has_phase=226 phase=1 flags=34 busy_us=500000
+  unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1 program=32+8
+MX35LF2GE4AD vendor=MXIC id=c22603 blocks=2048 flags=34 busy_us=500000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 cache_read=2 cache_next=31 cache_last=3f cache_busy=00@c0/1:80
+  cache_check=4
+MX35LF4GE4AD vendor=MXIC id=c23703 spare=128 page=0x1000 blocks=2048 flags=50 busy_us=5000000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1
+TC58CVG0S3H vendor=TOSHIBA id=98e240 blocks=1024 has_phase=82 phase=2 flags=10 busy_us=500000
+  otp_lock=- otp_on=- unlock_tb=00@a0:4 unlock_bp=00@a0:38 program=32+8 random=34+8
+TC58CVG1S3H vendor=TOSHIBA id=98eb40 blocks=2048 has_phase=42 phase=2 flags=10 busy_us=500000
+  otp_lock=- otp_on=- unlock_bp=00@a0:38 program=32+8 random=34+8
+TC58CVG1S3HRAIG vendor=TOSHIBA id=98cb blocks=2048 flags=10 busy_us=500000 otp_lock=- otp_on=-
+  unlock_bp=00@a0:38 program=02+8 random=84+8
+MT29F1G01AAADD vendor=MICRON id=2c12 blocks=1024 planes=2 clock=50 has_phase=2 phase=1 ecc_on=-
+  otp_lock=- otp_on=- unlock_srp0=- read=- program=- random=-
+MT29F2G01AAAED vendor=MICRON id=2c22 blocks=2048 planes=2 has_phase=22 phase=1 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+MT29F2G01ABAGDS vendor=MICRON id=2c24 spare=128 blocks=2048 planes=2 has_phase=88 phase=1 flags=10
+  busy_us=50000 otp_lock=- otp_on=- unlock_tb=00@a0:4 unlock_bp=00@a0:78
+MT29F4G01AAADD vendor=MICRON id=2c32 blocks=0x1000 clock=50 has_phase=44 phase=1 ecc_on=-
+  otp_lock=- otp_on=- unlock_srp0=- read=- program=- random=-
+MT29F1G01ABAFD vendor=MICRON id=2c14 spare=128 blocks=1024 has_phase=149 phase=1 info_end=48
+  flags=18 busy_us=3500 otp_lock=- otp_on=- unlock_tb=00@a0:4 unlock_bp=00@a0:78 cache_read=2
+  cache_next=30/3 cache_last=3f cache_busy=00@c0/1:80 cache_check=3
+F50L1G41A vendor=ESMT id=c821 blocks=1024 has_phase=225 phase=1 ecc_on=- otp_lock=- otp_on=-
+  unlock_srp0=- read=- program=- random=-
+F50L1G41LB vendor=ESMT id=c801 blocks=1024 has_phase=193 phase=1 flags=10 busy_us=50000
+  unlock_tb=00@a0:4 unlock_bp=00@a0:78 unlock_srp0=-
+FS35ND01G-S1Y2 vendor=FORESEE id=cdea11 blocks=1024 has_phase=102 phase=2 flags=10 busy_us=50000
+  unlock_tb=00@a0:4 unlock_bp=00@a0:78 unlock_srp1=00@a0:1 cache_next=eb+8 cache_last=0f@b0/1:8
+FS35ND01G vendor=FORESEE id=cda1 blocks=1024 has_phase=193 phase=2 ecc_on=- otp_lock=- otp_on=-
+  unlock_srp0=- read=- program=- random=-
+FS35ND02G-S3Y2 vendor=FORESEE id=cdeb11 blocks=2048 has_phase=202 phase=2 flags=42 busy_us=50000
+  unlock_tb=00@a0:4 unlock_bp=00@a0:78 unlock_srp1=00@a0:1
+FS35ND01G-S1F11 vendor=FORESEE id=cdb1 blocks=1024 has_phase=122 phase=2 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+FS35ND02G-S2F1 vendor=FORESEE id=cda2 blocks=2048 has_phase=111 phase=2 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+FS35ND04G-S2Y2 vendor=FORESEE id=cdec11 blocks=0x1000 has_phase=211 phase=2 ecc_on=- otp_lock=-
+  otp_on=- unlock_srp0=- read=- program=- random=-
+ATO25D1GA vendor=ATO id=9b12 blocks=1024 has_phase=165 phase=1 ecc_on=- otp_lock=- otp_on=-
+  unlock_srp0=- read=- program=- random=-
+XT26G01A vendor=XTX id=0be1 blocks=1024 flags=34 busy_us=500000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+XT26G11C vendor=XTX id=0b15 spare=128 blocks=1024 flags=42 busy_us=500000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+XT26G02A vendor=XTX id=0be2 blocks=2048 has_phase=219 phase=1 ecc_on=- otp_lock=- otp_on=-
+  unlock_srp0=- read=- program=- random=-
+XT26G01B vendor=XTX id=0bf1 blocks=1024 has_phase=230 phase=1 flags=34 busy_us=500000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+XT26G01C vendor=XTX id=0b11 spare=128 blocks=1024 flags=34 busy_us=5000000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32/2 random=34/2 ecc=1 ecc_type=2
+  ecc_mask=240 ecc_failed=240 bitflips=128 ecc_status=0f@c0/1:f0*0
+XT26G02E vendor=XTX id=2c24 spare=128 blocks=2048 planes=2 flags=10 busy_us=500000 otp_lock=-
+  otp_on=- unlock_tb=00@a0:4 unlock_bp=00@a0:78
+FM25S01 vendor=FMSH id=a1e4 blocks=1024 has_phase=122 phase=2 flags=42 busy_us=500000
+  unlock_tb=00@a0:4 unlock_bp=00@a0:78 unlock_srp1=00@a0:1
+FM25S02 vendor=FMSH id=a1e5 blocks=2048 flags=42 busy_us=50000000 unlock_cmp=00@a0:2
+  unlock_tb=00@a0:4 unlock_bp=00@a0:38 quad_on=00@b0:1
+DS35X1GA vendor=DS id=e571 blocks=1024 has_phase=78 phase=2 flags=34 busy_us=500000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+DS35X1GB vendor=DOSILICON id=e5f1 spare=128 blocks=1024 flags=34 busy_us=500000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32/2 random=34/2
+DS35Q4G vendor=DS id=e5f4 spare=128 blocks=0x1000 planes=2 flags=34 busy_us=500000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+DS35X2GA vendor=DS id=e572 blocks=2048 planes=2 flags=34 busy_us=500000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 unlock_srp0=- quad_on=00@b0:1
+DS35X2GB vendor=DOSILICON id=e5f2 spare=128 blocks=2048 planes=2 flags=34 busy_us=500000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32/2
+F35SQA001G vendor=FORESEE id=cd7171 blocks=1024 flags=162 busy_us=500000 unlock_tb=00@a0:4
+  unlock_bp=00@a0:78 unlock_srp1=00@a0:1 quad_on=00@b0:1
+F35SQA002G vendor=FORESEE id=cd7272 blocks=2048 flags=162 busy_us=500000 unlock_tb=00@a0:4
+  unlock_bp=00@a0:78 unlock_srp1=00@a0:1 quad_on=00@b0:1
+F35SQA512M vendor=FORESEE id=cd7070 blocks=512 flags=162 busy_us=50000000 unlock_tb=00@a0:4
+  unlock_bp=00@a0:78 unlock_srp1=00@a0:1 quad_on=00@b0:1 read=6b/2+8 program=32/2
+S35ML01G3 vendor=SKYHIGH id=0115 blocks=1024 flags=2 busy_us=5000000 otp_lock=- otp_on=-
+  unlock_tb=00@a0:4 unlock_bp=00@a0:78 read=6b/2+8 program=32/2 random=34/2 ecc=1 ecc_type=130
+  ecc_mask=48 ecc_failed=48 ecc_reserved=48 ecc_status=0f@c0/1:30*0 init=1f00a002a000
+S35ML02G3 vendor=SKYHIGH id=0125 spare=128 blocks=2048 planes=2 flags=2 busy_us=5000000 otp_lock=-
+  otp_on=- unlock_tb=00@a0:4 unlock_bp=00@a0:78 read=6b/2+8 program=32/2 random=34/2 ecc=1
+  ecc_type=130 ecc_mask=48 ecc_failed=48 ecc_reserved=48 ecc_status=0f@c0/1:30*0 init=1f00a002a000
+XCSP1AAWH-NT vendor=XINCUN id=9c01 blocks=1024 flags=42 busy_us=5000000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1
+XCSP2AAWH-NT vendor=XINCUN id=9ca1 spare=128 blocks=2048 flags=50 busy_us=5000000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1
+HYF1GQ4UAACAE vendor=HY id=c921 blocks=1024 flags=50 busy_us=50000000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32/2 random=34/2
+HYF2GQ4UAACAE vendor=HY id=c952 spare=128 blocks=2048 flags=50 busy_us=50000000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32/2 random=34/2
+HYF4GQ4UAACAE vendor=HY id=c9d4 spare=256 page=0x1000 blocks=2048 flags=50 busy_us=50000000
+  unlock_cmp=00@a0:2 unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8
+ANV1GCP0BWS vendor=ZENTEL id=c921 blocks=1024 flags=50 busy_us=5000000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32/2 random=34/2 read_id=9f:0*3
+ANV2GCP0BWS vendor=ZENTEL id=c952 blocks=2048 flags=50 busy_us=5000000 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 read=6b/2+8 program=32/2 random=34/2 read_id=9f:0*3
+NM5A02G01AYIGR vendor=NEUMEM id=2c24 spare=128 blocks=2048 planes=2 flags=2 busy_us=5000000
+  ecc_on=- otp_lock=- otp_on=- unlock_tb=00@a0:4 unlock_bp=00@a0:78 read=6b/2+8 program=32/2
+  random=34/2
+TX25G01 vendor=YXSC id=a1f1 blocks=1024 flags=34 busy_us=5000000 ecc_on=00@90:10 unlock_cmp=00@a0:2
+  unlock_bp=00@a0:38 quad_on=00@b0:1 ecc=1 ecc_type=3 ecc_mask=112 ecc_failed=112
+  ecc_status=0f@c0/1:70*0

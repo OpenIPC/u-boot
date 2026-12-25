@@ -272,7 +272,6 @@ def lp4_resume(folder, bcb, nor):
             elif at and at < 0x1F000:
                 struct.pack_into('<II', x, 20, at + moved, size)
         return recs
-    bootcheck.PNI = 0x10000
     return image, bytes(bootcheck.parts(whole, longer))
 
 

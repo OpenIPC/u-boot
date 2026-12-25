@@ -1,6 +1,7 @@
-# Ifado: what Dahua's U-Boot passes; the kernel takes a device tree
-CONFIG_MACH_TYPE=1395
-# No SD slot on the camera the stages come from, and its pads unread
-# CONFIG_MMC is not set
-# CONFIG_MMC_MS_SDMMC is not set
-# CONFIG_CMD_MMC is not set
+CONFIG_MACH_TYPE=5117
+CONFIG_CMD_MEMTEST=y
+CONFIG_SYS_ALT_MEMTEST=y
+# CONFIG_SYS_ALT_MEMTEST_BITFLIP is not set
+CONFIG_SYS_MEMTEST_START=0x20010000
+CONFIG_SYS_MEMTEST_END=0x23000000
+CONFIG_SYS_DCACHE_BOOTM=y

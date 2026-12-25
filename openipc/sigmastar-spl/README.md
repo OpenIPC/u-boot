@@ -4,9 +4,9 @@ An open first-stage loader for MStar and SigmaStar camera SoCs, in C. It takes t
 the vendor's `IPL` and `IPL_CUST`: clocks, DRAM set-up and training, then U-Boot from flash.
 
 **On silicon two boards have run it**: an SSC335DE, started from an SD card, DDR3 at 1866, up
-to U-Boot's prompt, and an SSC375A (ifado, package strap 18), started from SPI NOR at power-on,
-64 MiB DDR2 at 1333, up to a Linux login. Every other part is compared with the vendor's loaders
-in emulation only.
+to U-Boot's prompt, and a camera with an SSC375A (ifado, package strap 18), 64 MiB DDR2 at 1333,
+started from SPI NOR at power-on and after a reboot from Linux, up to Linux. Every other part is
+compared with the vendor's loaders in emulation only.
 
 ## Build
 
@@ -26,7 +26,7 @@ in emulation only.
 | infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 15232 / 40960 |
 | infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18400 / 36864 |
 | mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16912 / 32768 |
-| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 16272 / 32768 |
+| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR, SPI NAND, SD | 16592 / 32768 |
 | iford | SSC029A, SSC029B, SSC029C, iford-lpddr4x | DDR3, DDR4, LPDDR4X | NOR, SPI NAND, SD, eMMC, USB | 19472 / 57344 |
 | ifliegen | SSC034A, SSC034B | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 17808 / 49152 |
 | infinity7 | infinity7-lpddr4 | DDR4, LPDDR4 | eMMC | 17744 / - |
@@ -50,6 +50,8 @@ the chip tells the DRAM:
 
 `SPL=open ./build.sh ssc338q` in U-Boot's top directory writes the usual image and, as
 `output/u-boot-ssc338q-nor-openspl.bin`, the same one with openipl for the vendor's stages.
+**ssc373 and ssc375 are built with openipl only**: `u-boot-ssc373-nor.bin` has it, there is no
+`-openspl` file and no vendor loader in the tree for them.
 
 `make image` leaves `build/<soc>/boot.bin` for NOR: openipl, and U-Boot as an xz uImage where
 the family's layout has it. With `UBOOT_DIR` U-Boot is built out of tree from a clean tree that
@@ -94,8 +96,13 @@ first. With a card in, these builds look there before the flash on every start.
 flash with the vendor's firmware before you start U-Boot with it connected.
 
 The file has to be the `-nor-openspl` one: the ordinary images have the vendor's loader, which on
-these parts cannot read a card, and in the NAND ones the loader is not at the beginning. On the
-other families SD is an option here, `SD=1`, that is off in the images, and nobody has tried
+these parts cannot read a card, and in the NAND ones the loader is not at the beginning.
+
+ssc373 and ssc375 images have `SD=1` too, but look at the flash first and take U-Boot from the card
+only when the flash has none that is good: `UBOOT`, or `u-boot-<soc>-nor.bin` renamed to `IPL`.
+With no card either they wait for it on the serial port. Their mask ROM
+knows a card as a source (`docs/ifado.md`), nobody has tried it. On the
+other families SD is an option, `SD=1`, that is off in the images, and nobody has tried
 renaming the file there; on infinity3 it cannot work, as the image has the loader at `0x4000`.
 
 **USB:** renaming a file does not help there, a USB stick is not known to start any of these
@@ -136,7 +143,8 @@ A signed build ends in the key for the next stage: `make CONFIG=AUTH=1 KEY=modul
 
 When the boot source is the serial port, or tabs arrive in the first 100 ms where the family
 looks for them, U-Boot's uImage is read from the console UART as raw bytes, 115200 8N1, with no
-protocol. With `CHAIN_CUST` an `IPL_CUST` image is taken as well.
+protocol. infinity3, infinity6b0 and ifado also wait for that when no U-Boot was found: send eight
+tabs, wait for "Booting from serial", send the uImage. With `CHAIN_CUST` an `IPL_CUST` image is taken as well.
 
 ## Source
 
@@ -159,7 +167,7 @@ Registers are bank.index as in the SDK: address = 0x1F000000 + bank * 0x200 + in
 ## Checks
 
     pip install unicorn
-    python3 tools/check_all.py --vendor VENDOR --uboot ../.. --qemu QEMU
+    python3 tools/check_all.py --uboot ../.. --qemu QEMU [--vendor VENDOR]
 
 runs everything on fresh builds, or with `-k REGEX` a part of it:
 
@@ -196,7 +204,8 @@ More, by family, in `docs`.
 
 - infinity3: SPI NAND and parallel NAND. The formats are in `docs/infinity3.md`; there was no
   image to test with.
-- ifado: anything but NOR. No vendor build for it was found.
+- ifado: eMMC and USB. No vendor loader for SPI NAND or SD was found either: those two follow the vendor's U-Boot
+  drivers, and the SPI NAND layout is iford's.
 - mercury6: an eMMC on the second controller.
 - iford: the hypervisor, PM RTOS and TF-A variants.
 - ibopper, ifackel, jaguar1, souffle, infinity6f, mercury6p: the SDKs name them, but hold no

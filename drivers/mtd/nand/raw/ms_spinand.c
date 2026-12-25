@@ -13,9 +13,10 @@
  * table stays in memory, built from the marks in the spare area, since the
  * vendor's U-Boot writes none and UBI owns those last blocks.
  *
- * infinity6c differs as its NOR does: the chip select stays in software, each
- * flash command framed by hand (flash/nand/drvSPINAND.c, fsp_qspi), the cache
- * read in QSPI's normal mode and the FSP fired before BDMA.
+ * infinity6c and the dies after it differ as their NOR does: the chip select
+ * stays in software, each flash command framed by hand (flash/nand/
+ * drvSPINAND.c, fsp_qspi), the cache read in QSPI's normal mode and the FSP
+ * fired before BDMA.
  */
 
 #include <common.h>
@@ -58,20 +59,28 @@
 #define QSPI_BURST_OFF		0x02
 #define QSPI_CS_SW		BIT(0)
 #define QSPI_CS_HIGH		BIT(1)
+#define QSPI_PAD_IN		QSPI_REG(0x40)
+#define QSPI_PAD_IN_GAPS	BIT(4)
+#define QSPI_TIMEOUT_L		QSPI_REG(0x66)
 #define QSPI_TIMEOUT_H		QSPI_REG(0x67)
 #define QSPI_TIMEOUT_EN		BIT(15)
+#define QSPI_TIMEOUT_RST	BIT(14)
 #define QSPI_TIMEOUT_OFF	0x4000
 #define QSPI_CKG		QSPI_REG(0x70)
 #define QSPI_CKG_DUMMY		0x17		/* 8 cycles */
 #define QSPI_MODE		QSPI_REG(0x72)
 #define QSPI_MODE_FAST		0x01
 #define QSPI_MODE_NORMAL	0x00
+#define QSPI_DEBUG		QSPI_REG(0x77)
+#define QSPI_DEBUG_BUSY		(0x1f << 10)
 #define QSPI_CS_SEL		QSPI_REG(0x7a)
 #define QSPI_FUNC		QSPI_REG(0x7d)
 #define QSPI_FUNC_CACHE		0x1800		/* 2-byte address, dummy */
 
 #define PM_SPI_CZ		SS_REG(SS_BANK_PMSLEEP, 0x35)
 #define CHIP_ALL_PAD_IN		SS_REG(SS_BANK_CHIPTOP, 0x50)
+#define PIU_SPI_MASK_ACK	SS_REG(0x1007, 0x1a)
+#define PIU_SPI_BURST		SS_REG(0x1007, 0x34)
 
 #define BDMA_REG(r)		SS_REG(SS_BANK_BDMA, r)
 #define BDMA_CTRL		BDMA_REG(0x00)
@@ -84,14 +93,16 @@
 #define BDMA_DST_H		BDMA_REG(0x07)
 #define BDMA_LEN_L		BDMA_REG(0x08)
 #define BDMA_LEN_H		BDMA_REG(0x09)
+#define BDMA_OFFSET_EN		BDMA_REG(0x10)
 #define BDMA_TRIGGER		BIT(0)
 #define BDMA_DONE		BIT(3)
-#ifdef CONFIG_SS_IFORD_FAMILY
+#define BDMA_STATUS_ALL		(BIT(1) | BIT(2) | BIT(3))
+#if defined(CONFIG_SS_IFORD_FAMILY) || defined(CONFIG_SS_IFADO)
 #define BDMA_PATH_MIU_FSP	0x2B41
 #else
 #define BDMA_PATH_MIU_FSP	0x2B40
 #endif
-#ifdef CONFIG_SS_I6C_FAMILY
+#ifdef CONFIG_SS_FSP_SW_CS
 #define BDMA_PATH_SPI_MIU	0x4135
 #else
 #define BDMA_PATH_SPI_MIU	0x4035
@@ -181,7 +192,7 @@ static void fsp_load(const u8 *wbuf, unsigned int wlen)
 		       FSP_WBF(i));
 }
 
-#ifdef CONFIG_SS_I6C_FAMILY
+#ifdef CONFIG_SS_FSP_SW_CS
 static void sn_cs(bool high)
 {
 	clrsetbits_le16(QSPI_BURST, QSPI_CS_SW | QSPI_CS_HIGH,
@@ -190,6 +201,51 @@ static void sn_cs(bool high)
 #else
 static void sn_cs(bool high)
 {
+}
+#endif
+
+#ifdef CONFIG_SS_IFADO
+static void sn_cs_timeout(bool on)
+{
+	if (on) {
+		writew(0, QSPI_TIMEOUT_L);
+		clrbits_le16(QSPI_TIMEOUT_H, 0xff);
+		setbits_le16(QSPI_TIMEOUT_H, QSPI_TIMEOUT_RST);
+		clrbits_le16(QSPI_TIMEOUT_H, QSPI_TIMEOUT_RST);
+		setbits_le16(QSPI_TIMEOUT_H, QSPI_TIMEOUT_EN);
+	} else {
+		setbits_le16(QSPI_TIMEOUT_H, QSPI_TIMEOUT_RST);
+		clrbits_le16(QSPI_TIMEOUT_H, QSPI_TIMEOUT_EN);
+	}
+}
+
+static void sn_qspi_init(void)
+{
+	clrbits_le16(QSPI_PAD_IN, QSPI_PAD_IN_GAPS);
+	setbits_le16(PIU_SPI_MASK_ACK, BIT(0));
+	setbits_le16(PIU_SPI_BURST, BIT(0));
+	sn_cs_timeout(false);
+	sn_cs(true);
+}
+
+static int sn_mode_settle(void)
+{
+	int ret;
+
+	sn_cs_timeout(true);
+	ret = wait_for_bit_le16((void *)QSPI_DEBUG, QSPI_DEBUG_BUSY, false,
+				SF_TIMEOUT_MS, false);
+	sn_cs_timeout(false);
+	return ret;
+}
+#else
+static void sn_qspi_init(void)
+{
+}
+
+static int sn_mode_settle(void)
+{
+	return 0;
 }
 #endif
 
@@ -273,6 +329,10 @@ static u16 sn_column(struct ms_spinand *ms, u32 row)
 static void bdma_start(u16 path, u32 src, u32 dst, u32 len)
 {
 	writew(0, BDMA_CTRL);
+#ifdef CONFIG_SS_IFADO
+	writew(BDMA_STATUS_ALL, BDMA_STATUS);
+	writew(0, BDMA_OFFSET_EN);
+#endif
 	writew(path, BDMA_PATH);
 	/* channel 0 to MIU0: 0 on every die, as the vendor's SPI NAND driver
 	 * (drvSPINAND_common_hal.c) writes it, unlike its NOR flash_isp */
@@ -302,8 +362,11 @@ static int sn_cache_read(u16 column, u8 *buf, unsigned int len)
 
 	writew(QSPI_FUNC_CACHE, QSPI_FUNC);
 	writew(QSPI_CKG_DUMMY, QSPI_CKG);
-	writew(IS_ENABLED(CONFIG_SS_I6C_FAMILY) ? QSPI_MODE_NORMAL :
+	writew(IS_ENABLED(CONFIG_SS_FSP_SW_CS) ? QSPI_MODE_NORMAL :
 						  QSPI_MODE_FAST, QSPI_MODE);
+	ret = sn_mode_settle();
+	if (ret)
+		return ret;
 
 	sn_cs(false);
 	bdma_start(BDMA_PATH_SPI_MIU, column, SS_MIU_ADDR(buf), len);
@@ -329,7 +392,7 @@ static int sn_page_read(struct ms_spinand *ms, u32 row, bool main_area)
 	return ret;
 }
 
-#ifdef CONFIG_SS_I6C_FAMILY
+#ifdef CONFIG_SS_FSP_SW_CS
 /* A page load, the chip select held by hand around it; the FSP fires first */
 static int sn_program_load(u16 column, const u8 *buf, unsigned int len)
 {
@@ -665,11 +728,12 @@ static int ms_nand_probe(struct ms_spinand *ms)
 	u8 op = CMD_RESET;
 	int ret;
 
-	if (!IS_ENABLED(CONFIG_SS_I6C_FAMILY)) {
+	if (!IS_ENABLED(CONFIG_SS_FSP_SW_CS)) {
 		writew(0, CHIP_ALL_PAD_IN);
 		writew(0, QSPI_CS_SEL);
 		writew(0x08, PM_SPI_CZ);
 	}
+	sn_qspi_init();
 
 	ret = fsp_cmd(&op, 1, NULL, 0);
 	if (!ret)

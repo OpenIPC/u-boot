@@ -156,6 +156,14 @@ config SYS_DCACHE_OFF
 	help
 	  Do not enable data cache in U-Boot.
 
+config SYS_DCACHE_BOOTM
+	bool "Data cache while bootm checks and unpacks a kernel"
+	depends on CPU_V7A && SYS_DCACHE_OFF && !SYS_ICACHE_OFF && !ARMV7_LPAE
+	help
+	  U-Boot's drivers run without the data cache, the check of an image's
+	  data and its decompression with it. The MMU is on for that long
+	  too: DRAM up to the end of U-Boot is cached, all else is not.
+
 config SPL_SYS_DCACHE_OFF
 	bool "Do not enable dcache in SPL"
 	depends on SPL

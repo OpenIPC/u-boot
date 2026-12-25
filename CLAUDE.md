@@ -26,7 +26,7 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | infinity2m | `ssr621q` | SDK `i2m`; IPL from a Xiongmai NBD80S16S NOR | U-Boot not yet on silicon (the SDK IPL hangs there); qemu `ssr621q` |
 | infinity6 | `ssc325de` `ssc327de` | as `ssc325` | **no silicon**; qemu per-part machine |
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |
-| Ifado | `ssc375` `ssc373` | Dahua IPC-HDW1433V-A-IL2 NOR (IPL, CIS, IPL_CUST) | **no silicon**; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
+| Ifado | `ssc375` `ssc373`, NOR and SPI NAND | none: `openipc/sigmastar-spl` | one camera with an SSC375A (NOR, 64 MiB): power-on and warm start to OpenIPC's Linux; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
 | Ifliegen | `ssc034a` `ssc034b`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
 | infinity6e | `ssc339g`, NOR and SPI NAND | Anjoy MC800G NAND (IPL, IPL_CUST) | **no silicon**; qemu `ssc339g` |
 | Mercury6 | `ssc359g` | Anjoy MC-D80 NOR (IPL, IPL_CUST) | **no silicon**; qemu `ssc359g`, to the vendor kernel's userspace |
@@ -250,38 +250,59 @@ logs a DQ training failure the model does not train for.
 
 ### Ifado
 
-`ssc375` (Ifado, SSC032B, QFN88 DDR3). No SDK: the stages are Dahua's, from
-an IPC-HDW1433V-A-IL2 NOR (`openipc/ifado-*.bin`, the flash's `0-0x8000`,
-`0x8000-0x10000` and `0x10000-0x15000`, trailing `0xFF` cut). `--ifado-cis`:
-IPL at `0`, the CIS area (NRI records, PNI at `0x9000`, NRIB) at `0x8000`,
-IPL_CUST at `0x10000`, our xz uImage in the PNI's UBOOT at `0x20000`
-(`0x23E00000`), the environment at `0x40000`, where Dahua's 8 KiB one was.
-The Dahua `sbot` wrapper is not needed: IPL_CUST checks its magic only on a
-path the shipped image does not take. The die is the infinity2m map
-(`SS_IFADO`: DDR probed up to 128 MiB, PHY at bank `0x31`, SD at `0x1413`,
-EMAC and FSP where infinity2m has them) with infinity6c's software chip
-select (`SS_FSP_SW_CS`). No SD: the camera has no slot and the pads are
-unread. Its IPL_CUST jumps with the MMU and D-cache on, page table at
-`0x20004000`, where the kernel builds its own; `lowlevel_init.S`
-`save_boot_params` cleans the cache and turns both off (a branch on the
-other dies, whose loaders leave SCTLR.M clear; checked on each machine).
-qemu `ssc375`: chain, `sf` unaligned write/read, raw file, env across
-reset, `memlx` for 128 MiB, ping, TFTP CRC; Dahua's 4.9.84 kernel by
-`bootm` with its built-in DTB passed, through the squashfs mount to Dahua's
-userspace (which reboots without DHBoot's partitions). The Dahua dump is
-for tests and reverse engineering only: U-Boot is not changed to run
-Dahua's firmware, and on a flash still holding it the layout scan may take
-Dahua's backup U-Boot at `0xC0000` for a kernel; that stays as it is.
+Two dies in one family: `ssc375` is SSC032B (QFN88: 64 MiB DDR2 or
+128 MiB DDR3), `ssc373` SSC032A (64 MiB DDR2). The bond does not tell them
+apart: a board with a chip marked SSC373 has `0x14`, QFN88. The first stage
+picks the DDR table by the bond alone, U-Boot does not read it.
 
-`ssc373` (Ifado, SSC032A, 64 MiB DDR2, Tiandy TC-C320N v2,
-OpenIPC/coupler#78) is the same image with its own name: Dahua's IPL picks
-its DRAM profile from the bond strap, and for the DDR2 bonds gives 64 MiB
-(`0x10` WB512M, `0x14` ESMT512M, `0x18` ETRON512M), as the Tiandy
-camera's own IPL does. Which bond the board carries is not known.
-qemu `ssc373` (bond `0x10`): chain, env across reset, ping, TFTP CRC,
-`sf` unaligned write/read and the raw file; Tiandy's 5.10.117 kernel (xz
-in an "lzma" uImage) and initramfs by TFTP and `bootm`, with Tiandy's
-`mtdparts` and its jffs2 partitions in place, to its application.
+**No vendor file is in these images.** The first stage is
+`openipc/sigmastar-spl` with `SD=1`, one build for all packages, on SPI NAND
+with `NAND=1` too, so there is no `-openspl` twin. It covers the bonds `0x00`
+`0x04` `0x10` `0x14` `0x18` (64 MiB DDR2), `0x11` `0x15` `0x19` `0x21` `0x25`
+`0x29` (128 MiB DDR3) and `0x23` (256 MiB).
+
+`sigmastar-image.py --ifado-flash`: IPL at `0`; the CIS area at `0x8000`: a
+flash record, the PNI at `+0x1000`, the flash list at `+0x2000`; our xz uImage
+in the PNI's UBOOT at `0x20000` (`0x23E00000`); the environment at `0x40000`.
+The records are made by `openipc/sigmastar-flash-table.py` from
+`openipc/ifado-nor-flash.txt` and `ifado-nand-flash.txt`, one line a chip. The
+first line is the record at `+0`. Our first stage looks a NOR up by its ID in
+the record and the list and goes on at 54 MHz with `0x0B` when it is in
+neither. The kernel reads the record at `+0` only, never the list, and without
+a match asks the chip (SFDP, JEDEC ID).
+
+The die is the infinity2m map (`SS_IFADO`: PHY at bank `0x31`, EMAC and FSP
+where infinity2m has them) with infinity6c's software chip select
+(`SS_FSP_SW_CS`); SD0 at bank `0x1413`, its card detect PAD_PM_SD_CDZ. EMAC,
+QSPI, SD and watchdog are set up as SigmaStar's U-Boot for SSC375 does (GPL
+source of a camera). `lowlevel_init.S` `save_boot_params` cleans the cache and
+turns MMU and D-cache off, for a U-Boot started by a vendor's loader; ours
+leaves them off. `SYS_DCACHE_BOOTM` turns them on while `bootm` checks and
+unpacks the kernel and off again, so the drivers' DMA never meets the cache.
+
+A damaged or missing U-Boot is taken from a card (`UBOOT`, or the image itself
+renamed to `IPL`), then from the serial line (tabs, then the uImage). A chip
+with the secure boot fuse set most likely does not start the image;
+`openipc/sigmastar-spl/docs/ifado.md` says how to look first.
+
+**Run on one board**, a camera with an SSC375A: bond `0x18`, 64 MiB DDR2,
+16 MiB GD25Q128, from NOR. The build d8929221 from power-on to the login, and
+twice after `reboot` in Linux. The build 7154b7aa, with the D-cache in `bootm`,
+twice after `reboot`: environment kept, Ethernet, video. The kernel then starts 7.1
+and 6.9 s after `reboot` is typed, with d8929221 it was about 27 s (measured once);
+both times include Linux shutting down. An image before these was refused by the
+mask ROM, `E:CDSPI HDR ERR`: its header had not the vendor's form
+(`openipc/sigmastar-spl/docs/header.md`). Not tried: 7154b7aa from power-on,
+U-Boot's `reset`, `run ub` (7154b7aa was written from Linux with `flashcp`), the
+other bonds, 128 MiB, quad reads (this NOR's record asks for `0x0B`), SPI NAND, SD.
+
+All else is qemu: every bond above, 8 to 32 MiB NOR of the kinds in the
+list and one that is not: chain, `sf` unaligned write/read, env across reset,
+ping, TFTP CRC. The DDR set-up has no training, the vendors' neither: a table
+per bond, which qemu takes without checking it. The vendor dumps are for tests
+and reverse engineering only: U-Boot is not changed to run the vendors'
+firmware, and on a flash still holding it the layout scan may take a backup
+U-Boot at `0xC0000` for a kernel; that stays as it is.
 
 ### Ifliegen
 
@@ -392,6 +413,12 @@ stage allows:
   need 1 MiB. `ms_spinand` turns a W25N's buffer mode back on, which this IPL
   leaves off. 029b and 029c have only RTOS/dual-OS NAND sets in the SDK; not
   built.
+- Ifado (`ssc375-nand`, `ssc373-nand`): the first stage is
+  `openipc/sigmastar-spl` with `NAND=1`. No vendor image is known; the
+  CIS is Iford's (the format of the vendor U-Boot's `cis.h`), `BL0PBA` 1: the
+  mask ROM is taken to be like Iford's, which only silicon can show.
+  `ms_spinand` follows the vendor's `drvSPINAND`: Iford's order of FSP and
+  BDMA, chip select timeouts set up before a cache read.
 - A board with another part needs that part's record in page 0, as the SDK's
   `nand probe` writes it: the IPLs take their timing from it.
 - infinity6c's IPL reads the environment partition too and prints "env bad
@@ -557,10 +584,9 @@ bash build.sh msc313e       # one or more SoCs (CROSS_COMPILE defaults to arm-li
 `SPL=open bash build.sh <soc>` writes `output/u-boot-<soc>-<nor|nand>-openspl.bin`
 beside the usual image, which does not change: a copy with openipl over every IPL
 and IPL_CUST erased (`tools/mkboot.py --into`); the flash tables stay, and so does
-Ifliegen's TF-A. It has run on two boards, an SSC335DE and an SSC375A
-(strap `0x18`), on no other die. The image must have the header form of the
-die's vendor IPLs, or the mask ROM may refuse it: `openipc/sigmastar-spl/docs/header.md`,
-`mkipl.py` checks it. CI builds and boots both images of
+Ifliegen's TF-A. Ifado (`ssc373`, `ssc375`, NOR and NAND) has nothing else in
+its usual image and gets no second one. **On silicon an SSC335DE and an
+SSC375A have run it.** CI builds and boots both images of
 every leg, the open one as the artifact `openspl-<soc>`. The CI repository's
 `sigmastar` release takes both; the publish to OpenIPC/firmware takes `u-boot-<soc>`
 only.

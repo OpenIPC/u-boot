@@ -51,6 +51,8 @@
 #define FSP_TRIGGER		FSP_REG(0x6d)
 #define FSP_DONE		FSP_REG(0x6e)
 #define FSP_DONE_CLR		FSP_REG(0x6f)
+#define FSP_CTRL23		FSP_REG(0x75)
+#define FSP_CTRL4		FSP_REG(0x76)
 #define FSP_OUT_SIZE		FSP_REG(0x78)
 #define FSP_OUT			FSP_REG(0x79)
 
@@ -76,12 +78,25 @@
 #define QSPI_CS			QSPI_REG(0x0a)
 #define QSPI_CS_SW		BIT(0)
 #define QSPI_CS_HIGH		BIT(1)
+#define QSPI_PAD_IN		QSPI_REG(0x40)
+#define QSPI_PAD_IN_IDLE	BIT(4)
+#define QSPI_CS_TIMEOUT_L	QSPI_REG(0x66)
+#define QSPI_CS_TIMEOUT_CTRL	QSPI_REG(0x67)
+#define QSPI_CS_TIMEOUT_EN	BIT(15)
+#define QSPI_CS_TIMEOUT_RST	BIT(14)
 #define QSPI_CKG		QSPI_REG(0x70)
+#define QSPI_CKG_ADDR4		BIT(11)
+#define QSPI_CKG_DUMMY_MASK	(BIT(6) | 0x1f)
 #define QSPI_CKG_DUMMY(n)	(BIT(4) | ((n) - 1))
 #define QSPI_MODE		QSPI_REG(0x72)
 #define QSPI_MODE_FAST		0x01
+#define QSPI_DEBUG		QSPI_REG(0x77)
+#define QSPI_DEBUG_BUSY		(0x1f << 10)
 #define QSPI_FUNC		QSPI_REG(0x7d)
 #define QSPI_FUNC_DUMMY		0x1000
+
+#define PIU_SPI_MASK_ACK	SS_REG(0x1007, 0x1a)
+#define PIU_SPI_BURST		SS_REG(0x1007, 0x34)
 
 /* BDMA channel 0 */
 #define BDMA_REG(r)		SS_REG(SS_BANK_BDMA, r)
@@ -95,9 +110,11 @@
 #define BDMA_DST_H		BDMA_REG(0x07)
 #define BDMA_LEN_L		BDMA_REG(0x08)
 #define BDMA_LEN_H		BDMA_REG(0x09)
+#define BDMA_OFFSET_EN		BDMA_REG(0x10)
 #define BDMA_TRIGGER		BIT(0)
+#define BDMA_STATUS_ALL		(BIT(1) | BIT(2) | BIT(3))
 #define BDMA_DONE		BIT(3)
-#ifdef CONFIG_SS_IFORD_FAMILY
+#if defined(CONFIG_SS_IFORD_FAMILY) || defined(CONFIG_SS_IFADO)
 #define BDMA_PATH_MIU_FSP	0x2B41	/* MIU by channel 1, to the FSP */
 #else
 #define BDMA_PATH_MIU_FSP	0x2B40	/* MIU, 16 bytes wide, to the FSP */
@@ -153,6 +170,10 @@ static int fsp_run(const u8 *wbuf, unsigned int wlen, u16 wsizes, u16 rsizes,
 	writew(wsizes, FSP_WBF_SIZE);
 	writew(rsizes, FSP_RBF_SIZE);
 	writew(CTRL_BASE | ctrl, FSP_CTRL);
+#ifdef CONFIG_SS_IFADO
+	writew(0, FSP_CTRL23);
+	writew(0, FSP_CTRL4);
+#endif
 	writew(BIT(0), FSP_TRIGGER);
 	ret = fsp_wait();
 	for (i = 0; !ret && i < rlen; i++)
@@ -164,6 +185,10 @@ static int fsp_run(const u8 *wbuf, unsigned int wlen, u16 wsizes, u16 rsizes,
 static void bdma_start(u16 path, u32 src, u32 dst, u32 len)
 {
 	writew(0, BDMA_CTRL);
+#ifdef CONFIG_SS_IFADO
+	writew(BDMA_STATUS_ALL, BDMA_STATUS);
+	writew(0, BDMA_OFFSET_EN);
+#endif
 	writew(path, BDMA_PATH);
 #if defined(CONFIG_SS_INFINITY2M) || defined(CONFIG_SS_IFADO) || \
     defined(CONFIG_SS_I6C_FAMILY)
@@ -195,6 +220,31 @@ static void sf_cs(bool high)
 	clrsetbits_le16(QSPI_CS, QSPI_CS_SW | QSPI_CS_HIGH,
 			QSPI_CS_SW | (high ? QSPI_CS_HIGH : 0));
 }
+
+#ifdef CONFIG_SS_IFADO
+static void sf_cs_timeout(bool on)
+{
+	if (on) {
+		writew(0, QSPI_CS_TIMEOUT_L);
+		clrbits_le16(QSPI_CS_TIMEOUT_CTRL, 0xff);
+		setbits_le16(QSPI_CS_TIMEOUT_CTRL, QSPI_CS_TIMEOUT_RST);
+		clrbits_le16(QSPI_CS_TIMEOUT_CTRL, QSPI_CS_TIMEOUT_RST);
+		setbits_le16(QSPI_CS_TIMEOUT_CTRL, QSPI_CS_TIMEOUT_EN);
+	} else {
+		setbits_le16(QSPI_CS_TIMEOUT_CTRL, QSPI_CS_TIMEOUT_RST);
+		clrbits_le16(QSPI_CS_TIMEOUT_CTRL, QSPI_CS_TIMEOUT_EN);
+	}
+}
+
+static void sf_qspi_init(void)
+{
+	clrbits_le16(QSPI_PAD_IN, QSPI_PAD_IN_IDLE);
+	setbits_le16(PIU_SPI_MASK_ACK, BIT(0));
+	setbits_le16(PIU_SPI_BURST, BIT(0));
+	sf_cs_timeout(false);
+	sf_cs(true);
+}
+#endif
 
 /* With the chip select held: bytes out, as many FSP runs as they take */
 static int sf_send(const u8 *buf, unsigned int len)
@@ -367,8 +417,21 @@ static int sf_read_bdma(u32 from, u8 *buf, size_t len)
 	int ret;
 
 	writew(QSPI_FUNC_DUMMY, QSPI_FUNC);
+#ifdef CONFIG_SS_IFADO
+	clrsetbits_le16(QSPI_CKG, QSPI_CKG_ADDR4 | QSPI_CKG_DUMMY_MASK,
+			QSPI_CKG_DUMMY(8));
+#else
 	writew(QSPI_CKG_DUMMY(8), QSPI_CKG);
+#endif
 	writew(QSPI_MODE_FAST, QSPI_MODE);
+#ifdef CONFIG_SS_IFADO
+	sf_cs_timeout(true);
+	ret = wait_for_bit_le16((void *)QSPI_DEBUG, QSPI_DEBUG_BUSY, false,
+				SF_TIMEOUT_MS, false);
+	sf_cs_timeout(false);
+	if (ret)
+		return ret;
+#endif
 
 	sf_cs(false);
 	bdma_start(BDMA_PATH_SPI_MIU, from, SS_MIU_ADDR(buf), len);
@@ -549,6 +612,9 @@ struct spi_flash *spi_flash_probe(unsigned int bus, unsigned int cs,
 	u8 id[3];
 	u32 jedec, size;
 
+#ifdef CONFIG_SS_IFADO
+	sf_qspi_init();
+#endif
 	if (sf_read_cmd(CMD_RDID, id, 3)) {
 		printf("SF: the FSP does not answer\n");
 		return NULL;
