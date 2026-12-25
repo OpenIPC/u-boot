@@ -38,7 +38,7 @@ def main():
         why, _ = mkipl.check(open(f, 'rb').read(), family)
         bad += bool(why)
         print('%s: %s' % (f, ', '.join(why) or 'ok'))
-    print('%u families, %u failed' % (len(mkipl.FORMS), bad))
+    print('%u families, %u of our images, %u failed' % (len(mkipl.FORMS) if root else 0, len(ours), bad))
     sys.exit(bad > 0)
 
 
