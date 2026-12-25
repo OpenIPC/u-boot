@@ -2,6 +2,10 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#ifndef SPL_VERSION
+#define SPL_VERSION		"unknown"
+#endif
+
 /* progress codes in 1004.00-02 */
 #ifndef CFG_POST_CODES
 #define CFG_POST_CODES		1

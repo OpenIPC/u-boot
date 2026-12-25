@@ -75,10 +75,11 @@ def sd_cases(nor, ipl):
     both = card([('UBOOT', ub), ('TF_A', tfa)])
     alone, broken = card([('UBOOT', ub)]), card([('UBOOT', damaged(ub, 0x100)), ('TF_A', tfa)])
     no_uboot = good[:bc.UBOOT_AT] + b'\xff' * (len(good) - bc.UBOOT_AT)
-    return [('SD, blank flash', empty, both, True, False, 'TF_A on the card'),
-            ('SD without TF-A, blank flash', empty, alone, True, True, 'UBOOT on the card'),
-            ('SD without TF-A, TF-A in flash', no_uboot, alone, True, False, 'UBOOT on the card'),
-            ('damaged card, good flash', good, broken, True, False, 'UBOOT on the card'),
+    return [('SD, blank flash', empty, both, True, False, 'Found TF_A,'),
+            ('SD without TF-A, blank flash', empty, alone, True, True, 'Found UBOOT,'),
+            ('SD without TF-A, TF-A in flash', no_uboot, alone, True, False, 'Found UBOOT,'),
+            ('SD, one file, blank flash', empty, card([('IPL', good)]), True, True, 'Found IPL,'),
+            ('damaged card, good flash', good, broken, True, False, 'Found UBOOT,'),
             ('no card, good flash', good, None, True, False, ''),
             ('no card, blank flash', empty, None, False, False, '')]
 

@@ -27,6 +27,7 @@ TRAILER_ROOM := 0x110
 MONITOR_ROOM := 0
 include $(SOC_DIR)/soc.mk
 VARIANT := $(strip $(SOC_CONFIG_$(SOC)))
+VERSION := $(or $(shell TZ=UTC git log -1 --abbrev=11 --date=format-local:"%b %d %Y - %H:%M:%S +0000" --format="g%h (%cd)" 2>/dev/null),unknown)
 
 asked = $(filter $(1)=1 $(1)=2,$(CONFIG))
 STORES := $(foreach s,NAND SD EMMC USB,$(if $(call asked,$(s)),$(s)))
@@ -48,7 +49,7 @@ CFLAGS := -std=gnu11 -Os -Wall -Wextra -Werror $(CPU_FLAGS) -mthumb \
 	  -mfloat-abi=soft -ffreestanding -fno-pic -fno-stack-protector \
 	  -fno-tree-loop-distribute-patterns -mno-unaligned-access \
 	  -ffunction-sections -fdata-sections -Isrc/include -I$(SOC_DIR) \
-	  $(addprefix -DCFG_,$(VARIANT) $(CONFIG))
+	  $(addprefix -DCFG_,$(VARIANT) $(CONFIG)) -DSPL_VERSION='"$(VERSION)"'
 LDFLAGS := -nostdlib -static -no-pie -Wl,--gc-sections -Wl,--build-id=none \
 	   -Wl,--no-warn-rwx-segments -Wl,-T,$(LDSCRIPT) \
 	   -Wl,--defsym=IPL_LIMIT=$(IPL_LIMIT),--defsym=VAR_LIMIT=$(VAR_LIMIT),--defsym=STACK_TOP=$(STACK_TOP) \
@@ -76,7 +77,7 @@ $(OUT)/%.o: %.S $(HEADERS) | $(OUT)
 	$(Q)$(CC) $(CFLAGS) -c $< -o $@
 
 $(OUT)/config: FORCE | $(OUT)
-	$(Q)echo '$(SOC) $(CONFIG)' | cmp -s - $@ || echo '$(SOC) $(CONFIG)' > $@
+	$(Q)echo '$(SOC) $(CONFIG) $(VERSION)' | cmp -s - $@ || echo '$(SOC) $(CONFIG) $(VERSION)' > $@
 
 $(OUT):
 	$(Q)mkdir -p $@

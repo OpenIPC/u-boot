@@ -37,9 +37,16 @@ int wait_bit(uint32_t reg, uint16_t bit, uint32_t limit);
 void uart_init(void);
 void uart_drain(void);
 int uart_probe(void);
+void uart_wait_tabs(void);
 void putch(char c);
 void print(const char *s);
 void print_hex(uint32_t v, unsigned int digits);
+void print_dec(uint32_t v);
+/* kept for one line: after the memory test, or before a halt */
+void dram_kind(const char *name);
+void dram_mib(uint32_t size);
+void dram_show(const char *verdict);
+void banner(const char *strap, unsigned int value);
 
 void __attribute__((noreturn)) halt(const char *why);
 void report(const char *what, uint32_t failed);

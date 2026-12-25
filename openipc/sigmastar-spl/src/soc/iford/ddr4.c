@@ -72,7 +72,7 @@ static const uint16_t ddr4[] = {
 
 const struct ddr_kind *ddr_kind(unsigned int bond)
 {
-	static const struct ddr_kind only = { .name = "DDR4 3200", .stream = ddr4 };
+	static const struct ddr_kind only = { .name = "DDR4-3200", .stream = ddr4 };
 
 	(void)bond;
 	return &only;

@@ -82,3 +82,49 @@ void print_hex(uint32_t v, unsigned int digits)
 	while (digits--)
 		putch("0123456789abcdef"[v >> (digits << 2) & 0xF]);
 }
+
+void print_dec(uint32_t v)
+{
+	static const uint32_t units[] = {
+		1000000000, 100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1,
+	};
+	unsigned int i, digit, shown = 0;
+
+	for (i = 0; i < ARRAY_SIZE(units); i++) {
+		for (digit = 0; v >= units[i]; digit++)
+			v -= units[i];
+		shown |= digit;
+		if (shown || i == ARRAY_SIZE(units) - 1)
+			putch('0' + digit);
+	}
+}
+
+static const char *kind;
+static uint32_t mib;
+
+void dram_kind(const char *name)
+{
+	kind = name;
+}
+
+void dram_mib(uint32_t size)
+{
+	mib = size;
+}
+
+void dram_show(const char *verdict)
+{
+	if (!kind && !mib)
+		return;
+	print("DRAM:  ");
+	if (mib) {
+		print_dec(mib);
+		print(kind ? " MiB " : " MiB");
+	}
+	if (kind)
+		print(kind);
+	print(verdict);
+	print("\r\n");
+	kind = 0;
+	mib = 0;
+}

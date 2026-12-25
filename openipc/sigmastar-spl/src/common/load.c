@@ -33,6 +33,9 @@ const char *store_load(const struct store *from, uint32_t dram_size, uint32_t *e
 	unsigned int tries;
 	const char *why;
 
+	print("Booting from ");
+	print(from->name);
+	print("\r\n");
 	if (from->init && from->init())
 		return "the boot device does not answer";
 	if (from->find && from->find(&e, -1) < 0)

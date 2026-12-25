@@ -35,7 +35,7 @@ struct ddr_board {
 };
 
 static const struct ddr_type ddr2_1333 = {
-	.name = "DDR2 1333", .synth = 0x298000, .ddr2 = 1,
+	.name = "DDR2-1333", .synth = 0x298000, .ddr2 = 1,
 	.dig = { 0x0292, 0, 0x1B50, 0, 0x2777, 0x9598, 0x404C, 0x0003,
 		 0x4004, 0x8000, 0xC000 },
 	.dig_14 = 0x70,
@@ -47,7 +47,7 @@ static const struct ddr_type ddr2_1333 = {
 };
 
 static const struct ddr_type ddr3_2133 = {
-	.name = "DDR3 2133", .synth = 0x1A67D7,
+	.name = "DDR3-2133", .synth = 0x1A67D7,
 	.dig = { 0x03A3, 0, 0x1640, 0, 0x3287, 0xE80A, 0xC0AB, 0x1124,
 		 0x4004, 0x8028, 0xC000 },
 	.dig_14 = 0x50,
@@ -384,8 +384,7 @@ const struct ddr_type *ddr_init(unsigned int bond)
 	dig(0x78, 0);
 	mask_all(0, 0, 0);
 	dig(0x0F, 0x8C08);
-	print(b->type->name);
-	print("\r\n");
+	dram_kind(b->type->name);
 	return b->type;
 }
 

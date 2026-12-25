@@ -2,8 +2,18 @@
 #include "ipl.h"
 #include "regs.h"
 
+void banner(const char *strap, unsigned int value)
+{
+	print("\r\nOpenIPC SPL " SPL_VERSION "\r\nSoC:   " SOC_NAME ", ");
+	print(strap);
+	print(" ");
+	print_hex(value, 2);
+	print("\r\n");
+}
+
 void __attribute__((noreturn)) halt(const char *why)
 {
+	dram_show("");
 	print(why);
 	print(" [HALT]\r\n");
 	for (;;)
@@ -51,15 +61,17 @@ void __attribute__((noreturn)) boot(void)
 	size = soc_init();
 	ddr_done();
 	bad = memtest(size);
-	report("memtest", bad);
-	if (bad)
+	dram_show(bad ? "" : ", test OK");
+	if (bad) {
+		report("memtest", bad);
 		halt("DRAM");
+	}
 	soc_before_load();
 	stamp(0, "LDR+");
 	why = soc_load(size, &entry);
 	if (why)
 		halt(why);
-	print("starting the next stage\r\n");
+	print(CFG_CHAIN_CUST ? "Jumping to IPL_CUST\r\n" : "Jumping to U-Boot\r\n");
 	uart_drain();
 	stamp(0, "JMP+");
 	jump_arm(entry);

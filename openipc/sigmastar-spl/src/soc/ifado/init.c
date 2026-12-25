@@ -22,7 +22,6 @@ static void bist(uint32_t size)
 			halt("BIST failed");
 		}
 	}
-	print("BIST OK\r\n");
 }
 
 uint32_t soc_init(void)
@@ -42,9 +41,7 @@ uint32_t soc_init(void)
 	rmw16(REG(PM_RTC, 0x0F), 0, 1);
 	rmw8(REG(PM_SLEEP, 0x30), 0, 0x10);
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(bond, 2);
-	print("\r\n");
+	banner("package", bond);
 	if (CFG_RESET_CAUSE)
 		soc_reset_cause();
 #if CFG_GPIO_TABLE
@@ -59,8 +56,7 @@ uint32_t soc_init(void)
 		ddr_trim();
 	miupll_init();
 	size = ddr_size(bond);
-	print_hex(size >> 20, 3);
-	print("h MiB\r\n");
+	dram_mib(size >> 20);
 	bist(size);
 	ddr_arbiter();
 	stamp(0, "MIU-");

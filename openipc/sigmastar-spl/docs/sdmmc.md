@@ -1,6 +1,6 @@
 # SD card, eMMC and USB as boot devices, all families
 
-Not tested on silicon. Vendor images: openipl-vendor.
+SD ran on silicon on infinity6b0 (SSC335DE), nothing else did. Vendor images: openipl-vendor.
 
 ## Files
 | file | what |
@@ -54,7 +54,9 @@ clock: slow is select 7 (300 kHz), fast select 6 (12 MHz). Detect: low with a ca
 | iford | 1413 | as ifliegen | 103E.14 b0 | 1 | 3 | 80/80 | 003F.01 | 103C.61, 103E.15-1A | vendor 584aa9da |
 | mercury6 | 1413 | as 6c, 1419.1A=400 | 103E.00 b0 | 6400 | 1 | 80/80 | 103E.78 | 103C.67, 103E.01-06 | GPL driver |
 All clear 101E.50 b15. **Board data**: the detect and power pads are the reference boards'. OpenIPC's U-Boot uses 103E.22 for power on infinity6c
-and 103E.2C on iford. The `gen` says which extra registers are written: 0 none, 1 also 37, 2 also 63, 3 also 19.
+and 103E.2C on iford. The `gen` says which extra registers are written: 2 also 63, 3 also 19. All
+clear 37: after a start from a card the ROM leaves DMA going to IMI (bit 2), reads then end well and DRAM stays as it was. Seen on an
+SSC335DE; the vendor's infinity3 and infinity6 loaders do not clear it. QEMU does not model it for SD, sd_model.py does.
 infinity7 and ifado: no SD loader and no table.
 
 ## eMMC hooks (slot_F.c)
@@ -81,7 +83,8 @@ User area (CMD1 40FF8080, CMD6, CMD17/18; ifliegen and iford, for KERNEL and RTO
 
 ## SD: card and file system
 CMD0, 8, 55+41 with 1F8000, 2, 3, 7, 55+51 (SCR, for 4 lines), clock up, 55+6. Vendor FAT: 55AA; types 04 06 0E, 0B 0C, extended 05 0F 85; else
-superfloppy; 8.3 names only, attributes &0x27 skip; files UBOOT and IPL_CUST in the root. No GPT, exFAT, long names or FAT12.
+superfloppy; 8.3 names only, attributes &0x27 skip; files UBOOT and IPL_CUST in the root. Ours, without a
+UBOOT, takes it from the file IPL at SOC_NOR_UBOOT: a whole NOR image renamed, which the ROM of the SSC335DE accepts. No GPT, exFAT, long names or FAT12.
 Straps: 6c 10/20 SD first unless fused off (1023.10 b0, allowed again by 1023.11 b4), 6e &10BE 20/10, i6 (1F001C7C >>10)&19 = 11/18. Post A003.
 
 ## USB: a real loader, in the usb/upgrade builds only
@@ -109,7 +112,7 @@ a TF-A sent first is not taken.
 ## Checks
 | tool | what | result |
 |---|---|---|
-| sd_check.py VENDOR | Unicorn: one vendor SD build of each of 7 families up to the first read, random registers | 40 runs, 10481 events, 0 differ; 18 loads, 9 faults, 0 failed |
+| sd_check.py VENDOR | Unicorn: one vendor SD build of each of 7 families up to the first read, random registers | 40 runs, 10481 events, 0 differ; 38 loads, 9 faults, 0 failed |
 | sd_emmc_check.py VENDOR | 7 families, both straps, corner bits | 80 runs, 1088 events, 0 differ; 45 loads and faults, 0 failed |
 | sd_usb_check.py VENDOR | our loader and 6c's updater against one scripted host | 4 sessions, 0 differ; 13 of ours with faults, 0 failed |
 | sd_fat_test.py | native, ASan and UBSan, fragmented and damaged images | 69, 0 failed |

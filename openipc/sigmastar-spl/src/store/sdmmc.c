@@ -116,7 +116,6 @@ int sd_init(void)
 		print("the SD card does not answer\r\n");
 		return -1;
 	}
-	print(card.by_block ? "SDHC card\r\n" : "SD card\r\n");
 	card.ready = 1;
 	return 0;
 }
@@ -154,18 +153,25 @@ static struct fat fs = {
 	.buf = (uint8_t *)SD_BUF,
 };
 
+static uint32_t skip;
+
 static int file_find(struct extent *e, int copy)
 {
 	if (copy > 0)
 		return -1;
 	fat_start(&fs);
-	if (fat_find(&fs, e->name))
-		return -1;
+	skip = 0;
+	if (fat_find(&fs, e->name)) {
+		if (e->name[0] != 'U' || fat_find(&fs, "IPL") || fs.size <= SOC_NOR_UBOOT)
+			return -1;
+		skip = SOC_NOR_UBOOT;
+	}
 	e->at = fs.file;
-	e->size = fs.size;
-	print(e->name);
-	print(" on the card, ");
-	print_hex(fs.size, 6);
+	e->size = fs.size - skip;
+	print("Found ");
+	print(skip ? "IPL" : e->name);
+	print(", ");
+	print_dec(fs.size);
 	print(" bytes\r\n");
 	return 0;
 }
@@ -173,11 +179,11 @@ static int file_find(struct extent *e, int copy)
 static int file_read(const struct extent *e, uint32_t from, uint32_t to, uint32_t len)
 {
 	(void)e;
-	return fat_read(&fs, from, (void *)to, len);
+	return fat_read(&fs, skip + from, (void *)to, len);
 }
 
 const struct store sd_store = {
-	.name = "SD",
+	.name = "MMC",
 	.init = sd_init,
 	.find = file_find,
 	.read = file_read,

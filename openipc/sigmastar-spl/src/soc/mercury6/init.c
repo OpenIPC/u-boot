@@ -25,9 +25,7 @@ uint32_t soc_init(void)
 	soc_pads_init(bond);
 	soc_cpu_clock_init();
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(bond, 2);
-	print("\r\n");
+	banner("package", bond);
 	if (CFG_DISABLED_HALT && CFG_DDR_SET == 0 && (grade == 1 || grade == 2))
 		halt("part not for this loader");
 	if (CFG_RESET_CAUSE)
@@ -52,11 +50,9 @@ uint32_t soc_init(void)
 	}
 	if (!size)
 		halt("no DRAM");
-	print_hex(size >> 20, 3);
-	print("h MiB\r\n");
+	dram_mib(size >> 20);
 	if (ddr_bist(size))
 		halt("BIST failed");
-	print("BIST OK\r\n");
 	if (CFG_DDR_TRAINING && bond == BOND_EXTERNAL) {
 		report("read training", ddr_train_read());
 		report("write training", ddr_train_write());

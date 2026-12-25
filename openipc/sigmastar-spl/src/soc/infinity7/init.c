@@ -17,15 +17,12 @@ uint32_t soc_init(void)
 	rmw16(REG(0x103C, 0x60), 0x0380, 0x0080);
 	soc_publish_part();
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(r16(REG(CHIPTOP, 0x48)) & 0xF7, 2);
-	print("\r\n");
+	banner("package", r16(REG(CHIPTOP, 0x48)) & 0xF7);
 	if (CFG_RESET_CAUSE)
 		reset_cause();
 	soc_usb_plls();
 	stamp(0, "MIU+");
-	print(ddr_set.name);
-	print("\r\n");
+	dram_kind(ddr_set.name);
 	soc_ddr_init();
 	soc_ddr_drive();
 	stamp(0, "MIU-");
@@ -37,11 +34,9 @@ uint32_t soc_init(void)
 	if (!code)
 		halt("no DRAM");
 	rmw16(REG(0x1659, 0x03), 0xF000, (code & 0xF) << 12);
-	print_hex(1u << code, 5);
-	print("h MiB\r\n");
+	dram_mib(1u << code);
 	if (dram_bist(BIST_END(1u << code)))
 		halt("BIST failed");
-	print("BIST OK\r\n");
 	rmw16(REG(0x1012, 0x7F), 0, 0x0800);
 	if (CFG_DISABLED_OFF)
 		soc_disabled_off(blocks);

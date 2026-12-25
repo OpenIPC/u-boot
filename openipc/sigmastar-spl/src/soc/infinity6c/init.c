@@ -25,9 +25,7 @@ uint32_t soc_init(void)
 	stamp(ticks() / 12, "IPL+");
 	soc_cpu_clock_init();
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(bond, 2);
-	print("\r\n");
+	banner("package", bond);
 	if (CFG_RESET_CAUSE)
 		soc_reset_cause();
 	if (r8(REG(0x1420, 0x00)) & 0x18) {
@@ -54,8 +52,7 @@ uint32_t soc_init(void)
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_hex(size >> 20, 3);
-	print("h MiB\r\n");
+	dram_mib(size >> 20);
 	if (!CFG_FAST_INIT) {
 		if (ddr_bist(size)) {
 #if CFG_HW_REV
@@ -69,7 +66,6 @@ uint32_t soc_init(void)
 			halt("BIST failed");
 #endif
 		}
-		print("BIST OK\r\n");
 	}
 	if (CFG_DDR_TRAINING) {
 		report("read training", ddr_train_read());

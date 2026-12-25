@@ -14,7 +14,6 @@ static void bist(uint32_t size)
 			halt("BIST failed");
 		}
 	}
-	print("BIST OK\r\n");
 }
 
 uint32_t soc_init(void)
@@ -37,9 +36,7 @@ uint32_t soc_init(void)
 	if (resume && r16(REG(PMPOR, 0x02)))
 		w16(REG(WDT, 0x05), r16(REG(PMPOR, 0x02)));
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(bond, 2);
-	print("\r\n");
+	banner("package", bond);
 	if (CFG_RESET_CAUSE)
 		soc_reset_cause();
 	soc_flash_clocks();
@@ -48,8 +45,7 @@ uint32_t soc_init(void)
 	name = ddr_init(bond, resume);
 	if (!name)
 		halt("unknown package");
-	print(name);
-	print("\r\n");
+	dram_kind(name);
 	ddr_misc();
 	ddr_trim();
 	miupll_init();
@@ -59,8 +55,7 @@ uint32_t soc_init(void)
 		size = ddr_size();
 		if (!size)
 			halt("no DRAM");
-		print_hex(size >> 20, 3);
-		print("h MiB\r\n");
+		dram_mib(size >> 20);
 		bist(size);
 	}
 	stamp(0, "MIU-");

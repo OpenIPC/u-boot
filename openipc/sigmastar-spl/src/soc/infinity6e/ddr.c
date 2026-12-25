@@ -251,8 +251,7 @@ int ddr_init(unsigned int bond)
 		return -1;
 	}
 	type = t;
-	print(t->name);
-	print("\r\n");
+	dram_kind(t->name);
 
 	if (SET_EXT == SET_MCP_2133_6L && t == &types[TYPE_EXT]) {
 		w16(ANA(0x7E), 0);

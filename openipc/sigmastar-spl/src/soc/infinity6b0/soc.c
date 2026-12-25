@@ -132,19 +132,17 @@ void soc_cpu_clock_init(void)
 static void reset_cause(void)
 {
 	if (r16(REG(WDT, 0x02)) & 1)
-		print("watchdog reset\r\n");
+		print("Reset: watchdog\r\n");
 	else if (r16(REG(PM_WDT_RST, 0x01)) & 1)
-		print("software reset\r\n");
+		print("Reset: software\r\n");
 	else
-		print("power-on reset\r\n");
+		print("Reset: power-on\r\n");
 }
 
 void soc_console_start(unsigned int bond, const struct ddr_board *b)
 {
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(bond, 2);
-	print("\r\n");
+	banner("package", bond);
 	if (!b)
 		halt("unknown package");
 	if (CFG_RESET_CAUSE)
@@ -261,12 +259,10 @@ uint32_t soc_dram_start(unsigned int bond)
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_hex(size >> 20, 3);
-	print("h MiB\r\n");
+	dram_mib(size >> 20);
 	if (CFG_BIST) {
 		if (ddr_bist(size))
 			halt("BIST failed");
-		print("BIST OK\r\n");
 	}
 	publish_package(bond);
 	return size;

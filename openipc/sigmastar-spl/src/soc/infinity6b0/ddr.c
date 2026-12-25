@@ -221,8 +221,7 @@ void ddr_init(const struct ddr_board *b)
 	dig(0x7F, 0xA0E1);
 	dig(0x7F, 0x80E1);
 	dig(0x78, 0);
-	print(b->type->name);
-	print("\r\n");
+	dram_kind(b->type->name);
 }
 
 static void code_step(uint32_t reg, unsigned int shift, int delta)

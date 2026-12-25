@@ -68,9 +68,9 @@ def card(name, data):
 def sd_cases(nor, ub, ipl):
     good = ipl.ljust(IPL_ROOM, b'\xff') + nor[IPL_ROOM:]
     empty = ipl.ljust(len(nor), b'\xff')
-    return [('SD, blank flash', empty, card('UBOOT', ub), True, 'UBOOT on the card'),
-            ('SD before flash', good, card('UBOOT', ub), True, 'UBOOT on the card'),
-            ('damaged card, good flash', good, card('UBOOT', damaged(ub, 0x100)), True, 'UBOOT on the card'),
+    return [('SD, blank flash', empty, card('UBOOT', ub), True, 'Found UBOOT,'),
+            ('SD before flash', good, card('UBOOT', ub), True, 'Found UBOOT,'),
+            ('damaged card, good flash', good, card('UBOOT', damaged(ub, 0x100)), True, 'Found UBOOT,'),
             ('no card, good flash', good, None, True, ''),
             ('no card, blank flash', empty, None, False, '')]
 

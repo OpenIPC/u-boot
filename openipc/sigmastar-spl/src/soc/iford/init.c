@@ -15,7 +15,6 @@ static void bist(uint32_t size)
 			halt("BIST failed");
 		}
 	}
-	print("BIST OK\r\n");
 }
 
 uint32_t soc_init(void)
@@ -29,9 +28,7 @@ uint32_t soc_init(void)
 	times_init();
 	stamp(0, "IPL+");
 	uart_init();
-	print("\r\nopenipl " SOC_NAME ", package ");
-	print_hex(bond, 2);
-	print("\r\n");
+	banner("package", bond);
 	soc_clocks_init();
 	if (CFG_DISABLED_HALT) {
 		soc_region_check();
@@ -44,16 +41,14 @@ uint32_t soc_init(void)
 	name = ddr_init(bond, resume);
 	if (!name)
 		halt("unknown package");
-	print(name);
-	print("\r\n");
+	dram_kind(name);
 	ddr_misc();
 	ddr_trim();
 	miupll_init();
 	size = resume ? RESUME_SIZE : ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_hex(size >> 20, 3);
-	print("h MiB\r\n");
+	dram_mib(size >> 20);
 	if (ddr_train(size))
 		print("DRAM training failed\r\n");
 	if (resume)

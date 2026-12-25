@@ -78,7 +78,7 @@ def drivers(a, tmp, pool):
         elf = os.path.join(tmp, family + '.elf')
         text = run(a.qemu, ['-M', machine, '-device', 'loader,file=%s,cpu-num=0' % elf],
                    img if there else None, MACHINES[family][1], rb'sum \w{8}', 40)
-        return ('sdhc' in text.lower() or 'sd card' in text.lower()) and want in text.lower() \
+        return 'Found UBOOT, %d bytes' % len(data) in text and want in text.lower() \
             if there else 'no SD card' in text, text
     jobs = [(f, m, t) for f in MACHINES for m in MACHINES[f][0] for t in (1, 0)]
     for f in MACHINES:
@@ -119,7 +119,7 @@ def boots(a, tmp, pool):
     bad = 0
     for j, text in zip(jobs, pool.map(one, jobs)):
         ok = (PROMPT.decode() in text) == bool(j[4]) and ('[HALT]' in text) != bool(j[4])
-        from_card = 'UBOOT on the card' in text
+        from_card = 'Found UBOOT,' in text
         bad += not ok
         print('%s, %s flash, %s: %s, %s%s' % (*j[:3], 'U-Boot prompt' if PROMPT.decode() in text else
                                              'halt' if '[HALT]' in text else 'nothing',
