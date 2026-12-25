@@ -102,8 +102,7 @@
 /*
  * Ifliegen: the IPL leaves UART0 in the URDMA's DMA mode, its console
  * bytes going through the TX FIFO at reg 0x17; out of DMA mode UART0 is the
- * 8250 again. PM sleep reg 9 bit 11 holds its RX off (the SDK's
- * hal_uart_force_rx_disable() for digmux 0).
+ * 8250 again. PM sleep reg 9 bit 11 lets its RX in.
  */
 #define SS_URDMA_CTRL		SS_REG(0x1107, 0x00)
 #define SS_URDMA_DMA_MODE	BIT(1)
@@ -113,8 +112,8 @@
 #define SS_URDMA_RX_BUSY	BIT(13)
 #define SS_URDMA_TXFIFO_STS	SS_REG(0x1107, 0x1C)
 #define SS_URDMA_TXFIFO_EMPTY	BIT(0)
-#define SS_UART0_RX_OFF		SS_REG(SS_BANK_PMSLEEP, 0x09)
-#define SS_UART0_RX_OFF_BIT	BIT(11)
+#define SS_UART0_RX_ON		SS_REG(SS_BANK_PMSLEEP, 0x09)
+#define SS_UART0_RX_ON_BIT	BIT(11)
 
 /* L3 bridge: flushes the MIU write pipe, so DMA sees what the CPU wrote */
 #define SS_L3_FLUSH		SS_REG(SS_BANK_L3BRIDGE, 0x05)

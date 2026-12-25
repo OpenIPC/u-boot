@@ -118,7 +118,7 @@ int board_early_init_f(void)
 	       --spins)
 		;
 	clrbits_le16(SS_URDMA_CTRL, SS_URDMA_DMA_MODE);
-	clrbits_le16(SS_UART0_RX_OFF, SS_UART0_RX_OFF_BIT);
+	setbits_le16(SS_UART0_RX_ON, SS_UART0_RX_ON_BIT);
 	return 0;
 }
 #endif

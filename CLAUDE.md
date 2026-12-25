@@ -299,7 +299,8 @@ not Iford's MCM write at bank `0x1132`), with:
 - UART0 left in the URDMA's DMA mode, the IPL's bytes going through its TX
   FIFO (bank `0x1107` reg `0x17`): `board_early_init_f()` waits for the FIFO,
   stops both DMAs and leaves DMA mode, as the SDK's `hal_uart_config()`, and
-  clears PM sleep reg 9 bit 11 (RX off); the 8250 then serves the console.
+  sets PM sleep reg 9 bit 11, without which the console prints but takes no
+  input (qemu does not model it); the 8250 then serves the console.
 - SP_MIN stays in the DDR's last 128 KiB as the kernel's PSCI, `0x23FE0000`
   at 64 MiB and `0x27FE0000` at 128 MiB (`--ifliegen-tfa-load`; the open first
   stage works it out): the binary is position independent, and `LX_MEM` leaves
