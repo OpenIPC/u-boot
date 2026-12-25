@@ -35,16 +35,13 @@ uint32_t soc_init(void)
 		resume_leave();
 	ddr_open();
 	soc_analog_trim();
-	print("DDR:   ");
-	print(ddr);
-	print("\r\n");
+	dram_kind(ddr);
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_mib(size >> 20);
+	dram_mib(size >> 20);
 	if (ddr_bist(size))
 		halt("BIST failed");
-	print("BIST OK\r\n");
 	return size;
 }
 

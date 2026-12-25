@@ -75,12 +75,11 @@ uint32_t soc_init(void)
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_mib(size >> 20);
+	dram_mib(size >> 20);
 	ddr_bist_reset();
 	if (CFG_BIST) {
 		if (ddr_bist(size))
 			halt("BIST failed");
-		print("BIST OK\r\n");
 	}
 	if (b->line == LINE_XM)
 		rmw16(REG(MIU_ANA2, 0x36), 0, 1);

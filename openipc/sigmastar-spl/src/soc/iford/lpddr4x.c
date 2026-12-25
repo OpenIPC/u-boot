@@ -80,7 +80,7 @@ static const uint16_t lpddr4x[] = {
 
 const struct ddr_kind *ddr_kind(unsigned int bond)
 {
-	static const struct ddr_kind only = { .name = "LPDDR4X 3200", .stream = lpddr4x };
+	static const struct ddr_kind only = { .name = "LPDDR4X-3200", .stream = lpddr4x };
 
 	(void)bond;
 	return &only;

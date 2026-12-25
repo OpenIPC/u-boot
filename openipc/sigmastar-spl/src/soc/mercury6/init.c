@@ -50,10 +50,9 @@ uint32_t soc_init(void)
 	}
 	if (!size)
 		halt("no DRAM");
-	print_mib(size >> 20);
+	dram_mib(size >> 20);
 	if (ddr_bist(size))
 		halt("BIST failed");
-	print("BIST OK\r\n");
 	if (CFG_DDR_TRAINING && bond == BOND_EXTERNAL) {
 		report("read training", ddr_train_read());
 		report("write training", ddr_train_write());

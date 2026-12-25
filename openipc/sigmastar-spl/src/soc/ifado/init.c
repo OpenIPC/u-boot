@@ -22,7 +22,6 @@ static void bist(uint32_t size)
 			halt("BIST failed");
 		}
 	}
-	print("BIST OK\r\n");
 }
 
 uint32_t soc_init(void)
@@ -57,7 +56,7 @@ uint32_t soc_init(void)
 		ddr_trim();
 	miupll_init();
 	size = ddr_size(bond);
-	print_mib(size >> 20);
+	dram_mib(size >> 20);
 	bist(size);
 	ddr_arbiter();
 	stamp(0, "MIU-");

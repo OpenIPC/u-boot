@@ -18,18 +18,18 @@ loaders in emulation only.
 
 | Family | Parts | DRAM | Boots from | Loader / room, bytes |
 |---|---|---|---|---|
-| infinity3 | MSC313E, MSC316DC, MSC316DM, MSC316DE, MSC316QE, MSC318 | DDR2, DDR3 | NOR, SD | 14224 / 45056 |
-| infinity2m | SSD201, SSD202D, SSR621Q | DDR2, DDR3 | NOR, SPI NAND, SD | 15008 / 36864 |
-| infinity6 | SSC323, SSC325, SSC325DE, SSC327DE | DDR2, DDR3 | NOR, SPI NAND, SD | 13648 / 36864 |
-| infinity6b0 | SSC333, SSC335, SSC335DE, SSC337, SSC337DE | DDR2, DDR3 | NOR, SPI NAND, SD | 14000 / 36864 |
-| infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 15136 / 40960 |
-| infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18304 / 36864 |
-| mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16816 / 32768 |
-| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 16176 / 32768 |
-| iford | SSC029A, SSC029B, SSC029C, iford-lpddr4x | DDR3, DDR4, LPDDR4X | NOR, SPI NAND, SD, eMMC, USB | 19376 / 57344 |
-| ifliegen | SSC034A, SSC034B | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 17728 / 49152 |
-| infinity7 | infinity7-lpddr4 | DDR4, LPDDR4 | eMMC | 17648 / - |
-| pioneer5 | pioneer5-nanya-8g, pioneer5-nanya-16g, pioneer5-samsung-16g | DDR4 | eMMC | 16704 / - |
+| infinity3 | MSC313E, MSC316DC, MSC316DM, MSC316DE, MSC316QE, MSC318 | DDR2, DDR3 | NOR, SD | 14320 / 45056 |
+| infinity2m | SSD201, SSD202D, SSR621Q | DDR2, DDR3 | NOR, SPI NAND, SD | 15120 / 36864 |
+| infinity6 | SSC323, SSC325, SSC325DE, SSC327DE | DDR2, DDR3 | NOR, SPI NAND, SD | 13744 / 36864 |
+| infinity6b0 | SSC333, SSC335, SSC335DE, SSC337, SSC337DE | DDR2, DDR3 | NOR, SPI NAND, SD | 14096 / 36864 |
+| infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 15232 / 40960 |
+| infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18400 / 36864 |
+| mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16912 / 32768 |
+| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 16272 / 32768 |
+| iford | SSC029A, SSC029B, SSC029C, iford-lpddr4x | DDR3, DDR4, LPDDR4X | NOR, SPI NAND, SD, eMMC, USB | 19472 / 57344 |
+| ifliegen | SSC034A, SSC034B | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 17808 / 49152 |
+| infinity7 | infinity7-lpddr4 | DDR4, LPDDR4 | eMMC | 17744 / - |
+| pioneer5 | pioneer5-nanya-8g, pioneer5-nanya-16g, pioneer5-samsung-16g | DDR4 | eMMC | 16800 / - |
 
 Sizes are of the default build. Everything but NOR is an option: `NAND=1`, `SD=1`, `EMMC=1`,
 `USB=1`; the make fails where a family has no such thing. infinity7 and pioneer5 start U-Boot
@@ -80,12 +80,8 @@ The serial console, 115200 8N1, then shows
     OpenIPC SPL g0123456789a (Dec 25 2026 - 12:00:00 +0000)
     SoC:   infinity6b0, package 0a
     Reset: power-on
-    DDR:   DDR3 1866
-    DRAM:  128 MiB
-    BIST OK
-    memtest OK
-    Trying to boot from SD
-    SD card
+    DRAM:  128 MiB DDR3-1866, test OK
+    Trying to boot from SD card
     IPL on the card, 231480 bytes
 
 and U-Boot. One file is enough: the ROM starts the loader at its beginning, which takes U-Boot

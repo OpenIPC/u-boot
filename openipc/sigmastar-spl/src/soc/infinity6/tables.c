@@ -10,7 +10,7 @@ static const struct ddr_type ddr2 = DDR2_TYPE(CFG_DDR_SET == 2 ? 3 : 4);
 #if CFG_DDR_SET == 0
 
 static const struct ddr_type ddr3 = {
-	.name = "DDR3 1866", .synth = 0x1E8F5C, .start = 0x0F, .level = 4,
+	.name = "DDR3-1866", .synth = 0x1E8F5C, .start = 0x0F, .level = 4,
 	.dig_01 = 0x03A3, .dig_04 = 0x20DD, .dig_05 = 0x2D76, .dig_0a = 0x8020,
 	.dig_14 = 0x40,
 	.timing = { 0x0D0D, 0x0620, 0x2D07, 0x0E09, 0x0E07, 0x0504, 0x0528,
@@ -41,7 +41,7 @@ static const struct ddr_type ddr3 = DDR3_1866_TYPE(3);
 #elif CFG_DDR_SET == 2
 
 static const struct ddr_type ddr3 = {
-	.name = "DDR3 2133", .synth = 0x1A67D7, .start = 0x1F, .level = 3,
+	.name = "DDR3-2133", .synth = 0x1A67D7, .start = 0x1F, .level = 3,
 	.dig_01 = 0x02A3, .dig_04 = 0x24EE, .dig_05 = 0x3287, .dig_0a = 0x8028,
 	.dig_14 = 0xC0,
 	.timing = { 0x0E0E, 0x0724, 0x3208, 0x100A, 0x0E08, 0x0604, 0x052A,

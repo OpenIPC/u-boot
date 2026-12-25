@@ -4,7 +4,7 @@
 
 /* DRAM settings infinity6 and infinity6b0 have in common */
 #define DDR2_TYPE(voltage) { \
-	.name = "DDR2 1333", .synth = 0x298000, .ddr2 = 1, .start = 0x0F, .level = voltage, \
+	.name = "DDR2-1333", .synth = 0x298000, .ddr2 = 1, .start = 0x0F, .level = voltage, \
 	.dig_01 = 0x0292, .dig_04 = 0x1E99, .dig_05 = 0x2777, .dig_0a = 0x8000, \
 	.dig_14 = 0x70, \
 	.timing = { 0x0909, 0x071E, 0x2707, 0x0908, 0x0905, 0x0304, 0x0528, \
@@ -15,7 +15,7 @@
 }
 
 #define DDR3_1866_TYPE(voltage) { \
-	.name = "DDR3 1866", .synth = 0x1E8F5C, .start = 0x0F, .level = voltage, \
+	.name = "DDR3-1866", .synth = 0x1E8F5C, .start = 0x0F, .level = voltage, \
 	.dig_01 = 0x02A3, .dig_04 = 0x20DD, .dig_05 = 0x2D76, .dig_0a = 0x8020, \
 	.dig_14 = 0xB0, \
 	.timing = { 0x0D0D, 0x0620, 0x2D07, 0x0E09, 0x0E07, 0x0504, 0x0528, \

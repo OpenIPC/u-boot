@@ -116,7 +116,6 @@ int sd_init(void)
 		print("the SD card does not answer\r\n");
 		return -1;
 	}
-	print(card.by_block ? "SDHC card\r\n" : "SD card\r\n");
 	card.ready = 1;
 	return 0;
 }
@@ -183,7 +182,7 @@ static int file_read(const struct extent *e, uint32_t from, uint32_t to, uint32_
 }
 
 const struct store sd_store = {
-	.name = "SD",
+	.name = "SD card",
 	.init = sd_init,
 	.find = file_find,
 	.read = file_read,

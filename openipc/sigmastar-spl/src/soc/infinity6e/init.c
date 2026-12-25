@@ -35,11 +35,10 @@ uint32_t soc_init(void)
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_mib(size >> 20);
+	dram_mib(size >> 20);
 	if (!CFG_FAST_INIT) {
 		if (ddr_bist(size))
 			halt("BIST failed");
-		print("BIST OK\r\n");
 	}
 	soc_disabled_off();
 	soc_publish_package(bond);

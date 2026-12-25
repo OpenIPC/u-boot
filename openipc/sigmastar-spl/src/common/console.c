@@ -99,18 +99,32 @@ void print_dec(uint32_t v)
 	}
 }
 
-void print_mib(uint32_t mib)
+static const char *kind;
+static uint32_t mib;
+
+void dram_kind(const char *name)
 {
-	print("DRAM:  ");
-	print_dec(mib);
-	print(" MiB\r\n");
+	kind = name;
 }
 
-void banner(const char *strap, unsigned int value)
+void dram_mib(uint32_t size)
 {
-	print("\r\nOpenIPC SPL " SPL_VERSION "\r\nSoC:   " SOC_NAME ", ");
-	print(strap);
-	print(" ");
-	print_hex(value, 2);
+	mib = size;
+}
+
+void dram_show(const char *verdict)
+{
+	if (!kind && !mib)
+		return;
+	print("DRAM:  ");
+	if (mib) {
+		print_dec(mib);
+		print(kind ? " MiB " : " MiB");
+	}
+	if (kind)
+		print(kind);
+	print(verdict);
 	print("\r\n");
+	kind = 0;
+	mib = 0;
 }

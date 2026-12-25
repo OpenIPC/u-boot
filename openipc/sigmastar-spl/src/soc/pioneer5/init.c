@@ -36,9 +36,7 @@ uint32_t soc_init(void)
 	}
 	soc_plls_init();
 	stamp(0, "MIU+");
-	print("DDR:   ");
-	print(ddr_set.name);
-	print("\r\n");
+	dram_kind(ddr_set.name);
 	soc_ddr_init(resume);
 	soc_ddr_drive();
 	stamp(0, "MIU-");
@@ -47,10 +45,9 @@ uint32_t soc_init(void)
 	mib = soc_ddr_size();
 	if (!mib)
 		halt("no DRAM");
-	print_mib(mib);
+	dram_mib(mib);
 	if (dram_bist(mib > 1024 ? BIST_MAX : BIST_END(mib)))
 		halt("BIST failed");
-	print("BIST OK\r\n");
 	soc_rc_clock();
 	w16(REG(0x0010, 0x00), 0);
 	w16(REG(0x0010, 0x02), 0);

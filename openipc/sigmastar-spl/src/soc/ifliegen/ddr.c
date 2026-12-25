@@ -36,7 +36,7 @@ struct ddr_board {
 };
 
 static const struct ddr_type ddr2_1333 = {
-	.name = "DDR2 1333", .ddr2 = 1,
+	.name = "DDR2-1333", .ddr2 = 1,
 	.dig = { 0x0292, 0, 0x1B50, 0x1E99, 0x2777, 0x9598, 0x404C, 0x0003,
 		 0x4004, 0x8000, 0xC000 },
 	.dig_14 = 0x70,
@@ -49,7 +49,7 @@ static const struct ddr_type ddr2_1333 = {
 };
 
 static const struct ddr_type ddr3_2133 = {
-	.name = "DDR3 2133",
+	.name = "DDR3-2133",
 	.dig = { 0x02A3, 0, 0x1680, 0x64E0, 0x3287, 0xE8EA, 0xC0AB, 0x1F24,
 		 0x4004, 0x8028, 0xC000 },
 	.dig_14 = 0xB0,

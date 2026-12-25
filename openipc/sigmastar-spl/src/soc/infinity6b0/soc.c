@@ -259,11 +259,10 @@ uint32_t soc_dram_start(unsigned int bond)
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_mib(size >> 20);
+	dram_mib(size >> 20);
 	if (CFG_BIST) {
 		if (ddr_bist(size))
 			halt("BIST failed");
-		print("BIST OK\r\n");
 	}
 	publish_package(bond);
 	return size;

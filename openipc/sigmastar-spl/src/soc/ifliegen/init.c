@@ -14,7 +14,6 @@ static void bist(uint32_t size)
 			halt("BIST failed");
 		}
 	}
-	print("BIST OK\r\n");
 }
 
 uint32_t soc_init(void)
@@ -46,9 +45,7 @@ uint32_t soc_init(void)
 	name = ddr_init(bond, resume);
 	if (!name)
 		halt("unknown package");
-	print("DDR:   ");
-	print(name);
-	print("\r\n");
+	dram_kind(name);
 	ddr_misc();
 	ddr_trim();
 	miupll_init();
@@ -58,7 +55,7 @@ uint32_t soc_init(void)
 		size = ddr_size();
 		if (!size)
 			halt("no DRAM");
-		print_mib(size >> 20);
+		dram_mib(size >> 20);
 		bist(size);
 	}
 	stamp(0, "MIU-");

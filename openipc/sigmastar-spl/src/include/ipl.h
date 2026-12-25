@@ -42,7 +42,10 @@ void putch(char c);
 void print(const char *s);
 void print_hex(uint32_t v, unsigned int digits);
 void print_dec(uint32_t v);
-void print_mib(uint32_t mib);
+/* kept for one line: after the memory test, or before a halt */
+void dram_kind(const char *name);
+void dram_mib(uint32_t size);
+void dram_show(const char *verdict);
 void banner(const char *strap, unsigned int value);
 
 void __attribute__((noreturn)) halt(const char *why);

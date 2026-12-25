@@ -52,7 +52,7 @@ uint32_t soc_init(void)
 	size = ddr_size();
 	if (!size)
 		halt("no DRAM");
-	print_mib(size >> 20);
+	dram_mib(size >> 20);
 	if (!CFG_FAST_INIT) {
 		if (ddr_bist(size)) {
 #if CFG_HW_REV
@@ -66,7 +66,6 @@ uint32_t soc_init(void)
 			halt("BIST failed");
 #endif
 		}
-		print("BIST OK\r\n");
 	}
 	if (CFG_DDR_TRAINING) {
 		report("read training", ddr_train_read());
