@@ -93,6 +93,7 @@
 #define HIETH_MII_RMII_MODE_D       HISFV_MII_MODE
 #define HISFV_PHY_U                 1
 #define HISFV_PHY_D                 2
+#define HISFV_PHY_DETECT
 #endif
 
 #ifdef CONFIG_MMC
