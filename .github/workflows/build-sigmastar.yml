@@ -394,7 +394,7 @@ jobs:
     needs: [resolve, build, qemu_smoke]
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -410,15 +410,32 @@ jobs:
           path: artifacts
           pattern: openspl-*
 
-      - name: Upload to releases
+      - name: Update the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: sigmastar
           name: SigmaStar
           target_commitish: ${{ needs.resolve.outputs.sha }}
           prerelease: true
-          files: artifacts/**/*.bin
-          fail_on_unmatched_files: true
+
+      - name: Upload to releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          find artifacts -type f -name '*.bin' | sort > files
+          [ -s files ] || { echo "::error::no images to upload" >&2; exit 1; }
+          while read -r f; do
+            for i in 1 2 3 4 5; do
+              if gh release upload sigmastar "$f" --clobber -R "$GITHUB_REPOSITORY"; then
+                break
+              fi
+              [ "$i" = 5 ] && { echo "::error::could not upload $f" >&2; exit 1; }
+              echo "upload attempt $i failed; sleeping $((i*30))s" >&2
+              sleep $((i*30))
+            done
+            sleep 1
+          done < files
 
   # Publish the named targets' images to the OpenIPC/firmware `latest`
   # release and tell openipc.org what was uploaded. openipc.org builds its
