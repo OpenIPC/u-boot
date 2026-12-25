@@ -317,20 +317,21 @@ firmware. Remove the card and the camera boots from flash.
 | `ssc325de` `ssc327de` | Cortex-A7 | from the MIU | NOR | infinity6 |
 | `ssc029a` | Cortex-A32 | from the MIU | NOR, SPI NAND | Iford |
 | `ssc029b` `ssc029c` | Cortex-A32 | from the MIU | NOR | Iford |
-| `ssc375` | Cortex-A7 | up to 128 MiB, probed | NOR | Ifado, Dahua's IPL chain |
-| `ssc373` | Cortex-A7 | up to 64 MiB, probed | NOR | Ifado, Dahua's IPL chain (Tiandy TC-C320N v2) |
+| `ssc375` | Cortex-A7 | up to 128 MiB, probed | NOR | Ifado, OpenIPC's own first stage |
+| `ssc373` | Cortex-A7 | up to 64 MiB, probed | NOR | Ifado, OpenIPC's own first stage |
 | `ssc034a` `ssc034b` | Cortex-A55 (AArch32) | up to 128 MiB, probed | NOR, SPI NAND | Ifliegen, after TF-A's SP_MIN |
 | `ssc359g` | Cortex-A53 (AArch32) | from the MIU | NOR | Mercury6, the Anjoy MC-D80's IPL chain |
 
 Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
 `./build.sh <soc>-nand`.
 
-- The vendor boot chain is kept. The 256 KiB image holds the MXP
+- The vendor boot chain is kept, except on Ifado, whose images start with
+  `openipc/sigmastar-spl` of that branch. The 256 KiB image holds the MXP
   partition table at `0x3000`, the vendor IPL at `0x4000`, IPL_CUST at
   `0x10000`, and U-Boot (xz uImage) at `0x20000`. From infinity2m on, the
   IPL is at `0` and the table at `0xF000` (infinity6c: `0x9000`).
-- The infinity6, Iford, Ifado, Ifliegen and Mercury6 images have **not run on silicon**, only
-  under qemu: CI boots every leg, NOR and NAND, on its own qemu-bench machine.
+- The infinity6, Iford, Ifliegen and Mercury6 images have **not run on silicon**, only
+  under qemu. Ifado's NOR image has run on one board, an SSC375A with 64 MiB. CI boots every leg, NOR and NAND, on its own qemu-bench machine.
   The NOR images of the SoCs openipc.org installs (`publish_targets`) are
   published to OpenIPC/firmware `latest`; the SPI NAND ones only to this
   repository's `sigmastar` release, since the `u-boot-*-nand.bin` on `latest`
