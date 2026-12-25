@@ -32,6 +32,7 @@
 #define SD_MMA_PRI		SD_REG(0x02)
 #define SD_DMA_ADDR_L		SD_REG(0x03)
 #define SD_DMA_ADDR_H		SD_REG(0x04)
+#define SD_DMA_ADDR_MSB		SD_REG(0x19)
 #define SD_DMA_LEN_L		SD_REG(0x05)
 #define SD_DMA_LEN_H		SD_REG(0x06)
 #define SD_MIE_FUNC_CTL		SD_REG(0x07)
@@ -70,6 +71,7 @@
 #define CTL_DTRX_EN		BIT(3)
 #define CTL_JOB_DIR		BIT(4)	/* to the card */
 #define CTL_JOB_START		BIT(6)
+#define CTL_ERR_DET_ON		BIT(9)
 /* SD_STS */
 #define STS_RD_CERR		BIT(0)
 #define STS_WR_CERR		BIT(1)
@@ -99,7 +101,7 @@
 #define DDR_FALL_LATCH		BIT(14)
 #if defined(CONFIG_SS_INFINITY3)
 #define SD_DDR_MOD_TIMING	0
-#elif defined(CONFIG_SS_I6C_FAMILY)
+#elif defined(CONFIG_SS_I6C_FAMILY) || defined(CONFIG_SS_IFADO)
 #define SD_DDR_MOD_TIMING	(DDR_PAD_CLK_SEL | DDR_PAD_IN_SEL)
 #else
 #define SD_DDR_MOD_TIMING	(DDR_PAD_CLK_SEL | DDR_PAD_IN_SEL | DDR_FALL_LATCH)
@@ -155,7 +157,8 @@
 #define SD_CLKGEN_BOOT		BIT(6)
 #define SD_CLKGEN_ON		BIT(7)
 #define SCGP_SD_BOOTCLK		BIT(7)
-#elif defined(CONFIG_SS_I6C_FAMILY) || defined(CONFIG_SS_MERCURY6)
+#elif defined(CONFIG_SS_I6C_FAMILY) || defined(CONFIG_SS_MERCURY6) || \
+      defined(CONFIG_SS_IFADO)
 #define SD_CLKGEN		SS_REG(SS_BANK_CLKGEN0, 0x43)
 #define SD_CLKGEN_MASK		0x7f
 #define SD_CLKGEN_BOOT		BIT(6)
@@ -167,12 +170,20 @@
 #define SCGP_SD_BOOTCLK		BIT(7)
 #endif
 
+#ifdef CONFIG_SS_IFADO
+#define SD_CTL_CMD		(CTL_CMD_EN | CTL_ERR_DET_ON)
+#define SD_CLK_STOP(cmd, data)	((cmd)->cmdidx == MMC_CMD_READ_MULTIPLE_BLOCK)
+#else
+#define SD_CTL_CMD		CTL_CMD_EN
+#define SD_CLK_STOP(cmd, data)	(data)
+#endif
+
 #define WT_RESET_MS		100
 #define WT_RSP_MS		10
 #define WT_READ_MS		2000
 #define WT_WRITE_MS		3000
 #define WT_DAT0_MS		1000
-#define WT_POWEROFF_MS		25
+#define WT_POWEROFF_MS		(IS_ENABLED(CONFIG_SS_IFADO) ? 50 : 25)
 #define WT_POWERUP_MS		20
 #define WT_POWERON_MS		60
 
@@ -278,12 +289,15 @@ static void sd_setup_job(struct mmc_cmd *cmd, struct mmc_data *data)
 		writew(len >> 16, SD_DMA_LEN_H);
 		writew(SS_MIU_ADDR(addr) & 0xffff, SD_DMA_ADDR_L);
 		writew(SS_MIU_ADDR(addr) >> 16, SD_DMA_ADDR_H);
+#ifdef CONFIG_SS_IFADO
+		writew(0, SD_DMA_ADDR_MSB);
+#endif
 	}
 
 	writew(CMD_SIZE | rsp_size, SD_CMD_RSP_SIZE);
 	writew(FUNC_SDIO_MODE, SD_MIE_FUNC_CTL);
-	writew(MODE_CLK_EN | sd_bus_width | (data ? MODE_DMA_RD_CLK_STOP : 0),
-	       SD_MODE);
+	writew(MODE_CLK_EN | sd_bus_width |
+	       (SD_CLK_STOP(cmd, data) ? MODE_DMA_RD_CLK_STOP : 0), SD_MODE);
 	writew(rsp_ctl | (data && data->flags & MMC_DATA_WRITE ?
 			  CTL_JOB_DIR : 0), SD_CTL);
 	writew(MMA_PRI_RW, SD_MMA_PRI);
@@ -311,11 +325,11 @@ static int ms_sd_send_cmd(struct mmc *mmc, struct mmc_cmd *cmd,
 
 	sd_setup_job(cmd, data);
 	if (read) {
-		setbits_le16(SD_CTL, CTL_CMD_EN | CTL_DTRX_EN | CTL_JOB_START);
+		setbits_le16(SD_CTL, SD_CTL_CMD | CTL_DTRX_EN | CTL_JOB_START);
 		ret = sd_wait_event(EV_CMD_END | EV_DATA_END,
 				    WT_RSP_MS + WT_READ_MS);
 	} else {
-		setbits_le16(SD_CTL, CTL_CMD_EN | CTL_JOB_START);
+		setbits_le16(SD_CTL, SD_CTL_CMD | CTL_JOB_START);
 		ret = sd_wait_event(EV_CMD_END, WT_RSP_MS);
 	}
 	if (ret) {
@@ -532,6 +546,90 @@ static void sd_power(bool on, unsigned int ms)
 		clrbits_le16(PADGPIO(SDLG_POWER), SDLG_POWER_OUT);
 	else
 		setbits_le16(PADGPIO(SDLG_POWER), SDLG_POWER_OUT);
+	mdelay(ms);
+}
+
+#elif defined(CONFIG_SS_IFADO)
+
+/* PADGPIO: CLK, CMD, D0-D3, card detect, power on PAD_FUART_RTS */
+#define SDFD_PAD_CLK		0x0F
+#define SDFD_PAD_LAST		0x14
+#define SDFD_CDZ		0x16
+#define SDFD_POWER		0x34
+#define SDFD_DRV		BIT(7)
+#define SDFD_PULL		BIT(6)
+#define SDFD_GPIO		BIT(3)
+#define SDFD_OEN		BIT(2)
+#define SDFD_OUT		BIT(1)
+#define SDFD_IN			BIT(0)
+#define SDFD_MODE		PADTOP(0x61)
+#define SDFD_MODE_EMMC_RST	BIT(8)
+#define SDFD_MODE_CDZ		BIT(4)
+#define SDFD_MODE_SD		BIT(0)
+#define SDFD_SPI1_MODE		PADTOP(0x68)
+#define SDFD_SPI1_MASK		(BIT(6) | BIT(5) | BIT(4))
+#define SDFD_SPI1_SD_PADS	BIT(5)
+#define SDFD_I2C0_MODE		PADTOP(0x6F)
+#define SDFD_I2C0_MASK		(BIT(2) | BIT(1) | BIT(0))
+#define SDFD_I2C0_SD_PADS	BIT(2)
+#define SDFD_SD_BOOT_MODE	PADTOP(0x7A)
+#define SDFD_SD_BOOT		BIT(0)
+#define SDFD_CLK_300K		(7 << 2)
+
+static int sd_card_in(void)
+{
+	return !(readw(PADGPIO(SDFD_CDZ)) & SDFD_IN);
+}
+
+static void sd_plat_init(void)
+{
+	unsigned int r;
+
+	setbits_le16(SCGP_SD_CLK, SCGP_SD_BOOTCLK);
+	clrsetbits_le16(SD_CLKGEN, 0xff, SD_CLKGEN_BOOT | SDFD_CLK_300K);
+
+	if ((readw(SDFD_SPI1_MODE) & SDFD_SPI1_MASK) == SDFD_SPI1_SD_PADS)
+		clrbits_le16(SDFD_SPI1_MODE, SDFD_SPI1_MASK);
+	if ((readw(SDFD_I2C0_MODE) & SDFD_I2C0_MASK) == SDFD_I2C0_SD_PADS)
+		clrbits_le16(SDFD_I2C0_MODE, SDFD_I2C0_MASK);
+	clrbits_le16(SDFD_SD_BOOT_MODE, SDFD_SD_BOOT);
+	clrsetbits_le16(SDFD_MODE, SDFD_MODE_EMMC_RST, SDFD_MODE_CDZ);
+	clrsetbits_le16(PADGPIO(SDFD_CDZ), SDFD_GPIO, SDFD_OEN);
+
+	for (r = SDFD_PAD_CLK; r <= SDFD_PAD_LAST; r++)
+		setbits_le16(PADGPIO(r), SDFD_DRV);
+}
+
+static void sd_pads(bool on)
+{
+	unsigned int r;
+	u16 pull;
+
+	for (r = SDFD_PAD_CLK; r <= SDFD_PAD_LAST; r++) {
+		pull = r == SDFD_PAD_CLK ? 0 : SDFD_PULL;
+		if (on) {
+			setbits_le16(PADGPIO(r), pull | SDFD_OEN);
+		} else {
+			setbits_le16(PADGPIO(r), SDFD_GPIO);
+			clrbits_le16(PADGPIO(r), pull | SDFD_OUT);
+			clrbits_le16(PADGPIO(r), SDFD_OEN);
+		}
+	}
+	if (!on)
+		return;
+	setbits_le16(SDFD_MODE, SDFD_MODE_SD);
+	for (r = SDFD_PAD_CLK; r <= SDFD_PAD_LAST; r++)
+		clrbits_le16(PADGPIO(r), SDFD_GPIO);
+}
+
+static void sd_power(bool on, unsigned int ms)
+{
+	setbits_le16(PADGPIO(SDFD_POWER), SDFD_GPIO);
+	if (on)
+		clrbits_le16(PADGPIO(SDFD_POWER), SDFD_OUT);
+	else
+		setbits_le16(PADGPIO(SDFD_POWER), SDFD_OUT);
+	clrbits_le16(PADGPIO(SDFD_POWER), SDFD_OEN);
 	mdelay(ms);
 }
 
@@ -855,14 +953,27 @@ static int ms_sd_init(struct mmc *mmc)
 
 	writew(FUNC_SDIO_MODE, SD_MIE_FUNC_CTL);
 	clrbits_le16(SD_MODE, MODE_CLK_EN);
+#ifdef CONFIG_SS_IFADO
+	sd_power(false, 0);
+	sd_pads(false);
+	mdelay(WT_POWEROFF_MS);
+#else
 	sd_pads(false);
 	sd_power(false, WT_POWEROFF_MS);
+#endif
 
 	if (!ms_sd_getcd(mmc))
 		return -ENOMEDIUM;
 
+#ifdef CONFIG_SS_IFADO
+	sd_power(true, 0);
+	udelay(10);
+	sd_pads(true);
+	mdelay(WT_POWERUP_MS);
+#else
 	sd_pads(true);
 	sd_power(true, WT_POWERUP_MS);
+#endif
 	writew(FUNC_SDIO_MODE, SD_MIE_FUNC_CTL);
 	setbits_le16(SD_MODE, MODE_CLK_EN);
 	mdelay(WT_POWERON_MS);
