@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""check_all.py --vendor DIR --uboot DIR --qemu QEMU [--out DIR] [-k REGEX] [-j N] [--list]
+"""check_all.py --uboot DIR --qemu QEMU [--vendor DIR] [--out DIR] [-k REGEX] [-j N] [--list]
 
 Every check of every family, on fresh builds. --vendor is the collection of vendor loaders
-(<family>/ipl-<md5>.bin), --uboot OpenIPC's U-Boot tree with openipc/ and the images in output/.
+(<family>/ipl-<md5>.bin), without it the checks that compare with one are left out and named.
+--uboot is OpenIPC's U-Boot tree with openipc/ and the images in output/.
 Logs are left in the output directory. A check fails by its exit code or a time limit.
 """
 import argparse
@@ -13,9 +14,14 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from ifado_nor import vendor_nor
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 LIMIT = 3600
+MISSING = '/no-vendor-files'
+# Ifado's images have our stage only, these are the two to compare with
+IFADO = {'ssc373': ('1d3e027b', '175367f5'), 'ssc375': ('b3aba10d', '3a59f57d')}
 
 # directory: (SOC, CONFIG); "all" and "nochain" are make's targets
 BUILDS = {
@@ -26,7 +32,8 @@ BUILDS = {
     'infinity6e-sd': ('infinity6e', 'SD=1'),
     'infinity3-sd': ('infinity3', 'SD=1'), 'infinity2m-sd': ('infinity2m', 'SD=1'),
     'infinity6-sd': ('infinity6', 'SD=2 UART_LOAD=0'), 'infinity6b0-sd': ('infinity6b0', 'SD=1 UART_LOAD=0'),
-    'mercury6-sd': ('mercury6', 'SD=1'), 'ifado-sd': ('ifado', 'SD=1'), 'ifado-sd2': ('ifado', 'SD=2'),
+    'mercury6-sd': ('mercury6', 'SD=1'), 'ifado-sd': ('ifado', 'SD=1 UART_LOAD=0'),
+    'ifado-sd2': ('ifado', 'SD=2 UART_LOAD=0'),
     'infinity2m-crypt': ('infinity2m', 'AUTH=1 DECRYPT=2'),
     'infinity6b0-auth': ('infinity6b0', 'AUTH=1'), 'infinity6-auth': ('infinity6', 'AUTH=1'),
     'infinity6b0-hash': ('infinity6b0', 'AUTH=1 AUTH_KEY_HASH=1 CHAIN_CUST=1'),
@@ -51,6 +58,7 @@ def checks(a):
     nor = lambda soc: '%s/nor/%s.bin' % (o, soc)
     nand = lambda soc: '%s/output/u-boot-%s-nand.bin' % (a.uboot, soc)
     b = lambda n: '%s/%s' % (o, n)
+    stock = lambda soc: nor(soc + '-vendor') if a.vendor != MISSING else MISSING
     q = ['--qemu', a.qemu]
     port = iter(range(46700, 47900, 20))
     out = lambda n: ['--out', b('work-' + n)]
@@ -76,9 +84,9 @@ def checks(a):
         'mercury6 boot': ['mercury6_check', v + '/mercury6/ipl-9b5265c1.bin', nor('ssc359g'),
                           *out('m6c')],
         'ifado builds': ['ifado_builds', v + '/ifado', '--runs', '2', *out('ifado')],
-        'ifado boot': ['ifado_bootcheck', nor('ssc375'), b('ifado')],
-        'ifado DDR2 boot': ['ifado_bootcheck', nor('ssc373'), b('ifado'), '--bond', '0x00'],
-        'ifado auth': ['ifado_auth', nor('ssc375'), b('ifado')],
+        'ifado boot': ['ifado_bootcheck', stock('ssc375'), b('ifado')],
+        'ifado DDR2 boot': ['ifado_bootcheck', stock('ssc373'), b('ifado'), '--bond', '0x00'],
+        'ifado auth': ['ifado_auth', stock('ssc375'), b('ifado')],
         'ifado fuses': ['ifado_otp', v + '/ifado/ipl-b3aba10d.bin', b('ifado/everything')],
         'ifliegen builds': ['ifliegen_builds', v + '/ifliegen', '--runs', '2', '--jobs', '4',
                             *out('ifl')],
@@ -106,7 +114,7 @@ def checks(a):
         'NAND formats': ['nand_formats', a.uboot + '/openipc', '-j', '5', '--seeds', '8'],
         'NAND writes': ['nand_writes', a.uboot + '/openipc', b('infinity6c-opts'), '-j', '4'],
         'SD': ['sd_check', v], 'eMMC': ['sd_emmc_check', v], 'USB': ['sd_usb_check', v],
-        'headers': ['header_check', v] + [
+        'headers': ['header_check'] + ([] if v == MISSING else [v]) + [
             '%s=%s' % (x, b(('ssc029a' if x == 'iford' else x) + '/ipl.bin')) for x in FAMILIES],
         'FAT': ['sd_fat_test'], 'SD in QEMU': ['sd_qemu', *q],
         'infinity6c SD boot': ['sd_qemu', *q, '--machine', 'ssc377', nor('ssc377'),
@@ -114,7 +122,7 @@ def checks(a):
         'infinity6e SD boot': ['sd_qemu', *q, '--machine', 'ssc338q', nor('ssc338q'),
                                b('infinity6e-sd/ipl.bin')],
     }
-    for s, x in ('ssc373', '0x00'), ('ssc375', '0x15'):
+    for s, x in ('ssc373', '0x14'), ('ssc375', '0x18'):
         jobs[s + ' SD boot'] = ['sd_qemu', *q, '--machine', '%s,bond=%s' % (s, x), nor(s),
                                 b('ifado-sd/ipl.bin'), b('ifado-sd2/ipl.bin')]
     for f, m in (('infinity3', 'msc316dm'), ('infinity2m', 'ssd202d'), ('infinity6', 'ssc325,bond=0x05'),
@@ -153,10 +161,11 @@ def checks(a):
     for x in '0x00', '0x27':
         jobs['ssc359g %s hand-off' % x] = ['mercury6_handoff', nor('ssc359g'), b('mercury6/ipl.bin'),
                                            *q, '--bond', x, '--port', str(next(port))]
-    for s, bonds in ('ssc375', '15 11 10 14'), ('ssc373', '00 04 10'):
+    for s, bonds in ('ssc375', '18 15 11 10 14'), ('ssc373', '00 04 10 14 18'):
         for x in bonds.split():
-            jobs['%s %s hand-off' % (s, x)] = hand('ifado_handoff', s, '%s,bond=0x%s' % (s, x),
-                                                   b('ifado/ipl.bin'))
+            jobs['%s %s hand-off' % (s, x)] = [
+                'ifado_handoff', stock(s), b('ifado/ipl.bin'), *q, '--machine', '%s,bond=0x%s' % (s, x),
+                '--port', str(next(port))]
     for s in 'ssc034a', 'ssc034b':
         jobs[s + ' hand-off'] = hand('ifliegen_handoff', s, s, b('ifliegen/ipl.bin'))
     for s, m in ('ssc029a', 'ssc029a'), ('ssc029b', 'ssc029b,bond=0x10'), ('ssc029c', 'ssc029b'):
@@ -191,7 +200,7 @@ def run(a, name, cmd):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    p.add_argument('--vendor', required=True)
+    p.add_argument('--vendor', default=MISSING)
     p.add_argument('--uboot', required=True)
     p.add_argument('--qemu', required=True)
     p.add_argument('--out', default='build/check')
@@ -202,6 +211,10 @@ def main():
     for x in 'vendor', 'uboot', 'qemu', 'out':
         setattr(a, x, os.path.abspath(getattr(a, x)))
     jobs = {n: c for n, c in checks(a).items() if re.search(a.k, n)}
+    left = [n for n, c in jobs.items() if any(MISSING in x for x in c)]
+    if left:
+        print('left out without --vendor: ' + ', '.join(left))
+    jobs = {n: c for n, c in jobs.items() if n not in left}
     if a.list:
         print('\n'.join(jobs))
         return
@@ -213,6 +226,14 @@ def main():
             with open('%s/output/%s' % (a.uboot, f), 'rb') as i, \
                     open('%s/nor/%s.bin' % (a.out, m[1]), 'wb') as o:
                 o.write(i.read().ljust(16 << 20, b'\xff'))
+    for s, (ipl, cust) in IFADO.items():
+        at = '%s/nor/%s.bin' % (a.out, s)
+        if a.vendor == MISSING or not os.path.exists(at):
+            continue
+        with open(at, 'rb') as i, open('%s/nor/%s-vendor.bin' % (a.out, s), 'wb') as o, \
+                open('%s/ifado/ipl-%s.bin' % (a.vendor, ipl), 'rb') as x, \
+                open('%s/ifado/cust-%s.bin' % (a.vendor, cust), 'rb') as y:
+            o.write(vendor_nor(i.read(), x.read(), y.read()))
     with ThreadPoolExecutor(8) as ex:
         todo = [(n, n) for n in PLAIN] + [(n, s, c) for n, (s, c) in BUILDS.items()]
         todo += [(n, n, '', ('everything', 'nochain')) for n in FULL]

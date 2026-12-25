@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""header_check.py VENDOR [FAMILY=IPL.bin...]
+"""header_check.py [VENDOR] [FAMILY=IPL.bin...]
 
 The header form mkipl.py asks for, against every vendor IPL in VENDOR (<family>/ipl-<md5>.bin),
 and against our images.
@@ -15,8 +15,9 @@ ODD = {'infinity3': 3, 'mercury6': 3}
 
 
 def main():
-    root, bad = sys.argv[1], 0
-    for family, form in mkipl.FORMS.items():
+    ours = [x for x in sys.argv[1:] if '=' in x]
+    root, bad = next((x for x in sys.argv[1:] if '=' not in x), None), 0
+    for family, form in mkipl.FORMS.items() if root else ():
         files = sorted(glob.glob('%s/%s/ipl-*.bin' % (root, family)))
         codes, odd = set(), 0
         for f in files:
@@ -32,7 +33,7 @@ def main():
         bad += odd > ODD.get(family, 0) or not files
         print('%s: %u vendor IPLs, %u odd, code at %s' % (
             family, len(files), odd, ' '.join('0x%x' % x for x in sorted(codes))))
-    for x in sys.argv[2:]:
+    for x in ours:
         family, f = x.split('=', 1)
         why, _ = mkipl.check(open(f, 'rb').read(), family)
         bad += bool(why)
