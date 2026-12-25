@@ -14,6 +14,7 @@
 #include "glb.h"
 #include "sys.h"
 #include "mii_drv.h"
+#include "mdio.h"
 #include <config.h>
 #include <miiphy.h>
 #include <net.h>
@@ -256,7 +257,7 @@ static void hieth_get_phy_addr(struct hieth_netdev_local *ld)
 	if (phyaddr != NULL) {
 		unsigned long tmp = simple_strtoul(phyaddr, 0, 10); /* use Base10 */
 		/* check phyaddr > 0x1f */
-		if (tmp >= 0x1f) {
+		if (tmp > 0x1f) {
 			printf("Detected env '%s' had been set greater"
 				   "than 0x1f,this may not correct.\n",
 				   addr_name[ld->port]);
@@ -521,6 +522,136 @@ static void hieth_halt(struct eth_device *dev)
 
 	hieth_exit(ld);
 }
+
+#ifdef HISFV_PHY_DETECT
+#define PHY_WAKE_MS		150
+#define LOOPBACK_TRIES		50
+#define LOOPBACK_LEN		64
+
+static bool phy_id_valid(u32 id)
+{
+	return (id >> 16) != 0xffff && (id & 0xffff) != 0xffff && id;
+}
+
+static int phy_scan(struct hieth_netdev_local *ld, u32 *id)
+{
+	ulong start = get_timer(0);
+	int i, addr;
+	u32 val;
+
+	do {
+		/* 0 last: many PHYs also answer there as a broadcast address */
+		for (i = 1; i <= PHY_MAX_ADDR; i++) {
+			addr = i % PHY_MAX_ADDR;
+			val = hieth_mdio_read(ld, addr, MII_PHYSID1) << 16;
+			val |= hieth_mdio_read(ld, addr, MII_PHYSID2);
+			if (phy_id_valid(val)) {
+				*id = val;
+				return addr;
+			}
+		}
+		mdelay(5);
+	} while (get_timer(start) < PHY_WAKE_MS);
+
+	return -1;
+}
+
+static bool phy_loopback(struct hieth_netdev_local *ld, int addr, u32 id)
+{
+	const u8 mac[MAC_LEN] = { 0x02, 0, 0, 0, 0, 0x01 };
+	u8 *tx = memalign(PKTALIGN, PKTSIZE_ALIGN);
+	u8 *rx = memalign(PKTALIGN, PKTSIZE_ALIGN);
+	struct hieth_frame_desc fd = { 0 };
+	bool ok = false;
+	int i, us;
+
+	if (!tx || !rx)
+		goto out;
+
+	if (ld->phy_intf == INTERFACE_MODE_RMII &&
+	    ((id & PHY_ID_MASK) == PHY_ID_KSZ8051 ||
+	     (id & PHY_ID_MASK) == PHY_ID_KSZ8081)) {
+		hieth_mdio_write(ld, addr, 0x1f,
+				 hieth_mdio_read(ld, addr, 0x1f) | bit(7));
+		if ((id & PHY_ID_MASK) == PHY_ID_KSZ8051)
+			hieth_mdio_write(ld, addr, 0x16,
+					 hieth_mdio_read(ld, addr, 0x16) | bit(1));
+	}
+
+	for (i = 0; i < LOOPBACK_LEN; i++)
+		tx[i] = i ^ 0xa5;
+	memcpy(tx, mac, MAC_LEN);
+	memcpy(tx + MAC_LEN, mac, MAC_LEN);
+	tx[MAC_LEN + 5] = 0x02;
+	tx[12] = 0x88;
+	tx[13] = 0xb5;
+	flush_cache((uintptr_t)tx, ALIGN(LOOPBACK_LEN, ARCH_DMA_MINALIGN));
+
+	hieth_glb_preinit_dummy(ld);
+	hieth_writel_bits(ld, 1, GLB_FWCTRL, BITS_FWALL2CPU_UP);
+	set_mac_address((const char *)mac);
+	hieth_writel_bits(ld, HIETH_HW_TXQ_DEPTH, ud_reg_name(GLB_QLEN_SET), BITS_TXQ_DEP);
+	hieth_writel_bits(ld, HIETH_HW_RXQ_DEPTH, ud_reg_name(GLB_QLEN_SET), BITS_RXQ_DEP);
+	hieth_set_mii_mode(ld, ld->phy_intf);
+	hieth_set_linkstat(ld, HIETH_LINKED | HIETH_DUP_FULL | HIETH_SPD_100M);
+	hieth_irq_enable(ld, ud_bit_name(HIETH_INT_RX_RDY) |
+			 ud_bit_name(HIETH_INT_TXQUE_RDY));
+	hieth_mdio_write(ld, addr, MII_BMCR,
+			 BMCR_LOOPBACK | BMCR_SPEED100 | BMCR_FULLDPLX);
+
+	for (i = 0; i < LOOPBACK_TRIES && !ok; i++) {
+		if (hieth_readl_bits(ld, ud_reg_name(GLB_RO_QUEUE_STAT), BITS_RECVQ_RDY)) {
+			invalidate_dcache_range((uintptr_t)rx, (uintptr_t)rx + PKTSIZE_ALIGN);
+			fd.frm_addr = (uintptr_t)rx;
+			hw_recvq_setfd(ld, fd);
+		}
+		if (hieth_readl_bits(ld, ud_reg_name(GLB_RO_QUEUE_STAT), BITS_XMITQ_RDY)) {
+			fd.frm_addr = (uintptr_t)tx;
+			fd.frm_len = LOOPBACK_LEN + 4;
+			hw_xmitq_setfd(ld, fd);
+		}
+		for (us = 0; us < 2000 && !is_recv_packet(ld); us += 10)
+			udelay(10);
+		if (!is_recv_packet(ld))
+			continue;
+		us = hw_get_rxpkg_len(ld);
+		hw_set_rxpkg_finish(ld);
+		invalidate_dcache_range((uintptr_t)rx, (uintptr_t)rx + PKTSIZE_ALIGN);
+		ok = us >= LOOPBACK_LEN && !memcmp(rx, tx, LOOPBACK_LEN);
+	}
+
+	hieth_mdio_write(ld, addr, MII_BMCR, BMCR_ANENABLE | BMCR_ANRESTART);
+	hieth_glb_preinit_dummy(ld);
+out:
+	free(tx);
+	free(rx);
+	return ok;
+}
+
+int hieth_phy_probe(bool rmii, u32 *id, bool *works)
+{
+	struct hieth_netdev_local *ld = &hieth_devs_priv[UP_PORT];
+	int addr;
+
+	ld->iobase_phys = REG_BASE_SF;
+	ld->mdio_frqdiv = ETH_MDIO_FRQDIV;
+	ld->phy_intf = rmii ? INTERFACE_MODE_RMII : INTERFACE_MODE_MII;
+	hieth_sys_init();
+	hieth_mdio_init(ld);
+
+	addr = phy_scan(ld, id);
+	*works = addr >= 0 && phy_loopback(ld, addr, *id);
+
+	return addr;
+}
+
+void hieth_phy_use(int addr, bool rmii)
+{
+	hieth_devs_priv[UP_PORT].phy_addr = addr;
+	hieth_devs_priv[UP_PORT].phy_intf = rmii ? INTERFACE_MODE_RMII :
+						    INTERFACE_MODE_MII;
+}
+#endif
 
 static int hieth_register_dev(unsigned char port_id)
 {
