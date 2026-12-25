@@ -13,7 +13,8 @@ if [ -n "${OPENIPC_SHARED}" ]; then
 fi
 
 # SPL=open: beside each image the same one with openipc/sigmastar-spl in place
-# of the vendor's IPL and IPL_CUST, output/u-boot-<soc>-<nor|nand>-openspl.bin
+# of the vendor's IPL and IPL_CUST, output/u-boot-<soc>-<nor|nand>-openspl.bin.
+# Ifado's images have no other
 OPEN_SPL=${SPL}
 unset SPL
 case "${OPEN_SPL}" in
@@ -174,21 +175,25 @@ build_iford() {
         --out "output/u-boot-${soc}-nor.bin"
 }
 
-# SigmaStar Ifado: Dahua's NOR boot chain, U-Boot in place of its own
+# SigmaStar Ifado: openipc/sigmastar-spl is the first stage. It tries a card,
+# then the serial line, when the flash has no U-Boot
 build_ifado() {
     soc=$1
     builddir=${BOOT_SRCDIR}/output/build-${soc}-nor
+    spldir=${BOOT_SRCDIR}/output/build-${soc}-nor-spl
     make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
 
-    rm -rf "${builddir}"
+    rm -rf "${builddir}" "${spldir}" "output/u-boot-${soc}-nor-openspl.bin"
     mkconfig "${builddir}" openipc/openipc_config openipc/ifado_config \
         openipc/${soc}_config && \
     make ${make_opts} olddefconfig </dev/null >/dev/null && \
-    make ${make_opts} </dev/null || return 1
+    make ${make_opts} </dev/null && \
+    make -C openipc/sigmastar-spl SOC="${soc}" CONFIG=SD=1 OUT="${spldir}" && \
+    python3 openipc/sigmastar-flash-table.py openipc/ifado-nor-flash.txt \
+        "${spldir}/flash.bin" || return 1
 
-    python3 openipc/sigmastar-image.py --ipl openipc/ifado-ipl.bin \
-        --ipl-cust openipc/ifado-ipl-cust.bin \
-        --ifado-cis openipc/ifado-cis.bin --tag IFDO \
+    python3 openipc/sigmastar-image.py --ipl "${spldir}/ipl.bin" \
+        --ifado-flash "${spldir}/flash.bin" --tag IFDO \
         --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
         --out "output/u-boot-${soc}-nor.bin"
 }
@@ -306,6 +311,7 @@ build_soc() {
 build_open_spl() {
     [ "${OPEN_SPL}" = open ] || return 0
     case "$1" in
+        ssc375|ssc373) return 0 ;;
         *-nand) image=output/u-boot-$1 config=NAND=1 ;;
         *) image=output/u-boot-$1-nor config= ;;
     esac
