@@ -47,6 +47,7 @@ EMULATORS = b'ifliegen_fpga', b'ifliegen_pz1'
 PADS_AT = 1
 REGION_CHECK = b'Region Mismatch'
 NO_RESUME = b"don't support resume!"
+MODES_AGAIN = bytes.fromhex('42f22e')
 DEAD = ('fail', 'fail')
 FAIL_MARK = ('W', 1, reg(0x000E, 0x2E), 0x79)
 MARK_AT = IMI + 0x3E000
@@ -231,7 +232,9 @@ def main():
                 print('%s halt: the build does not look for disabled parts' % build)
                 continue
             tz = 'tz_ipl_init_setup' in labels.values()
-            opt = ('DDR_SET=1 ' * old + 'TZ_OPEN=1 ' * tz + 'RESUME=0 ' * (NO_RESUME in vendor) +
+            again = not old and vendor.count(MODES_AGAIN) > 1
+            opt = ('DDR_SET=1 ' * old + 'DDR_MODE_AGAIN=1 ' * again +
+                   'TZ_OPEN=1 ' * tz + 'RESUME=0 ' * (NO_RESUME in vendor) +
                    'DISABLED_HALT=1' * (kind == 'halt')).strip()
             if opt not in built:
                 out = '%s/%s' % (a.out, (opt or 'plain').replace(' ', '-'))

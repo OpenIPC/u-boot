@@ -95,6 +95,7 @@ it on. The SDK archives have no source for it.
 | AB_SLOTS=1 (with FLASH_TABLE_UPDATE=1) | counts the A/B slots in ENV, ENV1; NOR only | 25664 |
 | TZ_OPEN=1 | opens the bus for an OP-TEE, below | 23744 |
 | DDR_SET=1 | DDR values of the dual-OS and UART builds | 23424 |
+| DDR_MODE_AGAIN=1 | package 04 sets the DRAM's modes a second time, as the SDK's builds do; loaders on SSC385 cameras do not | 23600 |
 
 ## What the other builds do
 **A/B** (90bf875a NOR, 9b62772b NAND). A step in the IPL reads both environments (0x1000 bytes: CRC, serial, data; U-Boot's

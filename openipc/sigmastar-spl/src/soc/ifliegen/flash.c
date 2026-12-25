@@ -115,7 +115,7 @@ static void __attribute__((noreturn)) next_stage(void)
 
 	if (CFG_BOOT_TIMES)
 		memcpy((void *)TIMES_KEPT, (const void *)TIMES, TIMES_SIZE);
-	asm volatile("mcr p15, 0, %0, c7, c5, 0; dsb; isb" : : "r" (0));
+	mmu_off();
 	if (!secure_entry)
 		jump_arm(next_entry);
 	monitor(next_entry, 0, 1, 0);

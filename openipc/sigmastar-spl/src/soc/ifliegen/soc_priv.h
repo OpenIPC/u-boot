@@ -36,6 +36,11 @@
 #define CFG_DDR_SET	0
 #endif
 
+/* SSC385's memory modes a second time, as its SDK has it; its cameras' loaders do not */
+#ifndef CFG_DDR_MODE_AGAIN
+#define CFG_DDR_MODE_AGAIN	0
+#endif
+
 #define DDR_SET(first, second)	(CFG_DDR_SET ? (second) : (first))
 
 struct store;
