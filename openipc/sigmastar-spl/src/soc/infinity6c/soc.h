@@ -3,6 +3,7 @@
 #define SOC_H
 
 #define SOC_NAME	"infinity6c"
+#define SOC_IPL_HEADER	0x30
 /* Monitor mode: what GICv3 needs and U-Boot is entered in; 0x13 is SVC */
 #define SOC_CPU_MODE	0x16
 

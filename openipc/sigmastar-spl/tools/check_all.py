@@ -41,6 +41,8 @@ BUILDS = {
 }
 PLAIN = ('infinity3 msc313e msc316dc msc316dm infinity2m infinity6 infinity6b0 infinity6e infinity6c '
          'mercury6 ifado ssc029a ssc029b ssc029c ifliegen infinity7 infinity7-lpddr4 pioneer5').split()
+FAMILIES = ('infinity3 infinity2m infinity6 infinity6b0 infinity6e infinity6c infinity7 pioneer5 '
+            'ifado iford ifliegen mercury6').split()
 FULL = 'infinity6c ifado ifliegen ssc029b'.split()
 
 
@@ -103,6 +105,8 @@ def checks(a):
         'NAND formats': ['nand_formats', a.uboot + '/openipc', '-j', '5', '--seeds', '8'],
         'NAND writes': ['nand_writes', a.uboot + '/openipc', b('infinity6c-opts'), '-j', '4'],
         'SD': ['sd_check', v], 'eMMC': ['sd_emmc_check', v], 'USB': ['sd_usb_check', v],
+        'headers': ['header_check', v] + [
+            '%s=%s' % (x, b(('ssc029a' if x == 'iford' else x) + '/ipl.bin')) for x in FAMILIES],
         'FAT': ['sd_fat_test'], 'SD in QEMU': ['sd_qemu', *q],
         'infinity6c SD boot': ['sd_qemu', *q, '--machine', 'ssc377', nor('ssc377'),
                                b('infinity6c-sd/ipl.bin'), b('infinity6c-sd2/ipl.bin')],

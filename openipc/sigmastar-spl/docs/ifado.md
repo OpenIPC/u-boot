@@ -15,7 +15,8 @@ For the packages iD has, its DDR values are the ones of iT. iS has older values:
 
 ### Image and header
 - 0x00 branch, 0x04 "IPL_", 0x08 u16 size (<< 4 if byte 0x0E > 4), 0x0B flags (0xFA, 0xFB signed; bits 1-2 give the
-  signature's size), 0x0C CRC-16/MODBUS of everything from 0x10, 0x0E mark 4. mkipl.py `--header crc16` is right.
+  signature's size), 0x0C CRC-16/MODBUS of everything from 0x10, 0x0E version 4, 0x10-0x1F free, `_LPI` at the end:
+  header.md.
 - A file longer than the size in its header has a signature trailer (0x100 or 0x200 bytes) behind it.
 - Entry 0xA0000020: ACTLR.SMP on, sp 0xA00155E0, VBAR to self-loops, CPACR/FPEXC, bss 0xA0010000.., then main.
 - main walks a table of steps, `{function | 1, name}` pairs, and halts if one fails. The table with names is plain
@@ -143,7 +144,9 @@ for CHAIN_CUST=1. Without it: "SHM:not initial, initcall fail".
 - BDMA pattern registers 1002.0A-10 are not zeroed; they matter only to modes nobody uses.
 - Polls of the monitor and the QSPI controller have a limit.
 
-## Checks (none on silicon)
+## Checks
+One board has run it, SSC375A at package strap 18 with 64 MiB DDR2, from NOR at power-on (header.md); all else is
+emulation:
 - compare.py --soc ifado (iD): 60 runs, 562072 events. ifado_builds.py (iD, iT, iS): 366 runs, 3158678 events, 31
   halts on both sides, 30 double BIST failures. No mismatches; writes in order, and delays.
 - ifado_bootcheck.py (Unicorn, iD to U-Boot): 100 boots, 27 NOR records of three images, 0 differ. iT and iS pairs:

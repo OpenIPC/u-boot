@@ -13,12 +13,15 @@ _start:
 	.ascii	"IPL_"
 	.word	0
 	.word	0
-	.balign	32
+	.space	16
 #if CFG_EFUSE_SERVICE
 	push	{r0-r12, lr}
 	blx	otp_service
 	pop	{r0-r12, lr}
 	mov	pc, lr
+#else
+	mov	pc, lr
+	.space	12
 #endif
 reset:
 	cpsid	aif, #SOC_CPU_MODE
