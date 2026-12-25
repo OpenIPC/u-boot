@@ -128,6 +128,12 @@ const char *soc_load(uint32_t dram_size, uint32_t *entry)
 	if (!why && *entry == SOC_CUST_ADDR && share())
 		why = "no flash tables for IPL_CUST";
 #endif
+	if (CFG_UART_LOAD && why) {
+		print(why);
+		print("\r\n");
+		uart_wait_tabs();
+		why = store_load(&uart_store, dram_size, entry);
+	}
 	if (!why)
 		*entry = handoff_install(*entry);
 	return why;

@@ -67,6 +67,11 @@ At the IPL's size rounded up to 0x1000: 0x8000 with iD, 0x9000 with iT; the offs
   that verify with the public key in the IPL. The headers' flags are 0, so nobody checks them.
 - Signed U-Boot: a uImage called "sbot" whose payload is [real uImage, padded to 16] [32 bytes "SSTARSBT" if
   encrypted] [signature] [32 zero bytes if not encrypted]. The digest covers the payload up to the signature.
+- **A chip with the secure boot fuse set**: the mask ROM checks the IPL first, against the key in the fuses, so an
+  unsigned loader most likely never starts and the console stays empty. That is not tried on a chip. Neither image of
+  ours can help there: U-Boot has no signature of the board maker's. Look before writing the flash: bit 0 of
+  `0x1F0071C0` (0038.70) is 1 on such a chip, `md.w 1f0071c0 1` in a U-Boot or `devmem 0x1F0071C0 16` in Linux.
+  If openipl does run on one, from a card for instance, it says "Fuses: secure boot is on" and goes on.
 - "SSTARSBT" block: +0x0A key slot, +0x0B bit 0 encrypted, bits 1-2 mode (0 ECB, 1 CTR, 2 CBC), +0x10 IV. The AES
   key is in the fuses: slots 1-8 AES-128, 9-12 AES-256. The inner uImage's 64-byte header stays plain.
 - Vendor bugs: PSS with a 4096-bit key never ends (8-bit counter over 479 bytes); each digest is also written to
@@ -141,11 +146,28 @@ for CHAIN_CUST=1. Without it: "SHM:not initial, initcall fail".
 - Second BIST failure: 000E.2E = 0x79 as the vendor, then we stop; the vendor goes on with broken DRAM.
 - The third delay of the DRAM restart gets the register left over from the second in the vendor code: we wait 500 us.
 - Unknown package: we stop with a message, the vendor loops.
+- No good U-Boot in the flash: the vendor's IPL_CUST reports `XZ_DATA_ERROR` and jumps to what it has. We check the
+  CRC first, look for `UBOOT` or `IPL` on an SD card (SD=1), then wait for a uImage on the serial line.
+- No training exists to compare: the vendor's DDR set-up is a fixed table per package, ours has the same values in the
+  same order with the same delays. What a board can still get wrong is the package strap and the DRAM die inside.
 - Status fields whose record names no register to read (XM25QH64C, XM25QH128C, NM25Q128, W25Q64J and more): the vendor
   does not unlock them and writes the quad bit over the whole register. We read the register the write command
   belongs to, clear the lock bits and keep the rest.
 - BDMA pattern registers 1002.0A-10 are not zeroed; they matter only to modes nobody uses.
 - Polls of the monitor and the QSPI controller have a limit.
+
+## Where a start stopped, by the last line
+| last line | where |
+|---|---|
+| nothing | the mask ROM did not take the IPL (secure boot fuse, flash not written or not read), or the wrong UART |
+| `Reset: ...` | in the clocks and registers of the DDR set-up; `unknown package [HALT]`: no table for this strap |
+| `DDR:   set up, ` | switching the MIU to its PLL |
+| `DDR:   set up, PLL on, BIST ` | the hardware BIST; `failed, status xxxx` is 1012.70, twice and we stop |
+| `DDR:   ... BIST OK` | our own test through the CPU hung |
+| `memtest failed, bits xxxxxxxx` | the data bits that differed: one byte lane, or all for a wrong size or address line |
+| `Booting from NOR` | reading the flash tables |
+| `NOR ... in the chip list` | reading U-Boot; `send tabs, ...`: the reason is in the lines before |
+| `Jumping to U-Boot` | the hand-off, or U-Boot before its banner |
 
 ## Checks
 One board has run it, SSC375A at package strap 18 with 64 MiB DDR2, from NOR at power-on (header.md); all else is

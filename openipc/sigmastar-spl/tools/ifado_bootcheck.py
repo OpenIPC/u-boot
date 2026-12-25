@@ -65,7 +65,7 @@ class FlashBoard(p.Soc):
     def wr(self, u, t, a, size, v, d):
         super().wr(u, t, a, size, v, d)
         v &= (1 << 8 * size) - 1
-        if a == UART and self.uart.endswith(b'[HALT]'):
+        if a == UART and self.uart.endswith((b'[HALT]', b'send tabs')):
             self.done('halt')
         elif a == QSPI + 0x28:
             self.nor.select(not v & 2)
