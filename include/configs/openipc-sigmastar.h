@@ -32,7 +32,7 @@
  */
 #ifdef CONFIG_SS_MMA_BOOTARGS
 #define OPENIPC_MEMARGS_HEAD ""
-#ifdef CONFIG_SS_INFINITY2M
+#if defined(CONFIG_SS_INFINITY2M) || defined(CONFIG_SS_IFADO)
 /*
  * The i2m SDK's kernels also take the MMA heap out of memblock
  * (KERNEL_BOOT_ENV in project/configs/nvr/i2m): without it mi_sys dies at
