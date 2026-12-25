@@ -11,6 +11,7 @@ differences are taken out of one side only where they are as described, and coun
   urdma  the dual-system build does not use the UART's DMA for its console
   size   the older DDR value set does not write the DRAM size to 1659.0D
   pads   the SD and eMMC builds leave the SPI flash controller alone
+  drain  before the suspended kernel, 2 ms for the last of our console to leave the UART
 """
 import argparse
 import glob
@@ -49,6 +50,7 @@ REGION_CHECK = b'Region Mismatch'
 NO_RESUME = b"don't support resume!"
 MODES_AGAIN = bytes.fromhex('42f22e')
 DEAD = ('fail', 'fail')
+DRAIN = 'D', 0, 0, 24000
 FAIL_MARK = ('W', 1, reg(0x000E, 0x2E), 0x79)
 MARK_AT = IMI + 0x3E000
 
@@ -133,6 +135,9 @@ def one(job):
     if SAME[0] not in labels.values() and SAME[1] not in labels.values():
         known.add('pads')
         eo = without(eo, PADS)
+    if resume and eo[-1:] == [DRAIN]:
+        known.add('drain')
+        del eo[-1]
     if kw.get('bist') == DEAD:
         # openipl stops where the vendor goes on with DRAM that does not work
         cut = next((i for i, x in enumerate(ev) if x == FAIL_MARK), -1)
