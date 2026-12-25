@@ -18,6 +18,9 @@ DECLARE_GLOBAL_DATA_PTR;
 int board_init(void)
 {
 	gd->bd->bi_boot_params = SS_BOOT_PARAMS;
+#ifdef CONFIG_SS_IFADO
+	ss_watchdog_stop();
+#endif
 	return 0;
 }
 

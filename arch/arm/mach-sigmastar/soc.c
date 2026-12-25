@@ -42,8 +42,19 @@ unsigned long notrace timer_read_counter(void)
 	return hi << 16 | lo;
 }
 
+void ss_watchdog_stop(void)
+{
+	writew(0, SS_WDT_CLR);
+	writew(0, SS_WDT_MAX_H);
+	writew(0, SS_WDT_MAX_L);
+}
+
 void reset_cpu(void)
 {
+#ifdef CONFIG_SS_IFADO
+	setbits_le16(SS_PM_REBOOT_TYPE, BIT(2) | BIT(0));
+	setbits_le16(SS_WDT_RST, SS_WDT_RST_FLAG);
+#endif
 	writew(0xff, SS_PM_RESET);
 	writew(SS_PM_RESET_KEY, SS_PM_RESET);
 	while (1)
