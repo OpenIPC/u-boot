@@ -204,6 +204,11 @@ jobs:
         run: |
           [ -d openipc/sigmastar-spl ] ||
             echo "not in this revision" > output/openspl-none.txt
+          case '${{ matrix.soc }}' in
+            ssc373*|ssc375*)
+              ls output/u-boot-${{ matrix.soc }}*-openspl.bin 2>/dev/null ||
+                echo "u-boot-${{ matrix.soc }} itself has it" > output/openspl-none.txt ;;
+          esac
 
       - name: Upload open-first-stage artifact
         uses: actions/upload-artifact@v4
@@ -329,7 +334,7 @@ jobs:
           chmod +x ./qemu-arm
           for UBOOT in "$UBOOT" "${UBOOT%.bin}-openspl.bin"; do
           if [ ! -f "$UBOOT" ] && [ -f openspl-none.txt ]; then
-            echo "::warning::no open first stage in this revision"
+            echo "::notice::no second image with the open first stage: $(cat openspl-none.txt)"
             continue
           fi
           test -f "$UBOOT"
@@ -436,6 +441,17 @@ jobs:
             done
             sleep 1
           done < files
+
+      - name: Remove -openspl images this run did not build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release view sigmastar -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets
+          sed -n '/-openspl\.bin$/p' assets | while read -r n; do
+            grep -q "/$n\$" files ||
+              gh release delete-asset sigmastar "$n" -y -R "$GITHUB_REPOSITORY"
+          done
 
   # Publish the named targets' images to the OpenIPC/firmware `latest`
   # release and tell openipc.org what was uploaded. openipc.org builds its
