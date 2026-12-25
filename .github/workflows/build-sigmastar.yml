@@ -200,10 +200,13 @@ jobs:
 
       # openspl-<soc>: the same image with openipc/sigmastar-spl for the first
       # stage, for testers. The release job takes it, publish does not.
-      - name: Mark a revision without the open first stage
+      - name: Mark a build without a second image
         run: |
-          [ -d openipc/sigmastar-spl ] ||
-            echo "not in this revision" > output/openspl-none.txt
+          if [ '${{ matrix.open_only }}' = true ]; then
+            echo "the usual image has the open first stage" > output/openspl-none.txt
+          elif [ ! -d openipc/sigmastar-spl ]; then
+            echo "no open first stage in this revision" > output/openspl-none.txt
+          fi
 
       - name: Upload open-first-stage artifact
         uses: actions/upload-artifact@v4
@@ -329,7 +332,7 @@ jobs:
           chmod +x ./qemu-arm
           for UBOOT in "$UBOOT" "${UBOOT%.bin}-openspl.bin"; do
           if [ ! -f "$UBOOT" ] && [ -f openspl-none.txt ]; then
-            echo "::warning::no open first stage in this revision"
+            echo "::notice::$(cat openspl-none.txt)"
             continue
           fi
           test -f "$UBOOT"

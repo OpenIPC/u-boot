@@ -15,9 +15,15 @@ build:
     - { soc: ssc373, files: "output/u-boot-ssc373-nor.bin" }
     - { soc: ssc034a, files: "output/u-boot-ssc034a-nor.bin" }
     - { soc: ssc034b, files: "output/u-boot-ssc034b-nor.bin" }
+    - { soc: ssc385, files: "output/u-boot-ssc385-nor.bin", open_only: true }
+    - { soc: ssc385d, files: "output/u-boot-ssc385d-nor.bin", open_only: true }
+    - { soc: ssc387, files: "output/u-boot-ssc387-nor.bin", open_only: true }
     - { soc: ssc359g, files: "output/u-boot-ssc359g-nor.bin" }
     - { soc: ssc034a-nand, files: "output/u-boot-ssc034a-nand.bin" }
     - { soc: ssc034b-nand, files: "output/u-boot-ssc034b-nand.bin" }
+    - { soc: ssc385-nand, files: "output/u-boot-ssc385-nand.bin", open_only: true }
+    - { soc: ssc385d-nand, files: "output/u-boot-ssc385d-nand.bin", open_only: true }
+    - { soc: ssc387-nand, files: "output/u-boot-ssc387-nand.bin", open_only: true }
     - { soc: ssc30kd-nand, files: "output/u-boot-ssc30kd-nand.bin" }
     - { soc: ssc30kd, files: "output/u-boot-ssc30kd-nor.bin" }
     - { soc: ssc30kq-nand, files: "output/u-boot-ssc30kq-nand.bin" }
@@ -98,6 +104,9 @@ smoke:
     - { soc: ssc373, machine: "ssc375,bond=0x10", medium: nor }
     - { soc: ssc034a, machine: "ssc034a", medium: nor }
     - { soc: ssc034b, machine: "ssc034b", medium: nor }
+    - { soc: ssc385, machine: "ssc034b,bond=0x04", medium: nor }
+    - { soc: ssc385d, machine: "ssc034b,bond=0x05", medium: nor }
+    - { soc: ssc387, machine: "ssc034b,bond=0x04", medium: nor }
     - { soc: ssc359g, machine: "ssc359g", medium: nor }
     - { soc: ssd201-nand, machine: "ssd201", medium: nand }
     - { soc: ssd202d-nand, machine: "ssd202d", medium: nand }
@@ -123,3 +132,6 @@ smoke:
     - { soc: ssc029a-nand, machine: "ssc029a", medium: nand }
     - { soc: ssc034a-nand, machine: "ssc034a", medium: nand }
     - { soc: ssc034b-nand, machine: "ssc034b", medium: nand }
+    - { soc: ssc385-nand, machine: "ssc034b,bond=0x04", medium: nand }
+    - { soc: ssc385d-nand, machine: "ssc034b,bond=0x05", medium: nand }
+    - { soc: ssc387-nand, machine: "ssc034b,bond=0x04", medium: nand }

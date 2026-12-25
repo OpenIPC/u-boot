@@ -320,6 +320,8 @@ firmware. Remove the card and the camera boots from flash.
 | `ssc375` | Cortex-A7 | up to 128 MiB, probed | NOR | Ifado, Dahua's IPL chain |
 | `ssc373` | Cortex-A7 | up to 64 MiB, probed | NOR | Ifado, Dahua's IPL chain (Tiandy TC-C320N v2) |
 | `ssc034a` `ssc034b` | Cortex-A55 (AArch32) | up to 128 MiB, probed | NOR, SPI NAND | Ifliegen, after TF-A's SP_MIN |
+| `ssc385` `ssc387` | Cortex-A7 | 64 MiB | NOR, SPI NAND | Ifliegen, open first stage only |
+| `ssc385d` | Cortex-A7 | 128 MiB | NOR, SPI NAND | Ifliegen, open first stage only |
 | `ssc359g` | Cortex-A53 (AArch32) | from the MIU | NOR | Mercury6, the Anjoy MC-D80's IPL chain |
 
 Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
