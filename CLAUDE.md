@@ -26,7 +26,7 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | infinity2m | `ssr621q` | SDK `i2m`; IPL from a Xiongmai NBD80S16S NOR | U-Boot not yet on silicon (the SDK IPL hangs there); qemu `ssr621q` |
 | infinity6 | `ssc325de` `ssc327de` | as `ssc325` | **no silicon**; qemu per-part machine |
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |
-| Ifado | `ssc375` `ssc373`, NOR and SPI NAND | none: `openipc/sigmastar-spl` | one board (SSC375A, NOR, 64 MiB) to the OpenIPC login; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
+| Ifado | `ssc375` `ssc373`, NOR and SPI NAND | none: `openipc/sigmastar-spl` | one camera with an SSC375A (NOR, 64 MiB): power-on and warm start to OpenIPC's Linux; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
 | Ifliegen | `ssc034a` `ssc034b`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
 | infinity6e | `ssc339g`, NOR and SPI NAND | Anjoy MC800G NAND (IPL, IPL_CUST) | **no silicon**; qemu `ssc339g` |
 | Mercury6 | `ssc359g` | Anjoy MC-D80 NOR (IPL, IPL_CUST) | **no silicon**; qemu `ssc359g`, to the vendor kernel's userspace |
@@ -285,12 +285,16 @@ renamed to `IPL`), then from the serial line (tabs, then the uImage). A chip
 with the secure boot fuse set most likely does not start the image;
 `openipc/sigmastar-spl/docs/ifado.md` says how to look first.
 
-**Run on one board**: SSC375A, bond `0x18`, 64 MiB DDR2, 16 MiB GD25Q128,
-from NOR at power-on: SPL, U-Boot, OpenIPC's kernel, Ethernet, login. The image
-before it was refused by the mask ROM, `E:CDSPI HDR ERR`: its header had not the
-vendor's form (`openipc/sigmastar-spl/docs/header.md`). Not tried: reset and warm
-start, the other bonds, 128 MiB, quad reads (this NOR's record asks for `0x0B`),
-SPI NAND, SD, the D-cache in `bootm`.
+**Run on one board**, a camera with an SSC375A: bond `0x18`, 64 MiB DDR2,
+16 MiB GD25Q128, from NOR. The build d8929221 from power-on to the login, and
+twice after `reboot` in Linux. The build 7154b7aa, with the D-cache in `bootm`,
+twice after `reboot`: environment kept, Ethernet, video. The kernel then starts 7.1
+and 6.9 s after `reboot` is typed, with d8929221 it was about 27 s (measured once);
+both times include Linux shutting down. An image before these was refused by the
+mask ROM, `E:CDSPI HDR ERR`: its header had not the vendor's form
+(`openipc/sigmastar-spl/docs/header.md`). Not tried: 7154b7aa from power-on,
+U-Boot's `reset`, `run ub` (7154b7aa was written from Linux with `flashcp`), the
+other bonds, 128 MiB, quad reads (this NOR's record asks for `0x0B`), SPI NAND, SD.
 
 All else is qemu: every bond above, 8 to 32 MiB NOR of the kinds in the
 list and one that is not: chain, `sf` unaligned write/read, env across reset,

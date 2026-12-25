@@ -10,7 +10,7 @@ Vendor images in openipl-vendor/ifado, in pairs:
 
 Packages: 00 04 10 14 18 DDR2-1333 64 MB; 11 15 19 21 25 29 DDR3-2133 128 MB; 23 DDR3 256 MB.
 Bits [5:4]: 1 QFN88, 2 QFN128 by the names in the IPLs; 0 has no name. The strap does not tell SSC373 from SSC375: a
-board with a chip marked SSC373 (22 pins a side) has 14, the vendor's IPL prints it as `D-14`. One said to be marked SSC375A has 18.
+board with a chip marked SSC373 (22 pins a side) has 14, the vendor's IPL prints it as `D-14`. A camera with an SSC375A has 18.
 For the packages iD has, its DDR values are the ones of iT. iS has older values: CFG DDR_SET=1.
 
 ## The framework ("IMG_LD" loaders: ifado, iford, ifliegen)
@@ -178,13 +178,17 @@ for CHAIN_CUST=1. Without it: "SHM:not initial, initcall fail".
 | `Jumping to U-Boot` | the hand-off, or U-Boot before its banner |
 
 ## On silicon
-One board, 25 Dec 2026: chip said to be marked SSC375A, package strap 18, 64 MiB DDR2, NOR c84018 (GD25Q128, its record
-asks for the plain fast read 0B), our loader and U-Boot alone.
+One board, 25 Dec 2026: a camera with an SSC375A, package strap 18, 64 MiB DDR2, NOR c84018 (GD25Q128, its record
+asks for the plain fast read 0B, at 54 MHz), our loader and U-Boot alone. Two builds: d8929221 and 7154b7aa.
 - Proven there: the mask ROM takes the header (header.md), start at power-on, clocks, UART, the DDR2 values of strap 18
   with BIST and our own test, NOR in one-bit mode, the CRC and unpacking of U-Boot, the hand-off; then U-Boot with its
-  environment, OpenIPC's kernel, a DHCP lease and the login.
-- Not tried: reset and warm start, a start in the cold or many in a row, the other straps, DDR3 and 128 MiB, quad
-  reads, SPI NAND, SD, the serial load, signed images.
+  environment, OpenIPC's kernel, a DHCP lease and the login. All this from power-on with d8929221.
+- Warm start by `reboot` in Linux: twice with each build. With 7154b7aa, written from Linux with `flashcp` and read back
+  identical: environment kept, 64 MiB, network, video.
+- The data cache around `bootm` (7154b7aa): the kernel starts 7.1 and 6.9 s after `reboot` is typed, with d8929221, which
+  has it off, about 27 s (measured once). Linux shutting down is in both times; the unpacking alone was not measured.
+- Not tried: 7154b7aa from power-on, U-Boot's `reset`, `run ub`, a start in the cold or many in a row, the other straps,
+  DDR3 and 128 MiB, quad reads, SPI NAND, SD, the serial load, signed images.
 
 ## Checks in emulation
 - compare.py --soc ifado (iD): 60 runs, 562072 events. ifado_builds.py (iD, iT, iS): 366 runs, 3158678 events, 31

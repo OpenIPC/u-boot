@@ -39,13 +39,13 @@ infinity6e and mercury6 our code starts at 0x10 when there is no fuse service; o
 ## Proven on a chip
 
 Until December 2026 ours had code (or NOPs) at 0x10-0x1F and no trailer on all six version 4 dies, and was smaller than
-any vendor IPL of its die. One Ifado board (chip said to be marked SSC375A, package strap 18, 64 MiB DDR2, 16 MiB NOR)
+any vendor IPL of its die. One Ifado board (a camera with an SSC375A, package strap 18, 64 MiB DDR2, 16 MiB NOR)
 got both forms:
 
 | image | the flash | answer |
 |---|---|---|
 | old form, 20336 bytes | read back: complete, at offset 0 | the mask ROM prints `E:CDSPI HDR ERR`, nothing else |
-| new form: 0x10-0x1F free, code from 0x20, `_LPI`, filled up to 29488 bytes | the same board | starts from NOR at power-on, up to Linux |
+| new form: 0x10-0x1F free, code from 0x20, `_LPI`, filled up to 29488 bytes | the same board | starts from NOR at power-on and after a reboot from Linux, up to Linux |
 
 So the mask ROM of ifado checks the form. **Not known**: which of the three changes it needs, and whether the other five
 dies check the same; their vendor IPLs have the same form, so they get the same change. No other die has run one.
