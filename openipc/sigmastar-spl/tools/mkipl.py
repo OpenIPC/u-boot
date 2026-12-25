@@ -3,7 +3,8 @@
 
 Fill in the header the boot ROM expects: the size and, from mercury6 on, a CRC-16/MODBUS of
 the body, before that the sum of its 32-bit words. An image built with AUTH=1 ends in the
-key the next stage is checked with: 256 bytes, zeros for the one in the fuses.
+key the next stage is checked with: 256 bytes, zeros for the one in the fuses. With mark 4
+the last word is "_LPI", or the boot ROM stops with "TAIL ERR".
 """
 import argparse
 import struct
@@ -35,7 +36,11 @@ def main():
         key = open(a.key, 'rb').read() if a.key else bytes(256)
         if len(key) != 256:
             sys.exit('the key is a 2048-bit modulus')
-        data += key + bytes(16)
+        data += key
+    if a.header == 'crc16' and a.mark == 4:
+        data += bytes(12) + b'_LPI'
+    elif a.key or a.fuse_key:
+        data += bytes(16)
     if data[4:8] != b'IPL_' or len(data) > 0xFFFF:
         sys.exit('not an IPL image, or over 64 KiB')
     struct.pack_into('<I', data, 8, len(data))

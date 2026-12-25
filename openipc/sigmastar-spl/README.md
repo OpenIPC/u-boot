@@ -204,7 +204,9 @@ More, by family, in `docs`.
 ## Image header
 
 `IPL_` at 4, size at 8, at 0x0C a checksum of the bytes from 0x10: the sum of the 32-bit words
-on infinity3, 2m, 6, 6b0 and 6e, CRC-16/MODBUS and a mark on the others. `tools/mkipl.py` writes it.
+on infinity3, 2m, 6, 6b0 and 6e, CRC-16/MODBUS and a mark on the others. With mark 4 (all of those but
+mercury6) the last word, inside size and checksum, is `_LPI`; without it the boot ROM prints
+`TAIL ERR` and stops, which QEMU does not model. `tools/mkipl.py` writes it.
 
 ## Origin
 

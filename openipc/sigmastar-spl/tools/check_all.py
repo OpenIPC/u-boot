@@ -125,6 +125,11 @@ def checks(a):
         ipl, cust = '%s/%s/ipl-%s.bin' % (v, f, ipl), '%s/%s/cust-%s.bin' % (v, f, cust)
         jobs[name + ' build'] = ['compare', ipl, '--soc', f, '--build', b(d), '--runs', '10']
         jobs[name + ' boot'] = ['infinity7_board', ipl, cust, '--soc', f, '--build', b(d), '--driver']
+    jobs['headers'] = ['header_check', v] + ['%s=%s' % (f, b(d + '/ipl.bin')) for f, d in (
+        ('infinity3', 'infinity3'), ('infinity2m', 'infinity2m'), ('infinity6', 'infinity6'),
+        ('infinity6b0', 'infinity6b0'), ('infinity6e', 'infinity6e'), ('infinity6c', 'infinity6c'),
+        ('mercury6', 'mercury6'), ('ifado', 'ifado'), ('iford', 'ssc029a'), ('iford', 'iford-tee'),
+        ('ifliegen', 'ifliegen'), ('ifliegen', 'ifliegen-psci'), ('infinity7', 'infinity7'), ('pioneer5', 'pioneer5'))]
     for f in 'infinity6b0', 'infinity6':
         jobs[f + ' builds'] = ['infinity6_builds', '--soc', f, '--vendor', '%s/%s' % (v, f),
                                '--build', b(f), '--runs', '6']
