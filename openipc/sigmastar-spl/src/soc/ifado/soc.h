@@ -32,6 +32,9 @@ unsigned int auth_sig_len(void);
 #define SOC_NOR_CUST	0x10000
 #define SOC_CUST_ADDR	0x22400000u
 
+#define SOC_NAND_PARTS		NAND_PARTS_SNIF
+#define SOC_NAND_SOFT_CS	1
+
 #define PMPOR		0x0006
 #define PM_SLEEP	0x000E
 #define PM_SAR		0x0014

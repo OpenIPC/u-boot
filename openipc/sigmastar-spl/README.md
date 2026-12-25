@@ -26,7 +26,7 @@ in emulation only.
 | infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 15232 / 40960 |
 | infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18400 / 36864 |
 | mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16912 / 32768 |
-| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 16272 / 32768 |
+| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR, SPI NAND, SD | 16272 / 32768 |
 | iford | SSC029A, SSC029B, SSC029C, iford-lpddr4x | DDR3, DDR4, LPDDR4X | NOR, SPI NAND, SD, eMMC, USB | 19472 / 57344 |
 | ifliegen | SSC034A, SSC034B | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 17808 / 49152 |
 | infinity7 | infinity7-lpddr4 | DDR4, LPDDR4 | eMMC | 17744 / - |
@@ -196,7 +196,8 @@ More, by family, in `docs`.
 
 - infinity3: SPI NAND and parallel NAND. The formats are in `docs/infinity3.md`; there was no
   image to test with.
-- ifado: anything but NOR. No vendor build for it was found.
+- ifado: eMMC and USB. No vendor loader for SPI NAND or SD was found either: those two follow the vendor's U-Boot
+  drivers, and the SPI NAND layout is iford's.
 - mercury6: an eMMC on the second controller.
 - iford: the hypervisor, PM RTOS and TF-A variants.
 - ibopper, ifackel, jaguar1, souffle, infinity6f, mercury6p: the SDKs name them, but hold no

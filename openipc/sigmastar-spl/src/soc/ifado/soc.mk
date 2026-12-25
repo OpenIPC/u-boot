@@ -1,4 +1,5 @@
 IPL_LEAST := 29488
+STORAGE := NAND SD
 SOC_OBJS := init.o soc.o ddr.o flash.o otp.o handoff.o
 OBJS += start.o cpu.o nor.o parts_cis.o auth_pss.o
 HEADER := --header crc16

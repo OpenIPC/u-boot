@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "ipl.h"
 #include "load.h"
+#include "../../store/nand.h"
 #include "regs.h"
 #include "soc_priv.h"
 #include "../../../xz/xz_config.h"
@@ -10,6 +11,8 @@
 #define SOURCE_NOR	0x0030
 #define SOURCE_USB	0x1000
 #define ROM_SERIAL	0x1C06
+
+extern const struct store sd_store;
 
 void soc_nor_setup(void)
 {
@@ -92,19 +95,35 @@ static int share(void)
 
 #endif
 
-const char *soc_load(uint32_t dram_size, uint32_t *entry)
+static const char *flash_load(uint32_t dram_size, uint32_t *entry)
 {
 	uint16_t source = r16(BOOT_SOURCE);
-	const char *why;
 
-	if (CFG_UART_LOAD && r16(REG(MAILBOX, 0x03)) == ROM_SERIAL)
+	if (source & SOURCE_NAND && !(source & SOURCE_NOR))
+		return CFG_NAND ? store_load(&nand_store, dram_size, entry) :
+				  "SPI NAND is not built in";
+	if (source & SOURCE_USB && !(source & SOURCE_NOR))
+		return "booted from USB, which is not supported";
+	return store_load(&nor_store, dram_size, entry);
+}
+
+const char *soc_load(uint32_t dram_size, uint32_t *entry)
+{
+	const char *why = "";
+
+	if (CFG_UART_LOAD && r16(REG(MAILBOX, 0x03)) == ROM_SERIAL) {
 		why = store_load(&uart_store, dram_size, entry);
-	else if (source & SOURCE_NAND && !(source & SOURCE_NOR))
-		return "booted from NAND, only NOR is supported";
-	else if (source & SOURCE_USB && !(source & SOURCE_NOR))
-		return "booted from USB, only NOR is supported";
-	else
-		why = store_load(&nor_store, dram_size, entry);
+	} else {
+		if (CFG_SD == 2)
+			why = store_load(&sd_store, dram_size, entry);
+		if (why)
+			why = flash_load(dram_size, entry);
+		if (why && CFG_SD == 1) {
+			print(why);
+			print(", trying the SD card\r\n");
+			why = store_load(&sd_store, dram_size, entry);
+		}
+	}
 #if CFG_CHAIN_CUST
 	if (!why && *entry == SOC_CUST_ADDR && share())
 		why = "no flash tables for IPL_CUST";

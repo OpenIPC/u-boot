@@ -26,7 +26,7 @@ BUILDS = {
     'infinity6e-sd': ('infinity6e', 'SD=1'),
     'infinity3-sd': ('infinity3', 'SD=1'), 'infinity2m-sd': ('infinity2m', 'SD=1'),
     'infinity6-sd': ('infinity6', 'SD=2 UART_LOAD=0'), 'infinity6b0-sd': ('infinity6b0', 'SD=1 UART_LOAD=0'),
-    'mercury6-sd': ('mercury6', 'SD=1'),
+    'mercury6-sd': ('mercury6', 'SD=1'), 'ifado-sd': ('ifado', 'SD=1'), 'ifado-sd2': ('ifado', 'SD=2'),
     'infinity2m-crypt': ('infinity2m', 'AUTH=1 DECRYPT=2'),
     'infinity6b0-auth': ('infinity6b0', 'AUTH=1'), 'infinity6-auth': ('infinity6', 'AUTH=1'),
     'infinity6b0-hash': ('infinity6b0', 'AUTH=1 AUTH_KEY_HASH=1 CHAIN_CUST=1'),
@@ -77,6 +77,7 @@ def checks(a):
                           *out('m6c')],
         'ifado builds': ['ifado_builds', v + '/ifado', '--runs', '2', *out('ifado')],
         'ifado boot': ['ifado_bootcheck', nor('ssc375'), b('ifado')],
+        'ifado DDR2 boot': ['ifado_bootcheck', nor('ssc373'), b('ifado'), '--bond', '0x00'],
         'ifado auth': ['ifado_auth', nor('ssc375'), b('ifado')],
         'ifado fuses': ['ifado_otp', v + '/ifado/ipl-b3aba10d.bin', b('ifado/everything')],
         'ifliegen builds': ['ifliegen_builds', v + '/ifliegen', '--runs', '2', '--jobs', '4',
@@ -113,6 +114,9 @@ def checks(a):
         'infinity6e SD boot': ['sd_qemu', *q, '--machine', 'ssc338q', nor('ssc338q'),
                                b('infinity6e-sd/ipl.bin')],
     }
+    for s, x in ('ssc373', '0x00'), ('ssc375', '0x15'):
+        jobs[s + ' SD boot'] = ['sd_qemu', *q, '--machine', '%s,bond=%s' % (s, x), nor(s),
+                                b('ifado-sd/ipl.bin'), b('ifado-sd2/ipl.bin')]
     for f, m in (('infinity3', 'msc316dm'), ('infinity2m', 'ssd202d'), ('infinity6', 'ssc325,bond=0x05'),
                  ('infinity6b0', 'ssc337de,bond=0x15'), ('mercury6', 'ssc359g')):
         jobs[f + ' SD boot'] = ['sd_qemu', *q, '--machine', m, nor(m.split(',')[0]),
@@ -149,8 +153,10 @@ def checks(a):
     for x in '0x00', '0x27':
         jobs['ssc359g %s hand-off' % x] = ['mercury6_handoff', nor('ssc359g'), b('mercury6/ipl.bin'),
                                            *q, '--bond', x, '--port', str(next(port))]
-    for s in 'ssc375', 'ssc373':
-        jobs[s + ' hand-off'] = hand('ifado_handoff', s, s, b('ifado/ipl.bin'))
+    for s, bonds in ('ssc375', '15 11 10 14'), ('ssc373', '00 04 10'):
+        for x in bonds.split():
+            jobs['%s %s hand-off' % (s, x)] = hand('ifado_handoff', s, '%s,bond=0x%s' % (s, x),
+                                                   b('ifado/ipl.bin'))
     for s in 'ssc034a', 'ssc034b':
         jobs[s + ' hand-off'] = hand('ifliegen_handoff', s, s, b('ifliegen/ipl.bin'))
     for s, m in ('ssc029a', 'ssc029a'), ('ssc029b', 'ssc029b,bond=0x10'), ('ssc029c', 'ssc029b'):

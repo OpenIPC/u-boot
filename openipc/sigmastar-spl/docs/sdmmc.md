@@ -52,12 +52,13 @@ clock: slow is select 7 (300 kHz), fast select 6 (12 MHz). Detect: low with a ca
 | pioneer5 | 1413 | as 6c | 103C.0B b0 | 0 | 3 | 80/80 | 103C.0A, 1419.2E | 103C.08=1, 103E.03 | vendor fce823c8 |
 | ifliegen | 1413 | 1038.43, 1133.25\|80 | 103E.16 b0 | 1 | 3 | 80/80 | 103E.34 | 103C.61\|11 | vendor 7a4aae69 |
 | iford | 1413 | as ifliegen | 103E.14 b0 | 1 | 3 | 80/80 | 003F.01 | 103C.61, 103E.15-1A | vendor 584aa9da |
+| ifado | 1413 | 1038.43, 1133.25\|80 | 103E.16 b0 | 2400 | 1 | 50/80 | 103E.34 | 103C.61\|11 &~100, .7A &~1, 103E.0F-14 | vendor U-Boot |
 | mercury6 | 1413 | as 6c, 1419.1A=400 | 103E.00 b0 | 6400 | 1 | 80/80 | 103E.78 | 103C.67, 103E.01-06 | GPL driver |
 All clear 101E.50 b15. **Board data**: the detect and power pads are the reference boards'. OpenIPC's U-Boot uses 103E.22 for power on infinity6c
 and 103E.2C on iford. The `gen` says which extra registers are written: 2 also 63, 3 also 19. All
 clear 37: after a start from a card the ROM leaves DMA going to IMI (bit 2), reads then end well and DRAM stays as it was. Seen on an
 SSC335DE; the vendor's infinity3 and infinity6 loaders do not clear it. QEMU does not model it for SD, sd_model.py does.
-infinity7 and ifado: no SD loader and no table.
+infinity7: no SD loader and no table. ifado: no SD loader; the pads' pull is bit 6 there, not 4.
 
 ## eMMC hooks (slot_F.c)
 Strap 0038.70 bit 7 = 8 data lines, else 4. "alt": DDR_MOD if the corner bits (101F.40) ask for it. All clear 101E.50 b15.
@@ -116,7 +117,8 @@ a TF-A sent first is not taken.
 | sd_emmc_check.py VENDOR | 7 families, both straps, corner bits | 80 runs, 1088 events, 0 differ; 45 loads and faults, 0 failed |
 | sd_usb_check.py VENDOR | our loader and 6c's updater against one scripted host | 4 sessions, 0 differ; 13 of ours with faults, 0 failed |
 | sd_fat_test.py | native, ASan and UBSan, fragmented and damaged images | 69, 0 failed |
-| sd_qemu.py | driver on 9 machines, card and no card | 18, 0 failed |
+| sd_qemu.py | driver on 11 machines, card and no card | 22, 0 failed |
+| sd_qemu.py --machine ssc373,bond=0x00 and ssc375,bond=0x15 | the same as below, SD=1 and SD=2 | 28, 0 failed |
 | sd_qemu.py --machine ssc377 | cold boot to U-Boot's prompt, flash erased behind the IPL | 21, 0 failed |
 | infinity7_board.py --driver | whole chain with the real driver: infinity7, pioneer5 | 4 runs, 0 differences |
 | ifliegen_stores.py, iford_stores.py -k 'eMMC\|SD' | those ports with the changed files | 11 and 5, 0 failed |

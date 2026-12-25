@@ -5,6 +5,7 @@ VENDOR-NOR.bin is a stock OpenIPC boot image with the vendor's loaders and flash
 BUILD-DIR has ipl.bin and, for all options, everything/ and nochain/ (all but CHAIN_CUST).
 """
 import argparse
+import hashlib
 import lzma
 import os
 import random
@@ -25,11 +26,15 @@ from emu import IMI, UART, reg  # noqa: E402
 from profiles import ifado as p  # noqa: E402
 
 UBOOT = 0x23E00000
-IPL_ROOM, NRI, PNI, LIST = 0x8000, 0x8000, 0x9000, 0xA000
 ENTRY = 0x300
 STRAP = reg(0x0038, 0x70)
 W25Q128 = b'\xef\x40\x18'
-VENDOR_DELAY = {0xA0001188: 2}
+BIST_END = {reg(0x1012, 0x72), reg(0x1012, 0x73)}
+# where each vendor IPL has its delay, what it sets up that openipl leaves out by default, its BIST range
+VENDORS = {'b3aba10d': (0xA0001188, set(), set()),
+           '1d3e027b': (0xA0000A48, {0x0030, 0x1034}, BIST_END),
+           'd37e861a': (0xA0000F46, {0x1034}, BIST_END)}
+VENDOR_DELAY = {}
 JOBS = 8
 # the last transfer, progress codes, zeros the vendor writes to unused pattern registers
 SCRATCH = {0x0016, 0x1002, 0x1004}
@@ -108,6 +113,26 @@ class Flash(Nor):
         super().select(low)
 
 
+def nri_at(nor):
+    """The flash tables follow the vendor's IPL, the partitions 0x1000 further, the list 0x2000."""
+    return struct.unpack_from('<H', nor, 8)[0] + 0xFFF & ~0xFFF
+
+
+def pni_at(nor):
+    return next(at for at in range(0x1000, len(nor), 0x800)
+                if nor[at:at + 16] == b'SSTARSEMICIS0001')
+
+
+def cust_at(nor):
+    return struct.unpack_from('<I', named(records(nor), b'IPL_CUST'), 20)[0]
+
+
+def records(nor):
+    at = pni_at(nor)
+    size = struct.unpack_from('<I', nor, at + 20)[0]
+    return [bytearray(nor[at + 24 + i:at + 56 + i]) for i in range(0, size, 32)]
+
+
 def sealed(entry):
     e = bytearray(entry)
     struct.pack_into('<I', e, 4, zlib.crc32(e[8:]))
@@ -154,13 +179,10 @@ def wanted_sr(e, sr):
 
 
 def parts(nor, change):
-    n = bytearray(nor)
-    t = n[PNI:PNI + 0x800]
-    size = struct.unpack_from('<I', t, 20)[0]
-    recs = change([bytearray(t[24 + i:56 + i]) for i in range(0, size, 32)])
-    body = b''.join(recs)
+    n, at = bytearray(nor), pni_at(nor)
+    body = b''.join(change(records(nor)))
     body = struct.pack('<I', len(body)) + body
-    n[PNI:PNI + 0x800] = (bytes(t[:16]) + struct.pack('<I', sum(body)) + body).ljust(0x800, b'\0')
+    n[at:at + 0x800] = (bytes(n[at:at + 16]) + struct.pack('<I', sum(body)) + body).ljust(0x800, b'\0')
     return n
 
 
@@ -172,9 +194,10 @@ def run(which, nor, kw):
     kw, nor = dict(kw), bytearray(nor)
     image, sym = G[which]
     if which != 'vendor':
-        nor[:IPL_ROOM] = image.ljust(IPL_ROOM, b'\xff')
+        nor[:G['nri']] = image.ljust(G['nri'], b'\xff')
     flash = Flash(nor, kw.pop('ident', W25Q128), kw.pop('sr', (0, 0, 0)), kw.pop('ear', 0))
-    b = FlashBoard(image, flash, bond=0x15, dram_mb=128,
+    bond = G['bond']
+    b = FlashBoard(image, flash, bond=bond, dram_mb=128 if bond & 3 else 64,
                    delay=sym['delay_ticks'] if sym else VENDOR_DELAY, **kw)
     return b.boot(IMI if sym else IMI + 0x20)
 
@@ -194,7 +217,8 @@ def check(job):
         a, b = last(v.log), last(o.log)
         bad += sorted({'%04x.%02x %s/%s' % (x >> 9 & 0x7FFF, (x & 0x1FF) >> 2, a.get(x), b.get(x))
                        for x in set(a) | set(b)
-                       if a.get(x) != b.get(x) and x >> 9 & 0x7FFF not in SCRATCH})
+                       if a.get(x) != b.get(x) and x >> 9 & 0x7FFF not in SCRATCH | G['extra'] and
+                       x & ~3 not in G['bist']})
         if v.nor.ear != o.nor.ear:
             bad.append('upper half %s/%s' % (v.nor.ear, o.nor.ear))
         if entry and o.nor.sr != wanted_sr(entry, kw.get('sr', (0, 0, 0))):
@@ -204,29 +228,30 @@ def check(job):
         clocks = [writes(x, lambda a: a == CLOCK) for x in (v, o)]
         if clocks[0][-2:] != clocks[1][-2:]:
             bad.append('flash clock %s/%s' % tuple(clocks))
-    wrote = [x.nor.data[IPL_ROOM:] != nor[IPL_ROOM:] for x in (v, o)]
+    wrote = [x.nor.data[G['nri']:] != nor[G['nri']:] for x in (v, o)]
     if which == 'default' and wrote[1]:
         bad.append('the default build wrote flash')
     if which != 'default' and name.startswith('list') and \
-            v.nor.data[IPL_ROOM:] != o.nor.data[IPL_ROOM:]:
+            v.nor.data[G['nri']:] != o.nor.data[G['nri']:]:
         bad.append('flash contents')
     return name, which, bad, (v.uart + b'\n-- ours --\n' + o.uart).decode('latin1'), wrote[0]
 
 
 def jobs(nor, chips):
     ok, r, out = ('U-Boot', 'U-Boot'), random.Random(7), []
+    nri = G['nri']
 
     def add(name, image=nor, want=ok, builds=('default',), **kw):
         out.extend((name, w, bytes(image), dict(kw), want) for w in builds)
 
     def table(e):
         n = bytearray(nor)
-        n[NRI + 0x100:NRI + 0x100 + ENTRY] = sealed(e)
+        n[nri + 0x100:nri + 0x100 + ENTRY] = sealed(e)
         return n
 
     add('stock', builds=('default', 'everything', 'nochain'))
-    stock = bytes(nor[NRI + 0x100:NRI + 0x100 + ENTRY])
-    listed = {ident(e) for e in entries(nor[LIST:0x10000])}
+    stock = bytes(nor[nri + 0x100:nri + 0x100 + ENTRY])
+    listed = {ident(e) for e in entries(nor[nri + 0x2000:cust_at(nor)])}
     for i, e in enumerate(chips):
         size = struct.unpack_from('<I', e, 0x24)[0]
         kw = dict(entry=e, ident=ident(e), sr=[r.getrandbits(8) & 0xFE for _ in range(3)],
@@ -283,7 +308,7 @@ def jobs(nor, chips):
     x[0x20000:0x30000] = b'\xff' * 0x10000
     add('partition moved', x)
     x = bytearray(nor)
-    x[PNI:PNI + 0x1000] = b'\xff' * 0x1000
+    x[nri + 0x1000:nri + 0x2000] = b'\xff' * 0x1000
     add('no partition table', x, want=('halt', 'U-Boot'))
     x = bytearray(nor)
     x[0x20100] ^= 1
@@ -300,10 +325,15 @@ def jobs(nor, chips):
     return out
 
 
-def setup(nor, build):
+def setup(nor, build, bond=0x15):
+    G['bond'] = bond
+    G['nri'] = nri_at(nor)
     n = struct.unpack_from('>I', nor, 0x2000C)[0]
     G['uboot'] = lzma.decompress(nor[0x20040:0x20040 + n])
-    G['vendor'] = bytes(nor[:struct.unpack_from('<H', nor, 8)[0]]), None
+    ipl = bytes(nor[:struct.unpack_from('<H', nor, 8)[0]])
+    delay, G['extra'], G['bist'] = VENDORS[hashlib.md5(ipl).hexdigest()[:8]]
+    VENDOR_DELAY[delay] = 2
+    G['vendor'] = ipl, None
     for name, d in (('default', ''), ('everything', 'everything'), ('nochain', 'nochain')):
         at = os.path.join(build, d, 'ipl')
         if os.path.exists(at + '.bin'):
@@ -314,6 +344,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument('nor')
     a.add_argument('build')
+    a.add_argument('--bond', type=lambda x: int(x, 0), default=0x15, help='package strap')
     a.add_argument('--chips', action='append', default=[], help='more images with chip records')
     a.add_argument('-v', action='store_true')
     a.add_argument('-k', default='')
@@ -323,13 +354,13 @@ def main():
     for f in [nor] + [open(x, 'rb').read() for x in a.chips]:
         for e in entries(f[:0x60000]):
             chips.setdefault(ident(e), e)
-    setup(nor, a.build)
+    setup(nor, a.build, a.bond)
     todo = [j for j in jobs(nor, list(chips.values())) if a.k in j[0] and j[1] in G]
     bad = 0
     # the generic timer runs on wall clock: serial timeouts need an idle worker
     alone = [j for j in todo if j[0] == 'serial']
     todo = [j for j in todo if j[0] != 'serial']
-    with ProcessPoolExecutor(JOBS, initializer=setup, initargs=(nor, a.build)) as ex:
+    with ProcessPoolExecutor(JOBS, initializer=setup, initargs=(nor, a.build, a.bond)) as ex:
         for name, which, why, uart, wrote in chain(ex.map(check, todo), map(check, alone)):
             bad += bool(why)
             if why or a.v:

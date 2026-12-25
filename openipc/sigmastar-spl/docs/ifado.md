@@ -42,13 +42,16 @@ order (boot reason first; clocks after the flash's) and no retelling, EMAC or wa
   (RECORD_IPL_ADDR), which openipl writes with log.c. iford and ifliegen kernels have RECORD_IPL_ADDR 0x20002000
   (DRAM) instead: log.c needs that address there.
 
-### Flash tables ("CIS", 0x8000)
+### Flash tables ("CIS")
+At the IPL's size rounded up to 0x1000: 0x8000 with iD, 0x9000 with iT; the offsets below are for 0x8000.
 - 0x8000: flash record "NRIF" at +0x100, 0x300 bytes: magic, CRC-32 (zlib) of +8..+0x300, then infinity6c's 0x140
   record moved by -8 (ID length +8, ID +9, MHz +0x18, size +0x24, flags +0x2C, status queries +0x34, bits to clear
   +0x84, quad +0xD4, read command +0xF8, program +0x108), names at +0x118 (16) and +0x128 (32).
 - 0x9000: partitions "SSTARSEMICIS0001" (PNI), checksum = sum of bytes from +0x14; same 32-byte records as before.
 - 0xA000...: list of "NRIB"/"NRIF" records every 0x400 for other chips. If the active one is not for the chip found,
   the vendor searches the list and **rewrites the active record** (erase + program): our FLASH_TABLE_UPDATE.
+- A NOR that neither the active record nor the list has stops the vendor's IPL ("NOR NoMatch nri", "Fail ld
+  IPL_CUST:-5"). openipl goes on with a plain fast read.
 - The scan starts at the IPL's size rounded up to 0x1000 and goes in steps of 0x800 up to 0x40000.
 
 ### Loading, signing
@@ -125,12 +128,12 @@ for CHAIN_CUST=1. Without it: "SHM:not initial, initcall fail".
 | monitor: hand-off | a0005efc-a000679c | done, handoff.S |
 | monitor: fuse SMC | | option EFUSE_SERVICE |
 | monitor: UID SMC 0x8200FF01 | | not ported: names the vendor's monitor, no caller |
-| serial, NAND, USB source flags | a00053f0 | no handler in these builds; serial is our own (UART_LOAD), others stop with a message |
+| serial, NAND, USB source flags | a00053f0 | no handler in these builds; serial is our own (UART_LOAD), SPI NAND is option NAND, USB stops with a message |
 | IPL_CUST: XZ, header, verify, jump | | shared uimage.c + auth.c |
 
 ## Differences between the builds
 - iS against iT/iD: DDR values (DDR_SET), other step order, no 1004.0E/0F, no EMAC bit, no watchdog.
-- iT, iS: BIST range is all of DRAM; iD spares the last 3 MB, so do we (U-Boot and Linux keep data there).
+- iT, iS: BIST range is all of DRAM, so the boot counter and ramoops do not survive a reset; iD spares the last 3 MB, so do we (U-Boot and Linux keep data there).
 - Only iT leaves a watchdog of 120 s on.
 
 ## On purpose different
@@ -149,12 +152,14 @@ One board has run it, SSC375A at package strap 18 with 64 MiB DDR2, from NOR at 
 emulation:
 - compare.py --soc ifado (iD): 60 runs, 562072 events. ifado_builds.py (iD, iT, iS): 366 runs, 3158678 events, 31
   halts on both sides, 30 double BIST failures. No mismatches; writes in order, and delays.
-- ifado_bootcheck.py (Unicorn, iD to U-Boot): 100 boots, 27 NOR records of three images, 0 differ. iT and iS pairs:
-  one-off runs of packages 10 and 15 only.
+- ifado_bootcheck.py (Unicorn, to U-Boot): iD on package 15 and iT on 00 (`--bond 0x00`), 117 boots each with the 30 NOR
+  records of openipc/ifado-cis.bin, 0 differ but for what iT sets up beyond ours (watchdog, audio, end of the BIST).
 - ifado_auth.py: 64 signed or encrypted boots, 0 differ (engine models are ours). ifado_otp.py: 864 fuse calls, 0
   differ; it calls the function behind the SMC. The SMC path itself ran only for our monitor, in QEMU.
-- ifado_handoff.py (QEMU): packages 11 14 15 18 19 on ssc375 and 10 on ssc373, only the listed differences. `--boot`:
+- ifado_handoff.py (QEMU): packages 15 11 10 14 on ssc375 and 00 04 10 on ssc373, only the listed differences. `--boot`:
   U-Boot's prompt answers `bdinfo` on both machines.
+- sd_qemu.py on both machines, SD=1 and SD=2: 28 boots, 0 failed. SPI NAND: OpenIPC's ssc373-nand and ssc375-nand images
+  to U-Boot's prompt in QEMU.
 - Mutations caught: a DDR value, a delay, the BIST count, a fuse field, a hand-off register, the unlock step.
 - Open: what 0017.66/67 and 1022.05 bit 4 mean; whether IMI + 0xF000 still holds the boot times when Linux reads
   them, since the SRAM was given away (the vendor never writes them there).
