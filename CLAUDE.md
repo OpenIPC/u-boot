@@ -27,10 +27,10 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | infinity6 | `ssc325de` `ssc327de` | as `ssc325` | **no silicon**; qemu per-part machine |
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |
 | Ifado | `ssc375` `ssc373` | Dahua IPC-HDW1433V-A-IL2 NOR (IPL, CIS, IPL_CUST) | **no silicon**; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
-| Ifliegen | `ssc034a` `ssc034b`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
+| Ifliegen | `ssc034a` `ssc034b` `ssc385` `ssc385d` `ssc387`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
 | infinity6e | `ssc339g`, NOR and SPI NAND | Anjoy MC800G NAND (IPL, IPL_CUST) | **no silicon**; qemu `ssc339g` |
 | Mercury6 | `ssc359g` | Anjoy MC-D80 NOR (IPL, IPL_CUST) | **no silicon**; qemu `ssc359g`, to the vendor kernel's userspace |
-| SPI NAND | `<soc>-nand` for every infinity2m, 6, 6b0, 6e, 6c part, `ssc029a`, `ssc034a/b` | the dies' NAND IPLs (published images, i2m, Maruko, Iford and Ifliegen SDKs) | **no silicon**; qemu, openipc-hisilicon's 768k/256k/UBIFS layout |
+| SPI NAND | `<soc>-nand` for every infinity2m, 6, 6b0, 6e, 6c part, `ssc029a`, `ssc034a/b`, `ssc385`, `ssc385d`, `ssc387` | the dies' NAND IPLs (published images, i2m, Maruko, Iford and Ifliegen SDKs) | **no silicon**; qemu, openipc-hisilicon's 768k/256k/UBIFS layout |
 
 OpenIPC/u-boot-sigmastar, the vendor's U-Boot 2015.01 with OpenIPC's
 environment, is what OpenIPC ships for the infinity6 dies today, and it
@@ -300,8 +300,10 @@ not Iford's MCM write at bank `0x1132`), with:
   FIFO (bank `0x1107` reg `0x17`): `board_early_init_f()` waits for the FIFO,
   stops both DMAs and leaves DMA mode, as the SDK's `hal_uart_config()`, and
   clears PM sleep reg 9 bit 11 (RX off); the 8250 then serves the console.
-- SP_MIN stays at `0x23FE0000` as the kernel's PSCI: U-Boot keeps to the first
-  48 MiB, as the SDK's (`CONFIG_SGS_RAM_SIZE`), or the kernel hangs at its
+- SP_MIN stays in the DDR's last 128 KiB as the kernel's PSCI, `0x23FE0000`
+  at 64 MiB and `0x27FE0000` at 128 MiB (`--ifliegen-tfa-load`; the open first
+  stage works it out): the binary is position independent, and `LX_MEM` leaves
+  it only that. U-Boot keeps to the first 48 MiB, as the SDK's (`CONFIG_SGS_RAM_SIZE`), or the kernel hangs at its
   first PSCI call. DDR is probed (no size register known), up to 128 MiB.
 - `memlx`/`memsz`: the SDK's set_config, `0x7FE0000`/`0x5000000` at 128 MiB,
   `0x3FE0000`/`0x2000000` at 64 MiB. Machine 5120 (MACH_TYPE_IFACKEL, its
@@ -309,7 +311,10 @@ not Iford's MCM write at bank `0x1132`), with:
 - SD: SD0, the board's mmc0 (`mmc_host/src/ifliegen`): PADGPIO pads from
   `0x0F`, card detect at `0x16`, power on PAD_FUART_RTS (`0x34`), the clock
   as Iford's but SC_GP_CTRL at bank `0x1133`, the host's MCG off.
-- SPI NAND (`ssc034a-nand`, `ssc034b-nand`): `--ifliegen-sni`, in OpenIPC's
+- `ssc385`, `ssc387` (64 MiB DDR2) and `ssc385d` (128 MiB DDR3) are
+  `ssc034b`'s package. They are built with the open first stage only
+  (`OPEN_ONLY` in `build.sh`): one image, `u-boot-<soc>-<nor|nand>.bin`, no `-openspl`.
+- SPI NAND (`<soc>-nand`): `--ifliegen-sni`, in OpenIPC's
   768 KiB (see "SPI NAND"). The IPL takes its timeouts from the SNIF: the CIS
   carries the flash list's W25N01GV, record 57; the SDK's generic record has
   none and the IPL fails to load.

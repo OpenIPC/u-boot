@@ -33,7 +33,7 @@ from profiles import ifliegen as p  # noqa: E402
 
 for m in (board, ifado_bootcheck):
     m.FSP, m.QSPI = reg(0x100D, 0), reg(0x100E, 0)
-UBOOT, TFA = 0x23E00000, 0x23FE0000
+UBOOT, TFA = 0x23E00000, 0x27FE0000
 IPL_ROOM, NRI, PNI, LIST, CUST = 0xC000, 0xC000, 0xD000, 0xE000, 0x16000
 TFA_AT, UBOOT_AT, ENV_AT = 0x1D000, 0x24000, 0x40000
 JOBS = 4

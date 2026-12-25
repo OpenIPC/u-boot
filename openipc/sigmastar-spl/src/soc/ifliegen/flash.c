@@ -24,13 +24,13 @@
 #define UIMAGE_MAGIC	0x27051956
 #define UIMAGE_COMP	31
 #define IPL_SLOT	0xC000
-#define TFA_ADDR	0x23FE0000u
+#define DRAM_BASE	0x20000000u
 #define TFA_ROOM	0x20000
 #define TFA_BUF		0x23A00000u
 #define SBOT_TAIL	0x20
 
 
-static uint32_t tfa_entry, next_entry;
+static uint32_t tfa_base, tfa_entry, next_entry;
 
 /* 104 and 133 MHz come from a synthesiser of their own */
 static void nor_synth(uint32_t set, uint8_t a, uint8_t b, uint8_t c)
@@ -130,10 +130,10 @@ static int is_sbot(const uint8_t *hdr)
 	return !memcmp(hdr + 32, "sbot", 4);
 }
 
-/* the header has to describe a plain image for TFA_ADDR; its CRC field is cleared */
+/* a plain image, position independent; its CRC field is cleared */
 static const char *tfa_header(uint8_t *hdr, uint32_t room, uint32_t *size, uint32_t *crc)
 {
-	uint32_t hcrc = get_be32(hdr + 4), entry = get_be32(hdr + 20);
+	uint32_t hcrc = get_be32(hdr + 4), entry = get_be32(hdr + 20) - get_be32(hdr + 16);
 
 	if (get_be32(hdr) != UIMAGE_MAGIC)
 		return "no TF-A image";
@@ -142,10 +142,9 @@ static const char *tfa_header(uint8_t *hdr, uint32_t room, uint32_t *size, uint3
 	memset(hdr + 4, 0, 4);
 	if (xz_crc32(hdr, UIMAGE_HDR, 0) != hcrc)
 		return "bad TF-A header CRC";
-	if (hdr[UIMAGE_COMP] || get_be32(hdr + 16) != TFA_ADDR || *size > TFA_ROOM ||
-	    *size + UIMAGE_HDR > room || entry - TFA_ADDR >= *size)
+	if (hdr[UIMAGE_COMP] || *size > TFA_ROOM || *size + UIMAGE_HDR > room || entry >= *size)
 		return "bad TF-A image";
-	tfa_entry = entry;
+	tfa_entry = tfa_base + entry;
 	return 0;
 }
 
@@ -179,8 +178,8 @@ static const char *tfa_read(const struct store *from, const struct extent *e)
 	}
 	if (xz_crc32(data, size, 0) != crc)
 		return "bad TF-A data CRC";
-	memset((void *)TFA_ADDR, 0, TFA_ROOM);
-	memcpy((void *)TFA_ADDR, data, size);
+	memset((void *)tfa_base, 0, TFA_ROOM);
+	memcpy((void *)tfa_base, data, size);
 	return 0;
 }
 
@@ -345,6 +344,8 @@ const char *soc_load(uint32_t dram_size, uint32_t *entry)
 	const struct store *from = boot_store(source);
 	const char *why = "";
 
+	/* the last 128 KiB: Linux is given all the memory below */
+	tfa_base = DRAM_BASE + dram_size - TFA_ROOM;
 	if (auth_wanted() && r16(SOC_KEY_FUSE) & SOC_KEY_EC)
 		return "signed with an elliptic curve key, only RSA is supported";
 	if (CFG_UART_LOAD && r16(REG(MAILBOX, 0x03)) == ROM_SERIAL) {

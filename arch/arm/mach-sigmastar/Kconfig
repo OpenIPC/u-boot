@@ -90,7 +90,25 @@ config TARGET_SSC034B
 	bool "SSC034B"
 	select SS_IFLIEGEN
 	help
-	  Ifliegen, QFN88 with 64 MiB of DDR3.
+	  Ifliegen, QFN88 with 64 MiB of DDR2.
+
+config TARGET_SSC385
+	bool "SSC385"
+	select SS_IFLIEGEN
+	help
+	  Ifliegen, QFN88 with 64 MiB of DDR2.
+
+config TARGET_SSC385D
+	bool "SSC385D"
+	select SS_IFLIEGEN
+	help
+	  Ifliegen, QFN88 with 128 MiB of DDR3.
+
+config TARGET_SSC387
+	bool "SSC387"
+	select SS_IFLIEGEN
+	help
+	  Ifliegen, QFN88 with 64 MiB of DDR2.
 
 config TARGET_SSC333
 	bool "SSC333"

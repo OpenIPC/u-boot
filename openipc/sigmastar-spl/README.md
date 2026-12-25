@@ -49,6 +49,7 @@ the chip tells the DRAM:
 
 `SPL=open ./build.sh ssc338q` in U-Boot's top directory writes the usual image and, as
 `output/u-boot-ssc338q-nor-openspl.bin`, the same one with openipl for the vendor's stages.
+ssc385, ssc385d and ssc387 have openipl only: one image, `output/u-boot-<soc>-<nor|nand>.bin`.
 
 `make image` leaves `build/<soc>/boot.bin` for NOR: openipl, and U-Boot as an xz uImage where
 the family's layout has it. With `UBOOT_DIR` U-Boot is built out of tree from a clean tree that

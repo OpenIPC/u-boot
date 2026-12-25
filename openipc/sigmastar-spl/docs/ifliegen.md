@@ -12,18 +12,21 @@ Vendor images: openipl-vendor/ifliegen, 56 distinct. Reference IPL a51d92fe (NOR
 | 01 05 | QFN88 | DDR3-2133 128 MB |
 | 09 0A 0D 0E | QFN128 | DDR3-2133 128 MB |
 
+SSC385 and SSC387 are QFN88 with DDR2, SSC385D is QFN88 with DDR3.
 Others halt, as at the vendor. The per-part files only lack the other package's tables; the values are the same.
-**Our ssc034a and ssc034b builds are byte for byte the same, no SOC_CONFIG_<part> is needed.**
+**Our ssc034a, ssc034b, ssc385, ssc385d and ssc387 builds are byte for byte the same, no SOC_CONFIG_<part> is needed.**
 
 ## Boot chain
-Boot ROM -> IPL (SRAM) -> TF-A 0x23FE0000 (secure monitor) -> IPL_CUST 0x22400000 or U-Boot 0x23E00000 in the
+Boot ROM -> IPL (SRAM) -> TF-A in the last 128 KiB of the DRAM (secure monitor) -> IPL_CUST 0x22400000 or U-Boot 0x23E00000 in the
 **non-secure world, SVC**.
 
 NOR: IPL 0 (slot 0xC000), flash record 0xC000, partitions 0xD000, chip list 0xE000, IPL_CUST 0x16000, TF_A 0x1D000, UBOOT
 0x24000, ENV 0x40000. NAND blocks: CIS 0, IPL 1, IPL_CUST 2, TF_A 3, UBOOT 4-5.
 
 ### TF-A, and why we load it
-ifliegen-tf-a.bin: uImage, load = entry = 0x23FE0000, not compressed, 25504 bytes, TF-A 2.5 SP_MIN, uses 128 KB.
+ifliegen-tf-a.bin: uImage, not compressed, 25504 bytes, TF-A 2.5 SP_MIN, uses 128 KB, position independent.
+Linux leaves it only the last 128 KiB: 0x23FE0000 with 64 MB, 0x27FE0000 with 128 MB. The vendor's IPL takes that address from
+the uImage header (load = entry); we ignore the header's and work it out from the DRAM size.
 Arguments r0 = next stage, r1 = 0, r2 = 1, r3 = 0. It
 - sets CNTFRQ (6 MHz), makes the GIC-400's interrupts (0x16001000, 0x16002000) non-secure, gives the coprocessors
   to the normal world and enters the next stage there;
