@@ -162,14 +162,15 @@ static int file_find(struct extent *e, int copy)
 	fat_start(&fs);
 	skip = 0;
 	if (fat_find(&fs, e->name)) {
-		if (CFG_CHAIN_CUST || fat_find(&fs, "IPL") || fs.size <= SOC_NOR_UBOOT)
+		if (e->name[0] != 'U' || fat_find(&fs, "IPL") || fs.size <= SOC_NOR_UBOOT)
 			return -1;
 		skip = SOC_NOR_UBOOT;
 	}
 	e->at = fs.file;
 	e->size = fs.size - skip;
+	print("Found ");
 	print(skip ? "IPL" : e->name);
-	print(" on the card, ");
+	print(", ");
 	print_dec(fs.size);
 	print(" bytes\r\n");
 	return 0;
@@ -182,7 +183,7 @@ static int file_read(const struct extent *e, uint32_t from, uint32_t to, uint32_
 }
 
 const struct store sd_store = {
-	.name = "SD card",
+	.name = "MMC",
 	.init = sd_init,
 	.find = file_find,
 	.read = file_read,

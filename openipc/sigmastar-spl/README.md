@@ -81,8 +81,9 @@ The serial console, 115200 8N1, then shows
     SoC:   infinity6b0, package 0a
     Reset: power-on
     DRAM:  128 MiB DDR3-1866, test OK
-    Trying to boot from SD card
-    IPL on the card, 231480 bytes
+    Booting from MMC
+    Found IPL, 232188 bytes
+    Jumping to U-Boot
 
 and U-Boot. One file is enough: the ROM starts the loader at its beginning, which takes U-Boot
 from the same file. To try another U-Boot, put its uImage next to it as `UBOOT`; that one goes

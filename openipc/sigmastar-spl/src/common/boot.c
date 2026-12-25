@@ -71,7 +71,7 @@ void __attribute__((noreturn)) boot(void)
 	why = soc_load(size, &entry);
 	if (why)
 		halt(why);
-	print("starting the next stage\r\n");
+	print(CFG_CHAIN_CUST ? "Jumping to IPL_CUST\r\n" : "Jumping to U-Boot\r\n");
 	uart_drain();
 	stamp(0, "JMP+");
 	jump_arm(entry);
