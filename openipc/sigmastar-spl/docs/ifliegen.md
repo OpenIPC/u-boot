@@ -172,7 +172,7 @@ addresses. Own ones: flash clock without tables 2f20 (done), XZ 3bac 4640 (share
 ## Files that shadow shared ones, and what to merge
 | file | why | merge |
 |---|---|---|
-| console.c | TF-A needs the UART's FIFO mode | FIFO mode as a macro in the shared one; generic timer as ifado |
+| console.c | TF-A needs the UART's FIFO mode; in it the UART's LSR never says empty on a real SSC385, only 1107.1C counts | FIFO mode as a macro in the shared one; generic timer as ifado |
 | auth.c | ifado's but for the key type fuse and the RSA memory map | those as macros in ifado's (SOC_KEY_FUSE, SOC_KEY_RSA4096, SOC_RSA_OUT/SIG/KEY/EXP) |
 | nor.c | includes ifado's, adds nor_write() for AB_SLOTS | a public erase and program |
 | emmc.c | includes the shared one with AUTH_SIG 0 when not signed | the gap per family |

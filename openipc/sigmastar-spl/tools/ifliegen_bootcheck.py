@@ -51,7 +51,17 @@ G = {}
 
 
 class LBoard(FlashBoard, p.Soc):
-    tfa = None
+    tfa, waits = None, 0
+
+    def rd(self, u, t, a, size, v, d):
+        """With the DMA before it, the UART never says that it is empty."""
+        if a == p.UART + 0x28 and self.peek(p.URDMA) & 2:
+            self.poke(a, 0)
+            self.waits += 1
+            if self.waits > 1000:
+                self.done('UART status in DMA mode')
+            return
+        super().rd(u, t, a, size, v, d)
 
     def wr(self, u, t, a, size, v, d):
         super().wr(u, t, a, size, v, d)
