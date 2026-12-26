@@ -384,6 +384,18 @@ static void jz_mdio_register(const char *name)
 }
 #endif
 
+#if defined(CONFIG_GPIO_IP101G_RESET) && !defined(CONFIG_T40)
+static void jz_phy_reset_pulse(void)
+{
+	gpio_direction_output(CONFIG_GPIO_IP101G_RESET, !CONFIG_GPIO_IP101G_RESET_ENLEVEL);
+	mdelay(10);
+	gpio_direction_output(CONFIG_GPIO_IP101G_RESET, CONFIG_GPIO_IP101G_RESET_ENLEVEL);
+	mdelay(50);
+	gpio_direction_output(CONFIG_GPIO_IP101G_RESET, !CONFIG_GPIO_IP101G_RESET_ENLEVEL);
+	mdelay(10);
+}
+#endif
+
 int jz_net_initialize(struct bd_info *bis)
 {
 	struct eth_device *dev;
@@ -451,12 +463,26 @@ int jz_net_initialize(struct bd_info *bis)
 	gpio_direction_output(CONFIG_GPIO_IP101G_RESET, !CONFIG_GPIO_IP101G_RESET_ENLEVEL);
 	mdelay(2);
 #else
-	gpio_direction_output(CONFIG_GPIO_IP101G_RESET, !CONFIG_GPIO_IP101G_RESET_ENLEVEL);
-	mdelay(10);
-	gpio_direction_output(CONFIG_GPIO_IP101G_RESET, CONFIG_GPIO_IP101G_RESET_ENLEVEL);
-	mdelay(50);
-	gpio_direction_output(CONFIG_GPIO_IP101G_RESET, !CONFIG_GPIO_IP101G_RESET_ENLEVEL);
-	mdelay(10);
+	jz_phy_reset_pulse();
+#ifdef CONFIG_T31
+	/*
+	 * A YT8512 (0x0000:0x0128) gets 25 MHz and a second reset, as the
+	 * factory U-Boots of the JCO H42 and of a T31ZL board do. At 50 MHz
+	 * no frame leaves the JCO H42 (OpenIPC/firmware#3381).
+	 */
+	{
+	u16 id2 = 0;
+
+	if (!synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase, 0,
+				    PHY_ID_LOW_REG, &id2) && id2 == 0x128) {
+		clk_set_rate(MACPHY, 25000000);
+		udelay(50000);
+		jz_phy_reset_pulse();
+		gmacdev->PhyClk25M = 1;
+		printf("PHY 0x%x: 25 MHz reference clock\n", id2);
+	}
+	}
+#endif
 #endif
 #endif /* CONFIG_GPIO_IP101G_RESET */
 #elif (CONFIG_NET_PHY_TYPE == PHY_TYPE_8710A)
