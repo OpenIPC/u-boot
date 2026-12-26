@@ -27,7 +27,7 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | infinity6 | `ssc325de` `ssc327de` | as `ssc325` | **no silicon**; qemu per-part machine |
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |
 | Ifado | `ssc375` `ssc373`, NOR and SPI NAND | none: `openipc/sigmastar-spl` | one camera with an SSC375A (NOR, 64 MiB): power-on and warm start to OpenIPC's Linux; qemu `ssc375`/`ssc373`, to the vendor kernels' userspace |
-| Ifliegen | `ssc034a` `ssc034b` `ssc385` `ssc385d` `ssc387`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists) | **no silicon**; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
+| Ifliegen | `ssc034a` `ssc034b` `ssc385` `ssc385d` `ssc387`, NOR and SPI NAND | Ifliegen SDK ILSSV01C12 `board/ifliegen/boot` (IPL, IPL_CUST, TF-A `u-bl32.bin`, flash.nri/flash.sni, flash lists); `ssc385`, `ssc385d`, `ssc387`: only the flash tables, the rest is `openipc/sigmastar-spl` | one camera with an SSC385 (NOR, 64 MiB): power-on to OpenIPC's Linux; qemu `ssc034a`/`ssc034b`, to the SDK kernel's shell |
 | infinity6e | `ssc339g`, NOR and SPI NAND | Anjoy MC800G NAND (IPL, IPL_CUST) | **no silicon**; qemu `ssc339g` |
 | Mercury6 | `ssc359g` | Anjoy MC-D80 NOR (IPL, IPL_CUST) | **no silicon**; qemu `ssc359g`, to the vendor kernel's userspace |
 | SPI NAND | `<soc>-nand` for every infinity2m, 6, 6b0, 6e, 6c part, `ssc029a`, `ssc034a/b`, `ssc385`, `ssc385d`, `ssc387` | the dies' NAND IPLs (published images, i2m, Maruko, Iford and Ifliegen SDKs) | **no silicon**; qemu, openipc-hisilicon's 768k/256k/UBIFS layout |
