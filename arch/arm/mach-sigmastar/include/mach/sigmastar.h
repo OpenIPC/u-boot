@@ -122,6 +122,13 @@
 #define SS_URDMA_TXFIFO_EMPTY	BIT(0)
 #define SS_UART0_RX_ON		SS_REG(SS_BANK_PMSLEEP, 0x09)
 #define SS_UART0_RX_ON_BIT	BIT(11)
+#define SS_UART0_IER		(SS_UART0_BASE + 0x08)
+#define SS_UART0_MCR		(SS_UART0_BASE + 0x20)
+#define SS_UART0_MCR_LOOP	BIT(4)
+#define SS_UART0_USR		(SS_UART0_BASE + 0x38)
+#define SS_UART0_USR_BUSY	BIT(0)
+#define SS_UART0_SRR		(SS_UART0_BASE + 0x70)
+#define SS_UART0_SRR_RUN	BIT(0)
 
 /* L3 bridge: flushes the MIU write pipe, so DMA sees what the CPU wrote */
 #define SS_L3_FLUSH		SS_REG(SS_BANK_L3BRIDGE, 0x05)
@@ -142,6 +149,7 @@
 void ss_miu_flush(void);
 unsigned int ss_fsp_bank(void);
 void ss_watchdog_stop(void);
+void ss_uart_rx_on(void);
 void ss_set_mem_env(void);
 unsigned long ss_keep_base(void);
 int ms_sdmmc_initialize(void);

@@ -39,6 +39,9 @@ TFA_AT, UBOOT_AT, ENV_AT = 0x1D000, 0x24000, 0x40000
 JOBS = 4
 # the last transfer, progress codes, the console
 SCRATCH = {0x100D, 0x1002, 0x1004, 0x1107}
+# started for 10 s, the vendor's loaders leave it alone
+WATCHDOG = {reg(0x0030, r) + i: v >> 8 * i & 0xFF for i in (0, 1)
+            for r, v in ((0, 1), (4, 0x0E00), (5, 0x0727), (9, 0))}
 CLOCK = {reg(0x1038, 0x32), reg(0x1015, 0x2A), reg(0x1016, 0x2A), reg(0x100E, 0x47),
          reg(0x100D, 0x03)}
 # reads on both clock edges: openipl reads these chips with 0x0B at 54 MHz
@@ -162,6 +165,12 @@ def check(job):
     if want == ('U-Boot', 'U-Boot') and not bad:
         ddr_read = entry and entry[0xF8] in DTR
         a, b = last(v.log), last(o.log)
+        # not for IPL_CUST, which does not stop it
+        started = {x: b[x] for x in WATCHDOG if x in b}
+        if started != (WATCHDOG if which in ('default', 'nochain') else {}):
+            bad.append('watchdog %s' % started)
+        for x in WATCHDOG:
+            b.pop(x, None)
         bad += sorted({'%04x.%02x %s/%s' % (x >> 9 & 0x7FFF, (x & 0x1FF) >> 2, a.get(x), b.get(x))
                        for x in set(a) | set(b)
                        if a.get(x) != b.get(x) and x >> 9 & 0x7FFF not in SCRATCH
