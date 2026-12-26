@@ -22,6 +22,7 @@
 #include <linux/delay.h>
 #include <fdt_support.h>
 #include <openipc.h>
+#include <env_internal.h>
 #if CONFIG_IS_ENABLED(CMD_TIMESTAMP)
 #include "cmd_timestamp.h"
 #endif
@@ -376,8 +377,41 @@ int is_auto_update(void)
 #endif
 }
 
+/* SYSSTAT describes the installed flash. GSL records UART downloads separately. */
+static bool dv500_uart_boot(void)
+{
+	return IS_ENABLED(CONFIG_ENV_IS_NOWHERE) &&
+	       readl(REG_BASE_SCTL + REG_DATA_CHANNEL_TYPE) == BOOT_SEL_UART;
+}
+
+#ifdef CONFIG_ENV_IS_NOWHERE
+enum env_location env_get_location(enum env_operation op, int prio)
+{
+	/* Expose only one backend, even if the flash environment is invalid. */
+	if (prio)
+		return ENVL_UNKNOWN;
+
+	return dv500_uart_boot() ? ENVL_NOWHERE : arch_env_get_location(op, prio);
+}
+#endif
+
 int misc_init_r(void)
 {
+	if (dv500_uart_boot()) {
+		/* Leave the UART console ready for a RAM FIT, without recovery. */
+		env_set("bootdelay", "-1");
+		env_set("bootcmd", NULL);
+		env_set("bootlimit", NULL);
+		env_set("verify", "yes");
+		/* Bound both FDT and initrd relocation to the first 128 MiB. */
+		env_set("bootm_size", "0x08000000");
+		return env_set("bootargs", "console=" OPENIPC_CONSOLE
+#ifdef CONFIG_SIP_K585K5
+			       " mem=" OPENIPC_OSMEM " osmem=" OPENIPC_OSMEM " mmz_allocator=ot"
+#endif
+			       " clk_ignore_unused rdinit=/init panic=0");
+	}
+
 	/* before the scan: a split image clears it, so bootm checks its CRC */
 	env_set("verify", "n");
 	openipc_helper();

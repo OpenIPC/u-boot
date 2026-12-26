@@ -79,3 +79,5 @@ CONFIG_MMC=y
 CONFIG_CMD_MMC=y
 CONFIG_MMC_SDHCI=y
 CONFIG_OF_BOARD_SETUP=y
+# The GSL data channel selects this volatile backend on UART only.
+CONFIG_ENV_IS_NOWHERE=y

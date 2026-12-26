@@ -173,33 +173,36 @@ hi3519dv500 dmebpro Hi3519DV500-DMEBPRO_4L_flyby_DDR4_2666M-2GB_16bitx2-A55_1G.b
 # hi3519dv500: SPI NAND boards (e.g. W25N04KV on the Taobao DMEBPRO kit).
 BOOTIMG_NAND_SOCS="hi3519dv500"
 
-# hi3519dv500 NAND: the secure loader reads U-Boot through the flash
-# controller's boot-mode window, which ends at 0x60000 (an image reaching past
-# it stops after "System startup" on a W25N04KV kit). So the image has to end
-# there, and the BL31 U-Boot hands the secure loader goes after it, in the
-# rest of the 768k boot partition: a header (magic "BL31", length, crc32,
-# reserved; little-endian) and bl31.bin. U-Boot reads it from there at boot
-# (board/vendor/hi3519dv500/bl31_handoff.c).
-append_bl31_nand() {
-    python3 - "$1" board/vendor/hi3519dv500/bl31.bin <<'EOF'
-import struct, sys, zlib
-img, bl31 = sys.argv[1], open(sys.argv[2], "rb").read()
-data = open(img, "rb").read()
-if len(data) > 0x60000:
-    sys.exit("%s is %d bytes, past the 0x60000 the secure loader reads" % (img, len(data)))
-hdr = struct.pack("<4I", 0x31334c42, len(bl31), zlib.crc32(bl31) & 0xffffffff, 0)
-open(img, "wb").write(data + b"\xff" * (0x60000 - len(data)) + hdr + bl31)
-EOF
+# The FMC boot space is 1 MiB (Hi3519DV500 data sheet 5.3.4). OpenIPC's
+# boot partition ends earlier, at the environment in openipc-hisilicon.h.
+finish_dv500_image() {
+    size=$(wc -c < "$1") || return 1
+    limit=$((0xc0000))
+    [ "$2" != nor ] || limit=$((0x80000))
+    if [ "$size" -gt "$limit" ]; then
+        echo "$1 is $size bytes, exceeds the $limit-byte boot partition" >&2
+        rm -f "$1"
+        return 1
+    fi
+    if [ "$2" != nor ]; then
+        # FMC V100 checks the empty-block mark on the last page (flash
+        # porting guide 2.6). Zero-pad outside the GSL payload so that
+        # nand write.trimffs programs that page too.
+        truncate -s %128K "$1" || return 1
+    fi
 }
 
 bootimg_rows() {
-    echo "${BOOTIMG_TABLE}" | awk -v soc="$1" '$1 == soc'
+    echo "${BOOTIMG_TABLE}" | awk -v soc="$1" -v model="$2" '$1 == soc && (!model || $2 == model)'
 }
 
+# A board build selects one DDR table ($3) and adds a config fragment ($4).
 build_bootimg() {
     soc=$1
     flash=${2:-nor}
-    rows=$(bootimg_rows ${soc})
+    board=$4
+    rows=$(bootimg_rows "$soc" "$3")
+    [ -n "$rows" ] || return 1
     arch=$(echo "${rows}" | awk 'NR == 1 {print $4}')
     cc=${CROSS_COMPILE}
     [ "${arch}" = arm64 ] && cc=${CROSS_COMPILE64:-aarch64-linux-gnu-}
@@ -214,6 +217,7 @@ build_bootimg() {
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
     { [ "${flash}" = nor ] || cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config; } && \
     cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
+    { [ -z "$board" ] || cat "openipc/${soc}_${board}.config" >> ${BOOT_BUILDDIR}/.config; } && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} CROSS_COMPILE=${cc} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} CROSS_COMPILE=${cc} ddr_training_clean </dev/null >/dev/null && \
@@ -254,6 +258,7 @@ build_bootimg() {
         fi
         out=u-boot-${soc}-${model}-${flash}.bin
         [ "${model}" = - ] && out=u-boot-${soc}-${flash}.bin
+        [ -n "$board" ] && out=u-boot-${soc}-$(echo "$board" | tr _ -).bin
         # The packer reports failures but still exits 0: check its output.
         rm -f ${packer}/image/oem/boot_image.bin
         cp ${BOOT_BUILDDIR}/u-boot-${soc}.bin ${packer}/input/u-boot-original.bin && \
@@ -261,8 +266,8 @@ build_bootimg() {
         (cd ${packer}/oem && python3 oem_quick_build.py >/dev/null) && \
         test -f ${packer}/image/oem/boot_image.bin && \
         mv ${packer}/image/oem/boot_image.bin output/${out} || return 1
-        if [ "${soc}" = hi3519dv500 ] && [ "${flash}" = nand ]; then
-            append_bl31_nand output/${out} || return 1
+        if [ "${soc}" = hi3519dv500 ]; then
+            finish_dv500_image "output/$out" "$flash" || return 1
         fi
     done
     st=$?
@@ -435,6 +440,8 @@ build_soc() {
         return 0
     fi
     case "${soc}" in
+        hi3519dv500-sip-k585k5)
+            build_bootimg hi3519dv500 nand dmeb sip_k585k5 ;;
         hi3516cv500|hi3516dv300|hi3516av300)
             build_v500 ${soc} ;;
         hi3516cv200)

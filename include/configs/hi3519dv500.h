@@ -25,8 +25,12 @@
 
 #define PHYS_SDRAM_1			0x40000000
 #define PHYS_SDRAM_1_SIZE		0x20000000
-/* RAM detection probe size (DDR up to 2GB) */
+/* Limit the RAM size probe to the 1 GiB reported by the K585K5 GSL. */
+#ifdef CONFIG_SIP_K585K5
+#define OPENIPC_RAM_MAX_SIZE	SZ_1G
+#else
 #define OPENIPC_RAM_MAX_SIZE	0x80000000
+#endif
 
 #define CONFIG_SYS_SDRAM_BASE		PHYS_SDRAM_1
 
@@ -376,8 +380,24 @@ func(DHCP, dhcp, na)
 #define OPENIPC_ROOTADDR_ULTIMATE	0x3c0000
 #define OPENIPC_MTDPARTS "512k(boot),256k(env),2048k(kernel),5120k(rootfs),7168k@0xc0000(firmware),-(rootfs_data)"
 #define OPENIPC_BASEADDR	0x42000000
+#ifdef CONFIG_SIP_K585K5
+/* The stock kernel gets 384 MiB of the 1 GiB DDR. DV500 hisi_mem parses
+ * osmem separately from Linux's mem. Expand the same saved value for both.
+ */
+#define OPENIPC_OSMEM		"384M"
+#define OPENIPC_MEMARGS_TAIL	" osmem=\\${osmem}"
+#else
 #define OPENIPC_OSMEM		"128M"
+#endif
 
 #include "openipc-hisilicon.h"
+
+#ifdef CONFIG_SIP_K585K5
+/* Keep the OpenIPC boot and recovery scripts. Extend the NAND defaults from
+ * openipc-hisilicon.h with the stock RMII selection for set_mdio_intf().
+ */
+#undef CONFIG_EXTRA_ENV_SETTINGS
+#define CONFIG_EXTRA_ENV_SETTINGS "mdio_intf=rmii\0" OPENIPC_EXTRA_ENV_SETTINGS
+#endif
 
 #endif /* __HI3519DV500_H */
