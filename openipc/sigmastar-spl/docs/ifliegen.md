@@ -12,31 +12,54 @@ Vendor images: openipl-vendor/ifliegen, 56 distinct. Reference IPL a51d92fe (NOR
 | 01 05 | QFN88 | DDR3-2133 128 MB |
 | 09 0A 0D 0E | QFN128 | DDR3-2133 128 MB |
 
+SSC385 and SSC387 are QFN88 with DDR2, SSC385D is QFN88 with DDR3.
 Others halt, as at the vendor. The per-part files only lack the other package's tables; the values are the same.
-**Our ssc034a and ssc034b builds are byte for byte the same, no SOC_CONFIG_<part> is needed.**
+**Our ssc034a, ssc034b, ssc385, ssc385d and ssc387 builds are byte for byte the same, no SOC_CONFIG_<part> is needed.**
 
 ## Boot chain
-Boot ROM -> IPL (SRAM) -> TF-A 0x23FE0000 (secure monitor) -> IPL_CUST 0x22400000 or U-Boot 0x23E00000 in the
+Boot ROM -> IPL (SRAM) -> TF-A or our monitor in the last 128 KiB of the DRAM (secure monitor) -> IPL_CUST 0x22400000 or U-Boot 0x23E00000 in the
 **non-secure world, SVC**.
 
-NOR: IPL 0 (slot 0xC000), flash record 0xC000, partitions 0xD000, chip list 0xE000, IPL_CUST 0x16000, TF_A 0x1D000, UBOOT
+NOR: IPL 0 (slot 0xC000), flash record 0xC000, partitions 0xD000, chip list 0xE000, IPL_CUST 0x16000, TF_A 0x1D000 (vendor), UBOOT
 0x24000, ENV 0x40000. NAND blocks: CIS 0, IPL 1, IPL_CUST 2, TF_A 3, UBOOT 4-5.
 
-### TF-A, and why we load it
-ifliegen-tf-a.bin: uImage, load = entry = 0x23FE0000, not compressed, 25504 bytes, TF-A 2.5 SP_MIN, uses 128 KB.
-Arguments r0 = next stage, r1 = 0, r2 = 1, r3 = 0. It
-- sets CNTFRQ (6 MHz), makes the GIC-400's interrupts (0x16001000, 0x16002000) non-secure, gives the coprocessors
-  to the normal world and enters the next stage there;
-- parks the second core (1020.13-16) and stays for PSCI: CPU_ON, CPU_OFF, SUSPEND, SYSTEM_SUSPEND (copies code to SRAM,
-  writes the "SIG_STR" block our RESUME finds), RESET, POWER_OFF; one more SMC reads and writes the fuses.
-The kernel's device tree has `enable-method = "psci"`, `method = "smc"`: without TF-A there is no second core, no reboot by
-PSCI and no suspend. **So the default loads the TF_A partition and hands U-Boot's entry over to it, and U-Boot and the kernel
-we ship need no change.** Without the partition (or with a bad one) U-Boot is entered in the secure world with "Linux will have
-no PSCI"; with signing on that is an error instead. `TFA=0` leaves TF-A out.
-TF-A prints through the UART's DMA FIFO (1107.17) and **waits for ever if the UART is not in that mode**: we leave it on.
-From source: upstream has SP_MIN, GICv2 and PSCI, but no port for this chip. One needs platform_def, the GIC addresses, the
-CPU_ON mailbox 1020.13-16, a console, the fuse SMC, suspend, and PIE. The SDK archives have no TF-A source. infinity7's bl31.c
-is AArch64 and ends in an SMC of its own: no use here.
+### The secure monitor: ours, and the vendor's TF-A
+The kernel's device tree has `enable-method = "psci"`, `method = "smc"`, so something has to stay in the secure world. Linux leaves
+it only the last 128 KiB: 0x23FE0000 with 64 MB, 0x27FE0000 with 128 MB. We work the address out from the DRAM size.
+
+**The default is ours, src/soc/ifliegen/psci.S, monitor.c, otp.c and sleep.c**, 5.3 KB, copied out of the IPL; a TF_A partition is not needed or read. It
+- sets CNTFRQ (6 MHz), makes the GIC-400's interrupts (0x16001000, 0x16002000) non-secure with priority 0x80, sets the CPU
+  interface to 0x1E9 (no bypass), gives the coprocessors to the normal world, clears the SRAM and opens it (11FE.21 bit 0;
+  11FE.20 bit 0 too on a part with 101F.30 bit 9), and enters the next stage there: all as TF-A leaves it;
+- releases the second core from the boot ROM (address 1020.14 low, .13 high, 1020.16 = 0xBEEF) into its own wait loop;
+- answers every call TF-A does, with the same values: PSCI 1.1 (VERSION, CPU_SUSPEND, CPU_OFF, CPU_ON, AFFINITY_INFO, SYSTEM_OFF,
+  SYSTEM_RESET, FEATURES, SYSTEM_SUSPEND), SMCCC 1.2 with the SoC ID, the UIDs, counts and revisions, and the fuse service. The rest,
+  and all 64-bit numbers (0xC...), is NOT_SUPPORTED.
+
+SYSTEM_SUSPEND (the other core has to be off) writes back the caches, leaves "SIG_STR", the address to come back to and 5A5A55AA at
+the start of the DRAM and copies sleep.c to the SRAM. That stops the DRAM's clients, takes the CRC the kernel may have asked for
+(`suspend_crc=`), puts the DRAM into self-refresh, turns its PHY and PLL off and writes 0A5A, then 0A58 to 103E.09 (103E.35 if 101E.48
+bits 3-4 are 1). **That is a pin: the board has to cut the power on it and restore it on the alarm.** Without that the chip stands
+still until a power cycle, with the vendor's too. The kernel's RTC driver has left CBA0 in 0034.42, by which the loader (RESUME) knows
+to wake the DRAM and jump back. The RTC keeps that mark when the camera loses power asleep, the DRAM keeps nothing: the vendor's
+loader then stands still at "nothing to resume" until the next power cycle. Ours clears the mark, resets the chip and starts normally.
+1004.00 counts the steps, A001 to A005.
+
+CPU_SUSPEND to standby is a WFI. To power-down it is one too, a core has no switch, but ours then starts the core at the address it was
+given; the vendor's never comes back. SYSTEM_OFF stops the core that called and cuts no power, as at the vendor.
+
+Fuse service, SMC 82000300: r1 = 1 write, 2 read; r2 = field << 24 | byte; r3 = value, in place in the byte for a field of a few bits;
+r4 = physical address for the answer: u16 status, u16 length, the bytes. r0 comes back as it was. Fields may have others that lock them
+for writing and reading (half the lock's bits set are enough). 0B9-36C left the factory with a pattern and can be written once, byte by
+byte; elsewhere bits can only be added. 101F.0F = A5 lifts both. Status 0, FF01 no such field, FF02 beyond its end, FF03 not allowed,
+FF05 locked, already written or not taken. **It burns fuses for whoever may make an SMC**, that is the kernel.
+The secure world's MMU stays off, so all of the monitor's memory is uncached and needs no upkeep.
+
+`TFA=1` loads the vendor's from the TF_A partition: ifliegen-tf-a.bin, uImage, not compressed, 25504 bytes, TF-A 2.5 SP_MIN,
+position independent, arguments r0 = next stage, r1 = 0, r2 = 1, r3 = 0. The vendor's IPL takes its address from the uImage header (load = entry). Without
+the partition (or with a bad one) U-Boot is entered in the secure world with "Linux will have no PSCI"; with signing on that is an
+error instead. TF-A prints through the UART's DMA FIFO (1107.17) and **waits for ever if the UART is not in that mode**: we leave
+it on. The SDK archives have no source for it.
 
 ## Hardware notes
 - Delays: CNTPCT at 6 MHz. The SRAM is **not** given away: no image and no trace touches bank 1121.
@@ -62,16 +85,18 @@ is AArch64 and ends in an SMC of its own: no use here.
 - OpenIPC's SSC034B image has a placeholder flash record (ID eeee00). The vendor finds the chip in the list and rewrites the
   record at the first boot. We take it from the list each time; FLASH_TABLE_UPDATE=1 writes it.
 
-## Options of this family (all off but TFA)
+## Options of this family (all off but RESUME)
 | option | what | bytes, alone |
 |---|---|---|
-| - | NOR, TF-A | 17408 of 49152 |
-| NAND=1, SD=1, EMMC=1, USB=1 | shared stores, picked by the straps; all four 29296 | 21952, 20960, 19072, 20352 |
-| RESUME=1 | back to a kernel TF-A has suspended | 18384 |
-| FAST_BOOT=1, 2, 3 | Linux; RTOS; Linux + RTOS on the second core | 19616, 19536, 20128 |
-| AB_SLOTS=1 (with FLASH_TABLE_UPDATE=1) | counts the A/B slots in ENV, ENV1; NOR only | 19664 |
-| TZ_OPEN=1 | opens the bus for an OP-TEE, below | 17728 |
-| DDR_SET=1 | DDR values of the dual-OS and UART builds | 17408 |
+| - | NOR, our monitor | 23424 of 49152 |
+| TFA=1 | the vendor's TF-A instead of our monitor | 18800 |
+| NAND=1, SD=1, EMMC=1, USB=1 | shared stores, picked by the straps; all four 35360 | 27936, 26960, 25072, 26400 |
+| RESUME=0 | does not go back to a suspended kernel; the default is 1 | 22432 |
+| FAST_BOOT=1, 2, 3 | Linux; RTOS; Linux + RTOS on the second core | 25616, 25552, 26128 |
+| AB_SLOTS=1 (with FLASH_TABLE_UPDATE=1) | counts the A/B slots in ENV, ENV1; NOR only | 25664 |
+| TZ_OPEN=1 | opens the bus for an OP-TEE, below | 23744 |
+| DDR_SET=1 | DDR values of the dual-OS and UART builds | 23424 |
+| DDR_MODE_AGAIN=1 | package 04 sets the DRAM's modes a second time, as the SDK's builds do; loaders on SSC385 cameras do not | 23600 |
 
 ## What the other builds do
 **A/B** (90bf875a NOR, 9b62772b NAND). A step in the IPL reads both environments (0x1000 bytes: CRC, serial, data; U-Boot's
@@ -137,6 +162,9 @@ addresses. Own ones: flash clock without tables 2f20 (done), XZ 3bac 4640 (share
 - A second BIST failure stops; an unknown strap says so. Limits on polls.
 - PSS with RSA-4096: the vendor's loop never ends, ours works.
 - RESUME does not do lightning's CRC of the DRAM.
+- Monitor: no messages on the console; a power-down CPU_SUSPEND comes back; a core that was just stopped can be started at once.
+  Fuse writes end at the end of the field (the vendor's go up to four bytes beyond it) and at the first refused byte; the answer has to
+  be at an even address in the DRAM below the monitor, else nothing is done.
 - AB_SLOTS starts U-Boot where the vendor halts (no slot left), and leaves a flash without a valid environment alone: the
   vendor writes one with only the slot variables, which hides U-Boot's default environment. Four slots work; the vendor's buffer
   is too short for them: it reads the fourth as 0, saves that and crashed in our run.
@@ -145,7 +173,7 @@ addresses. Own ones: flash clock without tables 2f20 (done), XZ 3bac 4640 (share
 ## Files that shadow shared ones, and what to merge
 | file | why | merge |
 |---|---|---|
-| console.c | TF-A needs the UART's FIFO mode | FIFO mode as a macro in the shared one; generic timer as ifado |
+| console.c | TF-A needs the UART's FIFO mode; in it the UART's LSR never says empty on a real SSC385, only 1107.1C counts | FIFO mode as a macro in the shared one; generic timer as ifado |
 | auth.c | ifado's but for the key type fuse and the RSA memory map | those as macros in ifado's (SOC_KEY_FUSE, SOC_KEY_RSA4096, SOC_RSA_OUT/SIG/KEY/EXP) |
 | nor.c | includes ifado's, adds nor_write() for AB_SLOTS | a public erase and program |
 | emmc.c | includes the shared one with AUTH_SIG 0 when not signed | the gap per family |
@@ -153,7 +181,16 @@ addresses. Own ones: flash clock without tables 2f20 (done), XZ 3bac 4640 (share
 | soc.h: UBOOT_MAX | U-Boot may only grow to TF-A | `#ifndef` in load.h |
 From ifado by vpath, unchanged: nor.c, uimage.c, cust.c, start.S. From infinity6c: fastboot.c (included), lz4.c.
 
-## Checks (none on silicon)
+## On silicon
+
+One SSC385 camera (package 04, 64 MiB, SPI NOR) starts with it from a whole-flash image: DRAM start and memory
+test, NOR read, the monitor, U-Boot, OpenIPC's Linux. The second core also came up later, from the running system.
+Not run on silicon: the other packages, SPI NAND, SD, suspend, the fuse service.
+
+Do not write to the DMA's FIFO (1107.17) for debugging once U-Boot has left DMA mode: a build whose second core did
+that hung where Linux opens its console, and the same build without it starts.
+
+## Checks (in an emulator)
 - ifliegen_builds.py: every vendor build with a step table against ours with the matching options, 8 packages, random fuses,
   reset values, DRAM sizes and BIST failures; register writes in order and delays. 1840 runs, 784058 events, 471 halts on both sides,
   152 double BIST failures, 0 mismatches. Known differences are taken out only where they are as described in the tool: second
@@ -162,13 +199,18 @@ From ifado by vpath, unchanged: nor.c, uimage.c, cust.c, start.S. From infinity6
 - ifliegen_auth.py: 80 signed or encrypted boots, damaged and unsigned TF-A too, 0 differ. The engine models are ours.
 - ifliegen_slots.py: 39 environments byte for byte as the vendor's A/B build, 4 of our own.
 - ifliegen_systems.py (QEMU): a small program in place of U-Boot, Linux and RTOS prints registers, world, tags and PSCI's
-  answers and starts the second core. All 8 packages the same as the vendor's chain; so is FAST_BOOT=1.
+  answers and starts the second core. All 8 packages the same as the vendor's chain with our monitor and with TFA=1; so is FAST_BOOT=1.
 - ifliegen_stores.py: NAND 4, SD 6 in QEMU, eMMC 8 in Unicorn (QEMU has none), damaged and missing parts included.
+- ifliegen_monitor.py (Unicorn): 1909 fuse calls with random fuses and locks, 576 ways to sleep; register accesses, delays and answers
+  as the vendor's TF-A.
+- ifliegen_calls.py (QEMU): 284 answers of the monitor, the same as the vendor's.
+- Linux 4.9.84 with our monitor (QEMU): two CPUs, 20 times CPU 1 off and on, half of them under load, reboot; `echo mem >
+  /sys/power/state` and back through the loader, both cores up. **The power cut was a reset by hand there**: QEMU has neither the pin
+  nor self-refresh, the CRC or the fuses.
 - ifliegen_handoff.py (QEMU): all 8 packages, registers at U-Boot's entry: only the listed ones differ. `--boot`: U-Boot's
   prompt answers `bdinfo` on all 8, also with `--no-tfa` and with IPL_CUST (`--chain`). SPI NAND to the prompt on ssc034a.
 - Mutations caught: synthesizer, DDR delay, fuse field, resume delay, slot tie.
-- Not covered: a kernel (none for the chip here; the program above stands in), USB beyond the store's own checks, RESUME in the full
-  chain, a real RTOS or OP-TEE, silicon.
+- Not covered: USB beyond the store's own checks, a real RTOS or OP-TEE.
 - Shared eMMC driver, found by its own check: host register 0x37 is 0 at the vendor and left alone by ours, 16 of 16 runs.
 - **A chain test with one part's image is not enough**: CHAIN_CUST failed on SSC034B only, since share() passed on the placeholder
   flash record; the 34A image has a real one.

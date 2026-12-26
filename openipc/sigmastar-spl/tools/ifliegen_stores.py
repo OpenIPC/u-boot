@@ -143,7 +143,7 @@ def main():
     nor, nand = (open(x, 'rb').read() for x in (a.nor, a.nand))
     nor = nor.ljust(0x1000000, b'\xff')
     bc.setup(nor, a.out)
-    images = {n: build(a.out, n, n.upper() + '=1') for n in ('nand', 'sd', 'emmc')}
+    images = {n: build(a.out, n, 'TFA=1 %s=1' % n.upper()) for n in ('nand', 'sd', 'emmc')}
     jobs = [(n, raw_nand(d), None, up, no, say) for n, d, up, no, say in nand_cases(nand, images['nand'][0])]
     jobs += [(n, *x) for n, *x in sd_cases(nor, images['sd'][0])]
     jobs = [j for j in jobs if re.search(a.k, j[0])]

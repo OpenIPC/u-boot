@@ -47,8 +47,12 @@ got both forms:
 | old form, 20336 bytes | read back: complete, at offset 0 | the mask ROM prints `E:CDSPI HDR ERR`, nothing else |
 | new form: 0x10-0x1F free, code from 0x20, `_LPI`, filled up to 29488 bytes | the same board | starts from NOR at power-on and after a reboot from Linux, up to Linux |
 
-So the mask ROM of ifado checks the form. **Not known**: which of the three changes it needs, and whether the other five
-dies check the same; their vendor IPLs have the same form, so they get the same change. No other die has run one.
+So the mask ROM of ifado checks the form. **Not known**: which of the three changes it needs.
+
+A camera with an SSC385 (ifliegen, 64 MiB DDR2, 16 MiB NOR) prints `TAIL ERR` and stops without the trailer. With `_LPI`
+it starts, up to Linux, from an image of 23824 bytes that still had code at 0x10-0x1F: that part its mask ROM does not
+check. The form with the code from 0x20 has not run on it yet. The other four dies have run neither; their vendor IPLs
+have the same form, so they get the same change.
 
 - `IPL_LEAST` fills ours with zeros up to the size of the smallest vendor IPL of the die. On ifado that also puts the
   flash tables right behind it, at the next 4 KiB, as in the cameras.

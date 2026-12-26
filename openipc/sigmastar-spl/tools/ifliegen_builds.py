@@ -11,6 +11,8 @@ differences are taken out of one side only where they are as described, and coun
   urdma  the dual-system build does not use the UART's DMA for its console
   size   the older DDR value set does not write the DRAM size to 1659.0D
   pads   the SD and eMMC builds leave the SPI flash controller alone
+  drain  before the suspended kernel, 2 ms for the last of our console to leave the UART
+  restart  without a suspended kernel in the DRAM the vendor's stands still, ours resets the chip
 """
 import argparse
 import glob
@@ -47,8 +49,11 @@ EMULATORS = b'ifliegen_fpga', b'ifliegen_pz1'
 PADS_AT = 1
 REGION_CHECK = b'Region Mismatch'
 NO_RESUME = b"don't support resume!"
+MODES_AGAIN = bytes.fromhex('42f22e')
 DEAD = ('fail', 'fail')
+DRAIN = 'D', 0, 0, 24000
 FAIL_MARK = ('W', 1, reg(0x000E, 0x2E), 0x79)
+POR, WDT_CLEAR, FLASH_RESET = reg(0x0006, 0x01), reg(0x0030, 0x02), reg(0x003F, 0x1D)
 MARK_AT = IMI + 0x3E000
 
 
@@ -109,6 +114,15 @@ def without(ev, regs):
     return ev[:at[0]] + ev[at[0] + len(regs):] if len(at) == 1 else ev
 
 
+def restart(ev):
+    """Where the reset at the end starts, None if it is not one."""
+    for flash in ([], [FLASH_RESET] * 3):
+        want = [0, POR, WDT_CLEAR, *flash, 0, FAIL_MARK[2], 0]
+        if [x[2] for x in ev[-len(want):]] == want and ev[-len(want)] == DRAIN and ev[-2] == FAIL_MARK:
+            return len(ev) - len(want)
+    return None
+
+
 def one(job):
     vendor, ours, sym, package, kw, labels, resume, old = job
     at = vendor.find(DELAY)
@@ -132,6 +146,9 @@ def one(job):
     if SAME[0] not in labels.values() and SAME[1] not in labels.values():
         known.add('pads')
         eo = without(eo, PADS)
+    if resume and eo[-1:] == [DRAIN]:
+        known.add('drain')
+        del eo[-1]
     if kw.get('bist') == DEAD:
         # openipl stops where the vendor goes on with DRAM that does not work
         cut = next((i for i, x in enumerate(ev) if x == FAIL_MARK), -1)
@@ -139,6 +156,11 @@ def one(job):
         return package, len(eo), known, 'dead' if good else 'second BIST failure: %d of %d, %s' % (
             len(eo), cut, o.err)
     halted = v.err == o.err == 'halt'
+    if resume and halted:
+        if restart(eo) is None:
+            return package, len(eo), known, 'no reset: %s' % ' | '.join(map(name, eo[-9:]))
+        known.add('restart')
+        del eo[restart(eo):]
     bad = next((i for i, (a, b) in enumerate(zip(ev, eo)) if a != b), None)
     if bad is None and len(ev) != len(eo):
         bad = min(len(ev), len(eo))
@@ -231,11 +253,14 @@ def main():
                 print('%s halt: the build does not look for disabled parts' % build)
                 continue
             tz = 'tz_ipl_init_setup' in labels.values()
-            opt = ('DDR_SET=1 ' * old + 'TZ_OPEN=1 ' * tz + {'plain': '', 'halt': 'DISABLED_HALT=1', 'resume': 'RESUME=1'}[kind]).strip()
+            again = not old and vendor.count(MODES_AGAIN) > 1
+            opt = ('DDR_SET=1 ' * old + 'DDR_MODE_AGAIN=1 ' * again +
+                   'TZ_OPEN=1 ' * tz + 'RESUME=0 ' * (NO_RESUME in vendor) +
+                   'DISABLED_HALT=1' * (kind == 'halt')).strip()
             if opt not in built:
                 out = '%s/%s' % (a.out, (opt or 'plain').replace(' ', '-'))
                 subprocess.run(['make', '--no-print-directory', 'SOC=ifliegen', 'OUT=' + out,
-                                'CONFIG=' + opt], check=True, stdout=subprocess.DEVNULL)
+                                'CONFIG=TFA=1 ' + opt], check=True, stdout=subprocess.DEVNULL)
                 built[opt] = open(out + '/ipl.bin', 'rb').read(), symbols(out + '/ipl.elf')
             ours, sym = built[opt]
             jobs = [(vendor, ours, sym, b, kw, labels, MARK_AT if kind == 'resume' else None, old)

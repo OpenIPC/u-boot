@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""tools/handoff.py for ifliegen: 0xC000 bytes for the IPL; the flash tables and TF-A stay.
+"""tools/handoff.py for ifliegen: 0xC000 bytes for the IPL; the flash tables stay.
 
 ifliegen_handoff.py NOR.bin build/ipl.bin --qemu QEMU [--machine ssc034a[,bond=0x..]] [--port N]
                     [--boot SECONDS] [--chain] [--no-tfa]
 
 --boot runs openipl's image that long and wants U-Boot's prompt to answer a command.
 --chain keeps IPL_CUST in flash, for an image built with CHAIN_CUST=1.
---no-tfa erases TF-A: U-Boot is then entered in the secure world.
+--no-tfa erases TF-A: a TFA=1 build then enters U-Boot in the secure world, the default is the same.
 """
 import argparse
 import lzma
@@ -25,8 +25,14 @@ EXPECTED = {'100d.60', '100d.61', '100d.62', '100d.75', '100d.76', '1004.00',
             '1107.17'} | {'1002.%02x' % n for n in (2, *range(4, 0x11))}
 # IPL_CUST's receive ring, for its serial upgrade only
 EXPECTED |= {'1107.%02x' % n for n in (0, 2, 8, 9, 0xA, 0xD)}
+# where the second core goes, in the vendor's TF-A and in ours
+EXPECTED |= {'1020.14'}
 # the last command, where the vendor has written the record of a listed chip to the flash
 EXPECTED |= {'100d.%02x' % n for n in (0, 1, 2, 0x78, 0x79)}
+
+
+# the monitor's own: ours has one vector table and no MMU
+MONITOR = {'MVBAR', 'SCR_S', 'SCTLR_EL1_S', 'VBAR_EL1_S'}
 
 
 def with_ipl(stock, ipl, chain, tfa):
@@ -68,13 +74,17 @@ def main():
         print('U-Boot in DRAM: vendor %s, ours %s' % (v[2] == uboot, o[2] == uboot))
         bad += 1
     for r in sorted(set(v[0]) | set(o[0])):
-        if v[0].get(r) != o[0].get(r):
+        if v[0].get(r) != o[0].get(r) and r not in MONITOR:
             print('cpu %s: vendor %s, ours %s' % (r, v[0].get(r), o[0].get(r)))
             bad += 1
     noted = set()
     for x in sorted({x & ~3 for x in set(v[1]) | set(o[1])}):
         pv, po = ([s[1].get(x + i) for i in range(4)] for s in (v, o))
         if pv == po:
+            continue
+        # the vendor writes 0 to registers of the interrupt controller that are 0 after a reset
+        if x >> 12 == 0x16001 and po == [None] * 4 and pv == [0] * 4:
+            noted.add(name(x))
             continue
         if name(x) in EXPECTED:
             noted.add(name(x))

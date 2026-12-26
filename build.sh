@@ -14,7 +14,9 @@ fi
 
 # SPL=open: beside each image the same one with openipc/sigmastar-spl in place
 # of the vendor's IPL and IPL_CUST, output/u-boot-<soc>-<nor|nand>-openspl.bin.
-# Ifado's images have no other
+# Ifado's images have no other. OPEN_ONLY's have that one image only, by the
+# usual name, with or without it.
+OPEN_ONLY="ssc385 ssc385d ssc387"
 OPEN_SPL=${SPL}
 unset SPL
 case "${OPEN_SPL}" in
@@ -198,6 +200,15 @@ build_ifado() {
         --out "output/u-boot-${soc}-nor.bin"
 }
 
+# The IPL by package, TF-A's address by the DDR's size
+ifliegen_part() {
+    case "$1" in
+        ssc034a) part=ssc034a tfa_load=0x27FE0000 ;;
+        ssc385d) part=ssc034b tfa_load=0x27FE0000 ;;
+        *) part=ssc034b tfa_load=0x23FE0000 ;;
+    esac
+}
+
 build_ifado_nand() {
     soc=$1
     builddir=${BOOT_SRCDIR}/output/build-${soc}-nand
@@ -223,7 +234,10 @@ build_ifado_nand() {
 # SigmaStar Ifliegen: IPL, TF-A's SP_MIN, IPL_CUST, then U-Boot
 build_ifliegen() {
     soc=$1
+    ifliegen_part "${soc}"
     builddir=${BOOT_SRCDIR}/output/build-${soc}-nor
+    image=output/u-boot-${soc}-nor.bin
+    open_only "${soc}" && image=${builddir}/vendor-spl.bin
     make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
 
     rm -rf "${builddir}"
@@ -232,19 +246,23 @@ build_ifliegen() {
     make ${make_opts} olddefconfig </dev/null >/dev/null && \
     make ${make_opts} </dev/null || return 1
 
-    python3 openipc/sigmastar-image.py --ipl openipc/ifliegen-${soc}-ipl.bin \
-        --ipl-cust openipc/ifliegen-${soc}-ipl-cust.bin \
+    python3 openipc/sigmastar-image.py --ipl openipc/ifliegen-${part}-ipl.bin \
+        --ipl-cust openipc/ifliegen-${part}-ipl-cust.bin \
         --ifliegen-tfa openipc/ifliegen-tf-a.bin \
+        --ifliegen-tfa-load ${tfa_load} \
         --ifliegen-nri openipc/ifliegen-flash.nri \
         --ifliegen-list openipc/ifliegen-flash-list.nri --tag IFLG \
         --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
-        --out "output/u-boot-${soc}-nor.bin"
+        --out "${image}"
 }
 
 # Ifliegen on SPI NAND: the CIS and both boot copies built from the SDK's
 build_ifliegen_nand() {
     soc=$1
+    ifliegen_part "${soc}"
     builddir=${BOOT_SRCDIR}/output/build-${soc}-nand
+    image=output/u-boot-${soc}-nand.bin
+    open_only "${soc}" && image=${builddir}/vendor-spl.bin
     make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
 
     rm -rf "${builddir}"
@@ -256,11 +274,12 @@ build_ifliegen_nand() {
     python3 openipc/sigmastar-image.py --ipl openipc/ifliegen-nand-ipl.bin \
         --ipl-cust openipc/ifliegen-nand-ipl-cust.bin \
         --ifliegen-tfa openipc/ifliegen-tf-a.bin \
+        --ifliegen-tfa-load ${tfa_load} \
         --ifliegen-sni openipc/ifliegen-nand-sni.bin \
         --ifliegen-sni-list openipc/ifliegen-nand-sni-list.bin \
         --sni-part 57 --tag IFLG \
         --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
-        --out "output/u-boot-${soc}-nand.bin"
+        --out "${image}"
 }
 
 build_iford_nand() {
@@ -279,6 +298,13 @@ build_iford_nand() {
         --iford-nand-boot openipc/iford-${soc}-nand-boot.bin --tag IFRD \
         --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
         --out "output/u-boot-${soc}-nand.bin"
+}
+
+open_only() {
+    case " ${OPEN_ONLY} " in
+        *" ${1%-nand} "*) return 0 ;;
+    esac
+    return 1
 }
 
 build_soc() {
@@ -306,13 +332,13 @@ build_soc() {
             build_iford "${soc}" ;;
         ssc375|ssc373)
             build_ifado "${soc}" ;;
-        ssc034a|ssc034b)
+        ssc034a|ssc034b|ssc385|ssc385d|ssc387)
             build_ifliegen "${soc}" ;;
         ssc029a-nand)
             build_iford_nand ssc029a ;;
         ssc375-nand|ssc373-nand)
             build_ifado_nand "${soc%-nand}" ;;
-        ssc034a-nand|ssc034b-nand)
+        ssc034a-nand|ssc034b-nand|ssc385-nand|ssc385d-nand|ssc387-nand)
             build_ifliegen_nand "${soc%-nand}" ;;
         ssd201-nand|ssd202d-nand|ssr621q-nand)
             build_nand "${soc%-nand}" infinity2m I2M \
@@ -333,30 +359,37 @@ build_soc() {
 }
 
 build_open_spl() {
-    [ "${OPEN_SPL}" = open ] || return 0
+    [ "${OPEN_SPL}" = open ] || open_only "$1" || return 0
     case "$1" in
         ssc375|ssc373|ssc375-nand|ssc373-nand) return 0 ;;
-        *-nand) image=output/u-boot-$1 config=NAND=1 ;;
-        *) image=output/u-boot-$1-nor config= ;;
+        *-nand) image=u-boot-$1 config=NAND=1 ;;
+        *) image=u-boot-$1-nor config= ;;
     esac
+    stock=output/${image}.bin
+    open=output/${image}-openspl.bin
+    if open_only "$1"; then
+        stock=output/build-${image#u-boot-}/vendor-spl.bin
+        open=output/${image}.bin
+    fi
     case "$1" in
         ssc333*|ssc335*|ssc337*) config="${config} SD=1" ;;
     esac
     make -C openipc/sigmastar-spl SOC="${1%-nand}" CONFIG="${config}" \
         OUT="${BOOT_SRCDIR}/output/build-$1-openspl" \
-        STOCK="${BOOT_SRCDIR}/${image}.bin" \
-        IMAGE="${BOOT_SRCDIR}/${image}-openspl.bin" replace
+        STOCK="${BOOT_SRCDIR}/${stock}" \
+        IMAGE="${BOOT_SRCDIR}/${open}" replace
 }
 
 NOR_SOCS="msc313e msc316dc msc316dm ssd201 ssd202d ssr621q ssc325 ssc325de
     ssc327de ssc333 ssc335 ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q
     ssc339g ssc377 ssc377d ssc377de ssc377qe ssc378de ssc378qe ssc029a ssc029b
-    ssc029c ssc375 ssc373 ssc034a ssc034b ssc359g"
+    ssc029c ssc375 ssc373 ssc034a ssc034b ssc385 ssc385d ssc387 ssc359g"
 NAND_SOCS="ssd201 ssd202d ssr621q ssc325 ssc325de ssc327de ssc333 ssc335
     ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q ssc339g ssc377 ssc377d
     ssc377de ssc377qe ssc378de ssc378qe"
 ALL_SOCS="${NOR_SOCS} $(for s in ${NAND_SOCS}; do echo "${s}-nand"; done)
-    ssc029a-nand ssc375-nand ssc373-nand ssc034a-nand ssc034b-nand"
+    ssc029a-nand ssc375-nand ssc373-nand ssc034a-nand ssc034b-nand
+    ssc385-nand ssc385d-nand ssc387-nand"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"

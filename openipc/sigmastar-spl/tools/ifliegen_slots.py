@@ -157,7 +157,7 @@ def main():
     p.add_argument('-v', action='store_true')
     a = p.parse_args()
     subprocess.run(['make', '--no-print-directory', '-C', ROOT, 'SOC=ssc034a', 'OUT=' + os.path.abspath(a.out),
-                    'CONFIG=' + OPTIONS], check=True, stdout=subprocess.DEVNULL)
+                    'CONFIG=TFA=1 ' + OPTIONS], check=True, stdout=subprocess.DEVNULL)
     args = open(a.nor, 'rb').read()[:0x50000], a.vendor, a.out + '/ipl'
     n = bad = wrote = 0
     with ProcessPoolExecutor(4, initializer=setup, initargs=args) as ex:
