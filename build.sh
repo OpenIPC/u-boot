@@ -193,13 +193,16 @@ finish_dv500_image() {
 }
 
 bootimg_rows() {
-    echo "${BOOTIMG_TABLE}" | awk -v soc="$1" '$1 == soc'
+    echo "${BOOTIMG_TABLE}" | awk -v soc="$1" -v model="$2" '$1 == soc && (!model || $2 == model)'
 }
 
+# A board build selects one DDR table ($3) and adds a config fragment ($4).
 build_bootimg() {
     soc=$1
     flash=${2:-nor}
-    rows=$(bootimg_rows ${soc})
+    board=$4
+    rows=$(bootimg_rows "$soc" "$3")
+    [ -n "$rows" ] || return 1
     arch=$(echo "${rows}" | awk 'NR == 1 {print $4}')
     cc=${CROSS_COMPILE}
     [ "${arch}" = arm64 ] && cc=${CROSS_COMPILE64:-aarch64-linux-gnu-}
@@ -214,6 +217,7 @@ build_bootimg() {
     cat ${BOOT_SRCDIR}/openipc/${soc}_config >> ${BOOT_BUILDDIR}/.config && \
     { [ "${flash}" = nor ] || cat ${BOOT_SRCDIR}/openipc/nand_config >> ${BOOT_BUILDDIR}/.config; } && \
     cat ${BOOT_SRCDIR}/openipc/common.config >> ${BOOT_BUILDDIR}/.config && \
+    { [ -z "$board" ] || cat "openipc/${soc}_${board}.config" >> ${BOOT_BUILDDIR}/.config; } && \
     echo "CONFIG_PRODUCT_SOC=\"${soc}\"" >> ${BOOT_BUILDDIR}/.config && \
     make ${MAKE_OPTS} CROSS_COMPILE=${cc} olddefconfig </dev/null >/dev/null && \
     make ${MAKE_OPTS} CROSS_COMPILE=${cc} ddr_training_clean </dev/null >/dev/null && \
@@ -254,6 +258,7 @@ build_bootimg() {
         fi
         out=u-boot-${soc}-${model}-${flash}.bin
         [ "${model}" = - ] && out=u-boot-${soc}-${flash}.bin
+        [ -n "$board" ] && out=u-boot-${soc}-$(echo "$board" | tr _ -).bin
         # The packer reports failures but still exits 0: check its output.
         rm -f ${packer}/image/oem/boot_image.bin
         cp ${BOOT_BUILDDIR}/u-boot-${soc}.bin ${packer}/input/u-boot-original.bin && \
@@ -435,6 +440,8 @@ build_soc() {
         return 0
     fi
     case "${soc}" in
+        hi3519dv500-sip-k585k5)
+            build_bootimg hi3519dv500 nand dmeb sip_k585k5 ;;
         hi3516cv500|hi3516dv300|hi3516av300)
             build_v500 ${soc} ;;
         hi3516cv200)

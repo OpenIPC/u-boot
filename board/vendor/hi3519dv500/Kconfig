@@ -1,5 +1,13 @@
 if TARGET_HI3519DV500_FAMILY
 
+config SIP_K585K5
+	bool "SMTSEC SIP-K585K5"
+	depends on TARGET_HI3519DV500
+	help
+	  Use the SIP-K585K5 camera's RMII interface and 1 GiB RAM limit.
+	  Give Linux 384 MiB and leave the rest for the media drivers.
+	  Build with the DMEB DDR table and the SPI NAND defaults.
+
 config SYS_BOARD
 	default "hi3519dv500"
 

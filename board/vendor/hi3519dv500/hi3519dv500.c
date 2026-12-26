@@ -406,6 +406,9 @@ int misc_init_r(void)
 		/* Bound both FDT and initrd relocation to the first 128 MiB. */
 		env_set("bootm_size", "0x08000000");
 		return env_set("bootargs", "console=" OPENIPC_CONSOLE
+#ifdef CONFIG_SIP_K585K5
+			       " mem=" OPENIPC_OSMEM " osmem=" OPENIPC_OSMEM " mmz_allocator=ot"
+#endif
 			       " clk_ignore_unused rdinit=/init panic=0");
 	}
 
