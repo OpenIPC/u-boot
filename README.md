@@ -335,8 +335,7 @@ Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
   IPL is at `0` and the table at `0xF000` (infinity6c: `0x9000`).
 - The infinity6, Iford, Ifliegen and Mercury6 images have **not run on silicon**, only
   under qemu, but for one Ifliegen: an SSC385 camera with 64 MiB has started from its NOR image. Ifado's NOR image has run on one board, an SSC375A with 64 MiB. CI boots every leg, NOR and NAND, on its own qemu-bench machine.
-  The NOR images of the SoCs openipc.org installs (`publish_targets`) are
-  published to OpenIPC/firmware `latest`; the SPI NAND ones only to this
+  Every NOR image is published to OpenIPC/firmware `latest`; the SPI NAND ones only to this
   repository's `sigmastar` release, since the `u-boot-*-nand.bin` on `latest`
   are OpenIPC/u-boot-sigmastar's, in the layout firmware's NAND packages use.
 - The SPI NAND images are openipc-hisilicon's layout, `768k(boot),256k(env),-(ubi)`:
@@ -675,8 +674,7 @@ gh workflow run build-<vendor>.yml -f release=true -f publish=true   # + OpenIPC
 ```
 
 `publish` needs a `FIRMWARE_RELEASE_TOKEN` secret. SigmaStar's publishes
-only its `publish_targets`: the NOR images of the SoCs openipc.org
-installs, by default.
+every NOR image, and no NAND ones.
 Axera's is commented out for now, so its images go only to this
 repository's `axera` release. Rockchip's has none yet (`rockchip`
 release). Held SoCs are never released.

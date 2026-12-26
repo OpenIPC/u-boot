@@ -24,35 +24,14 @@ on:
         type: boolean
         default: false
       publish:
-        description: Publish the targets below to OpenIPC/firmware latest and report them to openipc.org
+        description: Publish every NOR image to OpenIPC/firmware latest and report to openipc.org
         type: boolean
         default: false
-      # The NOR images of the SoCs openipc.org installs, each booted under
-      # OpenIPC/qemu-bench on its own machine. The SigmaStar ones with
-      # firmware's current packages: the split image from 0x50000 to login,
-      # the split install written by this U-Boot, the fixed slots, and a
-      # camera on the vendor U-Boot moved to this one with its overlay kept.
-      # The infinity3 ones (msc313e, msc316dc, msc316dm) on the fixed slots
-      # only, with local builds of firmware's boards for them: their 3.18
-      # kernel cannot split firmware.bin, and firmware published none for
-      # them before OpenIPC/firmware#2969. The SSR621Q NVR (infinity2m) with
-      # its split firmware.bin from 0x50000 to login, on the ssr621q
-      # machine at the real chip's bond 0x1B (OpenIPC/u-boot#212 gives it
-      # the IPL that sets that bond's DDR up). Not NAND: the
-      # u-boot-*-nand.bin on `latest` are OpenIPC/u-boot-sigmastar's, in the
-      # vendor layout that firmware's NAND packages are built for.
-      publish_targets:
-        description: Targets to publish (space-separated matrix soc names, NOR only)
-        type: string
-        default: >-
-          msc313e msc316dc msc316dm ssc325 ssc333 ssc335 ssc335de ssc337
-          ssc337de ssc30kd ssc30kq ssc338q ssc377 ssc377d ssc377de ssc377qe
-          ssc378de ssc378qe ssr621q
 
 # The shape of build-hisilicon.yml:
 #   build (matrix, every SoC) -> qemu (prep) -> qemu_smoke (hard gate) ->
 #   release (own, `release` input) + publish (OpenIPC/firmware latest +
-#   openipc.org report, `publish` input, only the `publish_targets`).
+#   openipc.org report, `publish` input, every NOR image).
 # build.sh takes SoCs as arguments; the matrix calls it with one SoC per leg.
 
 # One run per pull request: a new push to it cancels the run it replaces,
@@ -453,7 +432,7 @@ jobs:
               gh release delete-asset sigmastar "$n" -y -R "$GITHUB_REPOSITORY"
           done
 
-  # Publish the named targets' images to the OpenIPC/firmware `latest`
+  # Publish every NOR image to the OpenIPC/firmware `latest`
   # release and tell openipc.org what was uploaded. openipc.org builds its
   # full-flash downloads from those binaries and refuses any whose size and
   # sha256 differ from its record, so a report must describe exactly the
@@ -480,22 +459,15 @@ jobs:
           path: artifacts
           pattern: u-boot-*
 
-      # Each matrix leg uploads its image as artifact u-boot-<soc>, so the
-      # artifact directory names the target. A NAND leg's name has a dash and
-      # is refused, and a named target with no artifact stops the publish
-      # before anything is uploaded.
-      - name: Select the targets to publish
-        env:
-          TARGETS: ${{ inputs.publish_targets }}
+      # Not NAND: the u-boot-*-nand.bin on `latest` are
+      # OpenIPC/u-boot-sigmastar's, in the vendor layout that firmware's
+      # NAND packages are built for.
+      - name: Collect the NOR images to publish
         run: |
           set -eu
           mkdir published
-          [ -n "${TARGETS//[[:space:]]/}" ] || { echo "::error::publish_targets is empty" >&2; exit 1; }
-          for t in $TARGETS; do
-            case "$t" in *[!a-z0-9]*) echo "::error::$t is not a NOR target name" >&2; exit 1 ;; esac
-            [ -d "artifacts/u-boot-$t" ] || { echo "::error::no artifact for $t" >&2; exit 1; }
-            find "artifacts/u-boot-$t" -type f -name 'u-boot-*-nor.bin' -exec cp {} published/ \;
-          done
+          find artifacts -type f -name 'u-boot-*-nor.bin' -exec cp {} published/ \;
+          [ -n "$(ls published)" ] || { echo "::error::no images to publish" >&2; exit 1; }
           ls -l published
 
       - name: Upload to OpenIPC/firmware latest release
