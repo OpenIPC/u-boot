@@ -200,12 +200,12 @@ jobs:
 
       # openspl-<soc>: the same image with openipc/sigmastar-spl for the first
       # stage, for testers. The release job takes it, publish does not.
-      - name: Mark a revision without the open first stage
+      - name: Mark a build without a second image
         run: |
           [ -d openipc/sigmastar-spl ] ||
             echo "not in this revision" > output/openspl-none.txt
           case '${{ matrix.soc }}' in
-            ssc373*|ssc375*)
+            ssc373*|ssc375*|ssc385*|ssc387*)
               ls output/u-boot-${{ matrix.soc }}*-openspl.bin 2>/dev/null ||
                 echo "u-boot-${{ matrix.soc }} itself has it" > output/openspl-none.txt ;;
           esac
