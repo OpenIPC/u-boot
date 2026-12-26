@@ -344,9 +344,7 @@ their wall clock queued, not building.
   infinity6c IPL's own "env bad CRC" is not U-Boot's).
 - **Release and publish:**
   - `release` uploads to the `sigmastar` tag.
-  - `publish` uploads the NOR images of `publish_targets` (a dispatch
-    input; its default lists the SoCs openipc.org installs: infinity3,
-    the infinity6 dies, and `ssr621q`) to `latest`, shares the
+  - `publish` uploads every NOR image to `latest`, shares the
     `publish-firmware-latest` concurrency group and reports a
     `uboot-sigmastar-…` build id. Not NAND: the `u-boot-*-nand.bin` in
     `latest` are OpenIPC/u-boot-sigmastar's vendor layout, which
