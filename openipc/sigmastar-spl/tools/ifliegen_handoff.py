@@ -27,6 +27,8 @@ EXPECTED = {'100d.60', '100d.61', '100d.62', '100d.75', '100d.76', '1004.00',
 EXPECTED |= {'1107.%02x' % n for n in (0, 2, 8, 9, 0xA, 0xD)}
 # where the second core goes, in the vendor's TF-A and in ours
 EXPECTED |= {'1020.14'}
+# started for 10 s, the vendor's loaders leave it alone
+WATCHDOG = {'0030.00': 1, '0030.04': 0x0E00, '0030.05': 0x0727, '0030.09': 0}
 # the last command, where the vendor has written the record of a listed chip to the flash
 EXPECTED |= {'100d.%02x' % n for n in (0, 1, 2, 0x78, 0x79)}
 
@@ -41,6 +43,14 @@ def with_ipl(stock, ipl, chain, tfa):
     cust = stock[CUST:TFA] if chain else b'\xff' * (TFA - CUST)
     return ipl.ljust(IPL, b'\xff') + stock[IPL:CUST] + cust + \
         (stock[TFA:UBOOT] if tfa else b'\xff' * (UBOOT - TFA)) + stock[UBOOT:]
+
+
+def watchdog(wrote):
+    words = {}
+    for x in wrote:
+        if not x & 1 and wrote.get(x + 1) is not None and name(x & ~3) in WATCHDOG and not x & 2:
+            words[name(x)] = wrote[x] | wrote[x + 1] << 8
+    return words == WATCHDOG
 
 
 def main():
@@ -78,6 +88,9 @@ def main():
             print('cpu %s: vendor %s, ours %s' % (r, v[0].get(r), o[0].get(r)))
             bad += 1
     noted = set()
+    if not watchdog(o[1]):
+        print('the watchdog is not started')
+        bad += 1
     for x in sorted({x & ~3 for x in set(v[1]) | set(o[1])}):
         pv, po = ([s[1].get(x + i) for i in range(4)] for s in (v, o))
         if pv == po:
@@ -86,7 +99,7 @@ def main():
         if x >> 12 == 0x16001 and po == [None] * 4 and pv == [0] * 4:
             noted.add(name(x))
             continue
-        if name(x) in EXPECTED:
+        if name(x) in EXPECTED or name(x) in WATCHDOG:
             noted.add(name(x))
             continue
         print('%s: vendor %s, ours %s' % (name(x), pv, po))

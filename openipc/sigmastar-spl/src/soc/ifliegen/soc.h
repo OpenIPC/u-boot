@@ -50,6 +50,7 @@ unsigned int auth_sig_len(void);
 #define PM_SLEEP	0x000E
 #define PM_SAR		0x0014
 #define WDT		0x0030
+#define WDT_HZ		12000000u
 #define PM_POR		REG(0x0006, 0x01)
 #define WDT_CLEAR		REG(WDT, 0x02)
 #define CHIP_REVISION		REG(0x001E, 0x67)

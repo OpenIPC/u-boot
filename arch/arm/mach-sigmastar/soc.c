@@ -45,8 +45,8 @@ unsigned long notrace timer_read_counter(void)
 void ss_watchdog_stop(void)
 {
 	writew(0, SS_WDT_CLR);
-	writew(0, SS_WDT_MAX_H);
 	writew(0, SS_WDT_MAX_L);
+	writew(0, SS_WDT_MAX_H);
 }
 
 void reset_cpu(void)
@@ -113,24 +113,40 @@ ulong board_get_usable_ram_top(ulong total_size)
 #ifdef CONFIG_SS_IFLIEGEN
 /*
  * Before the console: UART0 out of the URDMA's DMA mode, as the SDK's
- * hal_uart_config() takes it, once the IPL's last bytes have left.
+ * hal_uart_config() takes it, once the IPL's last bytes have left. The UART
+ * ignores its line control register while it receives, so it is reset and
+ * hears nothing until ss_uart_rx_on().
  */
 int board_early_init_f(void)
 {
 	int spins = 1000000;
 
-	if (!(readw(SS_URDMA_CTRL) & SS_URDMA_DMA_MODE))
-		return 0;
-	while (!(readw(SS_URDMA_TXFIFO_STS) & SS_URDMA_TXFIFO_EMPTY) && --spins)
+	if (readw(SS_URDMA_CTRL) & SS_URDMA_DMA_MODE) {
+		while (!(readw(SS_URDMA_TXFIFO_STS) & SS_URDMA_TXFIFO_EMPTY) &&
+		       --spins)
+			;
+		clrbits_le16(SS_URDMA_CTRL,
+			     SS_URDMA_TX_DMA_EN | SS_URDMA_RX_DMA_EN);
+		spins = 1000000;
+		while ((readw(SS_URDMA_CTRL) &
+			(SS_URDMA_TX_BUSY | SS_URDMA_RX_BUSY)) && --spins)
+			;
+		clrbits_le16(SS_URDMA_CTRL, SS_URDMA_DMA_MODE);
+	}
+	clrbits_le16(SS_UART0_RX_ON, SS_UART0_RX_ON_BIT);
+	clrbits_8(SS_UART0_SRR, SS_UART0_SRR_RUN);
+	setbits_8(SS_UART0_SRR, SS_UART0_SRR_RUN);
+	writeb(0, SS_UART0_IER);
+	setbits_8(SS_UART0_MCR, SS_UART0_MCR_LOOP);
+	spins = 100000;
+	while ((readb(SS_UART0_USR) & SS_UART0_USR_BUSY) && --spins)
 		;
-	clrbits_le16(SS_URDMA_CTRL, SS_URDMA_TX_DMA_EN | SS_URDMA_RX_DMA_EN);
-	spins = 1000000;
-	while ((readw(SS_URDMA_CTRL) & (SS_URDMA_TX_BUSY | SS_URDMA_RX_BUSY)) &&
-	       --spins)
-		;
-	clrbits_le16(SS_URDMA_CTRL, SS_URDMA_DMA_MODE);
-	setbits_le16(SS_UART0_RX_ON, SS_UART0_RX_ON_BIT);
 	return 0;
+}
+
+void ss_uart_rx_on(void)
+{
+	setbits_le16(SS_UART0_RX_ON, SS_UART0_RX_ON_BIT);
 }
 #endif
 

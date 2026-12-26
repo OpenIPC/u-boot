@@ -27,6 +27,11 @@
 #define CFG_RESUME	1
 #endif
 
+/* seconds until a U-Boot that does not stop the watchdog is started again, 0 for none */
+#ifndef CFG_BOOT_WATCHDOG
+#define CFG_BOOT_WATCHDOG	(CFG_CHAIN_CUST ? 0 : 10)
+#endif
+
 /* open the bus to the normal world, for an OP-TEE that sets it up again */
 #ifndef CFG_TZ_OPEN
 #define CFG_TZ_OPEN	0
