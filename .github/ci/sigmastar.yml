@@ -15,15 +15,15 @@ build:
     - { soc: ssc373, files: "output/u-boot-ssc373-nor.bin" }
     - { soc: ssc034a, files: "output/u-boot-ssc034a-nor.bin" }
     - { soc: ssc034b, files: "output/u-boot-ssc034b-nor.bin" }
-    - { soc: ssc385, files: "output/u-boot-ssc385-nor.bin", open_only: true }
-    - { soc: ssc385d, files: "output/u-boot-ssc385d-nor.bin", open_only: true }
-    - { soc: ssc387, files: "output/u-boot-ssc387-nor.bin", open_only: true }
+    - { soc: ssc385, files: "output/u-boot-ssc385-nor.bin" }
+    - { soc: ssc385d, files: "output/u-boot-ssc385d-nor.bin" }
+    - { soc: ssc387, files: "output/u-boot-ssc387-nor.bin" }
     - { soc: ssc359g, files: "output/u-boot-ssc359g-nor.bin" }
     - { soc: ssc034a-nand, files: "output/u-boot-ssc034a-nand.bin" }
     - { soc: ssc034b-nand, files: "output/u-boot-ssc034b-nand.bin" }
-    - { soc: ssc385-nand, files: "output/u-boot-ssc385-nand.bin", open_only: true }
-    - { soc: ssc385d-nand, files: "output/u-boot-ssc385d-nand.bin", open_only: true }
-    - { soc: ssc387-nand, files: "output/u-boot-ssc387-nand.bin", open_only: true }
+    - { soc: ssc385-nand, files: "output/u-boot-ssc385-nand.bin" }
+    - { soc: ssc385d-nand, files: "output/u-boot-ssc385d-nand.bin" }
+    - { soc: ssc387-nand, files: "output/u-boot-ssc387-nand.bin" }
     - { soc: ssc30kd-nand, files: "output/u-boot-ssc30kd-nand.bin" }
     - { soc: ssc30kd, files: "output/u-boot-ssc30kd-nor.bin" }
     - { soc: ssc30kq-nand, files: "output/u-boot-ssc30kq-nand.bin" }
