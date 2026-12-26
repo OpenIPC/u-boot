@@ -107,6 +107,18 @@ void leave_marks(void)
 		w16(REG(0x1018, 0x1F), 0x9D);
 }
 
+/* until U-Boot runs, which stops it */
+static void watchdog_start(void)
+{
+	uint32_t n = CFG_BOOT_WATCHDOG * WDT_HZ;
+
+	w16(REG(WDT, 0x00), 1);
+	rmw16(REG(WDT, 0x09), 0xFF00, 0);
+	w16(REG(WDT, 0x05), n >> 16);
+	w16(REG(WDT, 0x04), n);
+	w16(REG(WDT, 0x00), 1);
+}
+
 /* the last code: the monitor enters its first argument as the normal world */
 static void __attribute__((noreturn)) next_stage(void)
 {
@@ -384,5 +396,7 @@ const char *soc_load(uint32_t dram_size, uint32_t *entry)
 #endif
 	why = monitor_prepare(from, *entry);
 	*entry = (uint32_t)next_stage;
+	if (!why && CFG_BOOT_WATCHDOG)
+		watchdog_start();
 	return why;
 }
