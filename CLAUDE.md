@@ -325,8 +325,9 @@ not Iford's MCM write at bank `0x1132`), with:
 - SP_MIN stays in the DDR's last 128 KiB as the kernel's PSCI, `0x23FE0000`
   at 64 MiB and `0x27FE0000` at 128 MiB (`--ifliegen-tfa-load`): the binary is
   position independent, and `LX_MEM` leaves it only that. The open first stage
-  puts its own PSCI there (`src/soc/ifliegen/psci.S`: second core, reset; no
-  suspend) and its images have no TF-A. U-Boot keeps to the first 48 MiB, as the SDK's (`CONFIG_SGS_RAM_SIZE`), or the kernel hangs at its
+  puts its own monitor there (`psci.S`, `monitor.c`, `otp.c`, `sleep.c` in
+  `src/soc/ifliegen`: second core, reset, suspend to RAM and the fuse service,
+  which can burn fuses) and its images have no TF-A. U-Boot keeps to the first 48 MiB, as the SDK's (`CONFIG_SGS_RAM_SIZE`), or the kernel hangs at its
   first PSCI call. DDR is probed (no size register known), up to 128 MiB.
 - `memlx`/`memsz`: the SDK's set_config, `0x7FE0000`/`0x5000000` at 128 MiB,
   `0x3FE0000`/`0x2000000` at 64 MiB. Machine 5120 (MACH_TYPE_IFACKEL, its
