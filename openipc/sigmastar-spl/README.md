@@ -3,8 +3,10 @@
 An open first-stage loader for MStar and SigmaStar camera SoCs, in C. It takes the place of
 the vendor's `IPL` and `IPL_CUST`: clocks, DRAM set-up and training, then U-Boot from flash.
 
-**On silicon two parts have run it**: the SSC335DE from an SD card, DDR3 at 1866, up to U-Boot's
-prompt, and the SSC385 from SPI NOR, DDR2 at 1333, up to Linux on both cores. Every other part is
+**On silicon three boards have run it**: an SSC335DE, started from an SD card, DDR3 at 1866, up
+to U-Boot's prompt; a camera with an SSC375A (ifado, package strap 18), 64 MiB DDR2 at 1333,
+started from SPI NOR at power-on and after a reboot from Linux, up to Linux; and a camera with an
+SSC385, DDR2 at 1333, from SPI NOR up to Linux on both cores. Every other part is
 compared with the vendor's loaders in emulation only.
 
 ## Build
@@ -25,7 +27,7 @@ compared with the vendor's loaders in emulation only.
 | infinity6e | SSC30KD, SSC30KQ, SSC338Q, SSC339G | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC | 15232 / 40960 |
 | infinity6c | SSC377, SSC377D, SSC377DE, SSC377QE, SSC378DE, SSC378QE | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 18400 / 36864 |
 | mercury6 | SSC359G, SSM613D, SSM613Q, SSM616D, SSM616Q, SSM633Q, SSM650G, mercury6-ddr1866 | DDR3 | NOR, SPI NAND, SD, eMMC | 16912 / 32768 |
-| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR | 16272 / 32768 |
+| ifado | SSC373, SSC375, SSC375D | DDR2, DDR3 | NOR, SPI NAND, SD | 16592 / 32768 |
 | iford | SSC029A, SSC029B, SSC029C, iford-lpddr4x | DDR3, DDR4, LPDDR4X | NOR, SPI NAND, SD, eMMC, USB | 19472 / 57344 |
 | ifliegen | SSC034A, SSC034B | DDR2, DDR3 | NOR, SPI NAND, SD, eMMC, USB | 17808 / 49152 |
 | infinity7 | infinity7-lpddr4 | DDR4, LPDDR4 | eMMC | 17744 / - |
@@ -49,7 +51,9 @@ the chip tells the DRAM:
 
 `SPL=open ./build.sh ssc338q` in U-Boot's top directory writes the usual image and, as
 `output/u-boot-ssc338q-nor-openspl.bin`, the same one with openipl for the vendor's stages.
-ssc385, ssc385d and ssc387 have openipl only: one image, `output/u-boot-<soc>-<nor|nand>.bin`.
+**ssc373, ssc375, ssc385, ssc385d and ssc387 have openipl only**: one image,
+`output/u-boot-<soc>-<nor|nand>.bin`, and no `-openspl` file. For ssc373 and ssc375 there is no
+vendor loader in the tree either.
 
 `make image` leaves `build/<soc>/boot.bin` for NOR: openipl, and U-Boot as an xz uImage where
 the family's layout has it. With `UBOOT_DIR` U-Boot is built out of tree from a clean tree that
@@ -94,8 +98,13 @@ first. With a card in, these builds look there before the flash on every start.
 flash with the vendor's firmware before you start U-Boot with it connected.
 
 The file has to be the `-nor-openspl` one: the ordinary images have the vendor's loader, which on
-these parts cannot read a card, and in the NAND ones the loader is not at the beginning. On the
-other families SD is an option here, `SD=1`, that is off in the images, and nobody has tried
+these parts cannot read a card, and in the NAND ones the loader is not at the beginning.
+
+ssc373 and ssc375 images have `SD=1` too, but look at the flash first and take U-Boot from the card
+only when the flash has none that is good: `UBOOT`, or `u-boot-<soc>-nor.bin` renamed to `IPL`.
+With no card either they wait for it on the serial port. Their mask ROM
+knows a card as a source (`docs/ifado.md`), nobody has tried it. On the
+other families SD is an option, `SD=1`, that is off in the images, and nobody has tried
 renaming the file there; on infinity3 it cannot work, as the image has the loader at `0x4000`.
 
 **USB:** renaming a file does not help there, a USB stick is not known to start any of these
@@ -136,7 +145,8 @@ A signed build ends in the key for the next stage: `make CONFIG=AUTH=1 KEY=modul
 
 When the boot source is the serial port, or tabs arrive in the first 100 ms where the family
 looks for them, U-Boot's uImage is read from the console UART as raw bytes, 115200 8N1, with no
-protocol. With `CHAIN_CUST` an `IPL_CUST` image is taken as well.
+protocol. infinity3, infinity6b0 and ifado also wait for that when no U-Boot was found: send eight
+tabs, wait for "Booting from serial", send the uImage. With `CHAIN_CUST` an `IPL_CUST` image is taken as well.
 
 ## Source
 
@@ -159,12 +169,13 @@ Registers are bank.index as in the SDK: address = 0x1F000000 + bank * 0x200 + in
 ## Checks
 
     pip install unicorn
-    python3 tools/check_all.py --vendor VENDOR --uboot ../.. --qemu QEMU
+    python3 tools/check_all.py --uboot ../.. --qemu QEMU [--vendor VENDOR]
 
 runs everything on fresh builds, or with `-k REGEX` a part of it:
 
 - **builds**: every register write and delay, in order, against each vendor build, with random
   fuses, reset values, DRAM sizes and data eyes. Register reads are not compared.
+- **headers**: `mkipl.py`'s table of forms against every vendor IPL, and our images.
 - **boot, auth, slots, stores, systems**: from reset to the next stage in Unicorn or QEMU, with
   flash chips, signatures and broken images.
 - **hand-off**: both chains stopped at U-Boot's first instruction in qemu-bench; CPU registers,
@@ -196,7 +207,8 @@ More, by family, in `docs`.
 
 - infinity3: SPI NAND and parallel NAND. The formats are in `docs/infinity3.md`; there was no
   image to test with.
-- ifado: anything but NOR. No vendor build for it was found.
+- ifado: eMMC and USB. No vendor loader for SPI NAND or SD was found either: those two follow the vendor's U-Boot
+  drivers, and the SPI NAND layout is iford's.
 - mercury6: an eMMC on the second controller.
 - iford: the hypervisor, PM RTOS and TF-A variants.
 - ibopper, ifackel, jaguar1, souffle, infinity6f, mercury6p: the SDKs name them, but hold no
@@ -205,9 +217,9 @@ More, by family, in `docs`.
 ## Image header
 
 `IPL_` at 4, size at 8, at 0x0C a checksum of the bytes from 0x10: the sum of the 32-bit words
-on infinity3, 2m, 6, 6b0 and 6e, CRC-16/MODBUS and a mark on the others. With mark 4 (all of those but
-mercury6) the last word, inside size and checksum, is `_LPI`; without it the boot ROM prints
-`TAIL ERR` and stops, which QEMU does not model. `tools/mkipl.py` writes it.
+on infinity3, 2m, 6, 6b0 and 6e, CRC-16/MODBUS and a version on the others. With version 4 bytes 0x10-0x1F
+are free and the image ends in `_LPI`. `tools/mkipl.py` writes it and stops the build if the form is not
+the one of the die's vendor IPLs: `docs/header.md`.
 
 ## Origin
 

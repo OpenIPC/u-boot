@@ -103,10 +103,11 @@ we have no infinity3 NAND image or dump. Not started.
 | mercury6 | 16/17 | 101e.50=0 0017.7a=0 000e.35=8 | connected, 54/86/104/108 |
 | infinity6c | 16/17 | as NOR, + 0017.67=4000 | as NOR |
 | ifliegen (port connects the store) | 100d/100e | 100e.47 bit0=0, 100d.03 bit0=0, 1007.1a=1 1007.34=1 1015.2c=and FEEE or 0101, 100c.48 bit0=0, 100e.0a bit0=0, 100e.66=30 100e.67=8000 | 1038.32 field C00, 1016.2a=0 (54) or 4, then bit 4 |
+| ifado (no vendor loader; from the vendor's U-Boot) | 16/17 | none: soc_flash_clocks writes 0017.40 bit4=0 1007.1a=1 1007.34=1 0017.67=4000 | as NOR |
 | iford | 100d/100e | 1007.1a=1 1007.34=1 1015.2c=0 100c.48=0 100e.0a bit0=0 100e.66=18 100e.67=8000 | 1039.00=9999 .01=15 .36=0 .32=1 .33=0 .34=0 .35=2 .37=0; 1038.32=c, 1015.2a=4 then bit 4 |
 iford then tries read phases 1039.31=0,1,.. (1039.39=0, clock 1015.2a to 0|10 and back to 4|10 around each) and reads 64
 bytes of its SNIF at each. Its soc_nand_clock can do that with nand_page_read(); the store needs nothing more.
-ifliegen and iford need SOC_NAND_PARTS NAND_PARTS_SNIF. The vendor's record is not in IMI there but passed on by "SHMEM".
+ifliegen, iford and ifado need SOC_NAND_PARTS NAND_PARTS_SNIF. The vendor's record is not in IMI there but passed on by "SHMEM".
 100e.67: bit 15 lets the controller end a chip select by time, 0x4000 is off. Written by infinity6c (4000), iford (8000) and
 ifliegen (8000, 4000 around a DMA); never by infinity2m, 6, 6b0, 6e, mercury6. 1002.1a/1b likewise: SOC_NAND_LONG_DMA.
 0017.7d: 0800 two-byte address, 1000 dummy. The SDK's infinity2m, infinity6 and at places 6b0 use 3800 but 1800 for pages

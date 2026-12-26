@@ -16,12 +16,18 @@ _start:
 	.ascii	"IPL_"
 	.word	0
 	.word	0
+#ifdef SOC_IPL_HEADER
+	.space	16
+#endif
 #if CFG_EFUSE_SERVICE && !defined(SOC_SMC_SERVICE)
 	.balign	SOC_SERVICE_ALIGN
 	push	{r0-r12, lr}
 	blx	otp_service
 	pop	{r0-r12, lr}
 	mov	pc, lr
+#elif defined(SOC_IPL_HEADER) && SOC_IPL_HEADER == 0x30
+	mov	pc, lr
+	.space	12
 #endif
 reset:
 #ifdef SOC_CPU_MODE

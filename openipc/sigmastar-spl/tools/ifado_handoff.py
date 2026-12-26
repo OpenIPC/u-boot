@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/handoff.py for ifado: 0x8000 bytes for the IPL, the flash tables behind it stay.
+"""tools/handoff.py for ifado: the flash tables behind the vendor's IPL stay.
 
 ifado_handoff.py NOR.bin build/ipl.bin --qemu QEMU [--machine ssc375[,bond=0x..]] [--port N]
                  [--boot SECONDS] [--chain]
@@ -8,6 +8,7 @@ ifado_handoff.py NOR.bin build/ipl.bin --qemu QEMU [--machine ssc375[,bond=0x..]
 --chain keeps IPL_CUST in flash, for an image built with CHAIN_CUST=1.
 """
 import argparse
+import hashlib
 import lzma
 import os
 import subprocess
@@ -19,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from handoff import name, run  # noqa: E402
 
-IPL, CUST, UBOOT = 0x8000, 0x10000, 0x20000
+IPL, UBOOT = 0x8000, 0x20000
 FLASH = 0x1000000
 MMU_CACHE = 0x5
 ASK, ANSWER = b'bdinfo', 'relocaddr'
@@ -27,13 +28,18 @@ ASK, ANSWER = b'bdinfo', 'relocaddr'
 EXPECTED = {'0016.60', '0016.61', '0016.6b', '0016.78', '0016.79', '1002.06', '1002.07'}
 # BDMA registers of the fill and search modes: the vendor writes zeros
 ZEROED = {'1002.%02x' % n for n in range(0x0A, 0x11)}
+# by the vendor IPL: its watchdog, its audio analog, the end of its memory test, without 3 MB spared
+MORE = {'1d3e027b': {'0030.00', '0030.04', '0030.05', '1012.72', '1012.73', '1034.00', '1034.01',
+                     '1034.03'}}
 
 
 def with_ipl(stock, ipl, chain):
     if len(ipl) > IPL:
         sys.exit('the IPL has 0x8000 bytes')
-    cust = stock[CUST:UBOOT] if chain else b'\xff' * (UBOOT - CUST)
-    return ipl.ljust(IPL, b'\xff') + stock[IPL:CUST] + cust + stock[UBOOT:]
+    cis = int.from_bytes(stock[8:10], 'little') + 0xFFF & ~0xFFF
+    cust = next(x for x in range(cis, UBOOT, 0x1000) if stock[x + 4:x + 8] in (b'IPLC', b'IPLN'))
+    kept = stock[cust:UBOOT] if chain else b'\xff' * (UBOOT - cust)
+    return ipl.ljust(cis, b'\xff') + stock[cis:cust] + kept + stock[UBOOT:]
 
 
 def boot(qemu, machine, nor, seconds):
@@ -96,11 +102,13 @@ def main():
             print('cpu %s: vendor %s, ours %s' % (r, v[0].get(r), o[0].get(r)))
             bad += 1
     noted = set()
+    ipl = stock[:int.from_bytes(stock[8:10], 'little')]
+    expected = EXPECTED | MORE.get(hashlib.md5(ipl).hexdigest()[:8], set())
     for x in sorted({x & ~3 for x in set(v[1]) | set(o[1])}):
         pv, po = ([s[1].get(x + i) for i in range(4)] for s in (v, o))
         if pv == po:
             continue
-        if name(x) in EXPECTED or name(x) in ZEROED and not any(filter(None, pv + po)):
+        if name(x) in expected or name(x) in ZEROED and not any(filter(None, pv + po)):
             noted.add(name(x))
             continue
         print('%s: vendor %s, ours %s' % (name(x), pv, po))

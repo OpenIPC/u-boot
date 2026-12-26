@@ -1,3 +1,4 @@
+IPL_LEAST := 21808
 STORAGE := NAND SD EMMC USB
 SOC_OBJS := init.o soc.o ddr.o resume.o flash.o tz.o
 OBJS += cpu.o start.o nor.o parts_cis.o auth_pss.o

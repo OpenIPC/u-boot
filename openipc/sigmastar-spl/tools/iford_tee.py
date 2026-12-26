@@ -35,7 +35,6 @@ def flash(nor, cust, tee):
         r[:6] = b'OPTEE\0'
         struct.pack_into('<II', r, 20, AT, 0x80000)
         return recs + [r]
-    f.PNI = bc.PNI
     n = f.parts(nor.ljust(0x1000000, b'\xff'), add)
     n[bc.IPL_ROOM + 0xA000:0x1F000] = cust.ljust(0x7000, b'\xff')
     n[AT:AT + len(tee)] = tee

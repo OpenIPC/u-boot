@@ -117,7 +117,7 @@ def build(name, f, tmp):
          '-DCFG_POST_CODES=0', '-I' + HERE + '/src/include', '-I' + HERE + '/src/store', '-I' + d,
          '-nostdlib', '-static', '-no-pie', '-Wl,--gc-sections,--build-id=none,--no-warn-rwx-segments',
          '-Wl,-T,' + HERE + '/src/cpu/ipl.ld',
-         '-Wl,--defsym=TRAILER_ROOM=0,--defsym=IPL_LIMIT=0xA000,--defsym=VAR_LIMIT=0x20000,--defsym=STACK_TOP=0x24000',
+         '-Wl,--defsym=TRAILER_ROOM=0,--defsym=IPL_LEAST=0,--defsym=IPL_LIMIT=0xA000,--defsym=VAR_LIMIT=0x20000,--defsym=STACK_TOP=0x24000',
          '-u', 'stub', '-o', d + '/t.elf'] + src)
     subprocess.check_call([cc + 'objcopy', '-O', 'binary', d + '/t.elf', d + '/t.bin'])
     with open(d + '/t.bin', 'rb') as x:

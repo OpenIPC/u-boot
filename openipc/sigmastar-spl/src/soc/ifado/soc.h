@@ -3,6 +3,7 @@
 #define SOC_H
 
 #define SOC_NAME	"ifado"
+#define SOC_IPL_HEADER	0x20
 #define SOC_CPU_MODE	0x13
 
 /* 6 MHz generic timer; the PIU timer 0030.10 is not started by this loader */
@@ -30,6 +31,9 @@ unsigned int auth_sig_len(void);
 #define SOC_NOR_UBOOT	0x20000
 #define SOC_NOR_CUST	0x10000
 #define SOC_CUST_ADDR	0x22400000u
+
+#define SOC_NAND_PARTS		NAND_PARTS_SNIF
+#define SOC_NAND_SOFT_CS	1
 
 #define PMPOR		0x0006
 #define PM_SLEEP	0x000E

@@ -11,6 +11,7 @@ obj-y	+= cpu.o cp15.o
 obj-y	+= syslib.o
 
 obj-$(CONFIG_SYS_ARM_MPU) += mpu_v7r.o
+obj-$(CONFIG_$(SPL_)SYS_DCACHE_BOOTM) += dcache_bootm.o
 
 ifneq ($(CONFIG_SPL_BUILD),y)
 obj-$(CONFIG_EFI_LOADER) += sctlr.o

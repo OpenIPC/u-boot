@@ -12,7 +12,7 @@ SECTIONS
 	}
 	__monitor_load = LOADADDR(.monitor);
 	__image_end = __monitor_load + SIZEOF(.monitor);
-	. = __image_end + TRAILER_ROOM + (DEFINED(gpio_room) ? gpio_room : 0);
+	. = MAX(__image_end, 0xA0000000 + IPL_LEAST) + TRAILER_ROOM + (DEFINED(gpio_room) ? gpio_room : 0);
 	.bss : ALIGN(4) { __bss_start = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; }
 	__stack_top = 0xA0000000 + STACK_TOP;
 	ASSERT(__monitor_end <= 0x20000400 + MONITOR_ROOM, "the monitor is too big")

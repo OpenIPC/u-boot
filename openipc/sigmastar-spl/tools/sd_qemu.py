@@ -26,6 +26,7 @@ MACHINES = {
     'infinity6e': (['ssc338q'], (0,)),
     'infinity6c': (['ssc377'], (0,)),
     'iford': (['ssc029a'], (0,)),
+    'ifado': (['ssc375', 'ssc373'], (0,)),
     'ifliegen': (['ssc034a'], (0,)),
     'mercury6': (['ssc359g'], (0,)),
 }

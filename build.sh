@@ -14,7 +14,8 @@ fi
 
 # SPL=open: beside each image the same one with openipc/sigmastar-spl in place
 # of the vendor's IPL and IPL_CUST, output/u-boot-<soc>-<nor|nand>-openspl.bin.
-# OPEN_ONLY's have that one image only, by the usual name, with or without it.
+# Ifado's images have no other. OPEN_ONLY's have that one image only, by the
+# usual name, with or without it.
 OPEN_ONLY="ssc385 ssc385d ssc387"
 OPEN_SPL=${SPL}
 unset SPL
@@ -176,21 +177,25 @@ build_iford() {
         --out "output/u-boot-${soc}-nor.bin"
 }
 
-# SigmaStar Ifado: Dahua's NOR boot chain, U-Boot in place of its own
+# SigmaStar Ifado: openipc/sigmastar-spl is the first stage. It tries a card,
+# then the serial line, when the flash has no U-Boot
 build_ifado() {
     soc=$1
     builddir=${BOOT_SRCDIR}/output/build-${soc}-nor
+    spldir=${BOOT_SRCDIR}/output/build-${soc}-nor-spl
     make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
 
-    rm -rf "${builddir}"
+    rm -rf "${builddir}" "${spldir}" "output/u-boot-${soc}-nor-openspl.bin"
     mkconfig "${builddir}" openipc/openipc_config openipc/ifado_config \
         openipc/${soc}_config && \
     make ${make_opts} olddefconfig </dev/null >/dev/null && \
-    make ${make_opts} </dev/null || return 1
+    make ${make_opts} </dev/null && \
+    make -C openipc/sigmastar-spl SOC="${soc}" CONFIG=SD=1 OUT="${spldir}" && \
+    python3 openipc/sigmastar-flash-table.py openipc/ifado-nor-flash.txt \
+        "${spldir}/flash.bin" || return 1
 
-    python3 openipc/sigmastar-image.py --ipl openipc/ifado-ipl.bin \
-        --ipl-cust openipc/ifado-ipl-cust.bin \
-        --ifado-cis openipc/ifado-cis.bin --tag IFDO \
+    python3 openipc/sigmastar-image.py --ipl "${spldir}/ipl.bin" \
+        --ifado-flash "${spldir}/flash.bin" --tag IFDO \
         --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
         --out "output/u-boot-${soc}-nor.bin"
 }
@@ -202,6 +207,28 @@ ifliegen_part() {
         ssc385d) part=ssc034b tfa_load=0x27FE0000 ;;
         *) part=ssc034b tfa_load=0x23FE0000 ;;
     esac
+}
+
+build_ifado_nand() {
+    soc=$1
+    builddir=${BOOT_SRCDIR}/output/build-${soc}-nand
+    spldir=${BOOT_SRCDIR}/output/build-${soc}-nand-spl
+    make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
+
+    rm -rf "${builddir}" "${spldir}"
+    mkconfig "${builddir}" openipc/openipc_config openipc/ifado_config \
+        openipc/${soc}_config openipc/nand_config && \
+    make ${make_opts} olddefconfig </dev/null >/dev/null && \
+    make ${make_opts} </dev/null && \
+    make -C openipc/sigmastar-spl SOC="${soc}" CONFIG="NAND=1 SD=1" \
+        OUT="${spldir}" && \
+    python3 openipc/sigmastar-flash-table.py openipc/ifado-nand-flash.txt \
+        "${spldir}/flash.bin" || return 1
+
+    python3 openipc/sigmastar-image.py --ipl "${spldir}/ipl.bin" \
+        --ifado-nand-flash "${spldir}/flash.bin" --tag IFDO \
+        --uboot "${builddir}/u-boot.bin" --soc "${soc}" \
+        --out "output/u-boot-${soc}-nand.bin"
 }
 
 # SigmaStar Ifliegen: IPL, TF-A's SP_MIN, IPL_CUST, then U-Boot
@@ -309,6 +336,8 @@ build_soc() {
             build_ifliegen "${soc}" ;;
         ssc029a-nand)
             build_iford_nand ssc029a ;;
+        ssc375-nand|ssc373-nand)
+            build_ifado_nand "${soc%-nand}" ;;
         ssc034a-nand|ssc034b-nand|ssc385-nand|ssc385d-nand|ssc387-nand)
             build_ifliegen_nand "${soc%-nand}" ;;
         ssd201-nand|ssd202d-nand|ssr621q-nand)
@@ -332,6 +361,7 @@ build_soc() {
 build_open_spl() {
     [ "${OPEN_SPL}" = open ] || open_only "$1" || return 0
     case "$1" in
+        ssc375|ssc373|ssc375-nand|ssc373-nand) return 0 ;;
         *-nand) image=u-boot-$1 config=NAND=1 ;;
         *) image=u-boot-$1-nor config= ;;
     esac
@@ -358,8 +388,8 @@ NAND_SOCS="ssd201 ssd202d ssr621q ssc325 ssc325de ssc327de ssc333 ssc335
     ssc335de ssc337 ssc337de ssc30kd ssc30kq ssc338q ssc339g ssc377 ssc377d
     ssc377de ssc377qe ssc378de ssc378qe"
 ALL_SOCS="${NOR_SOCS} $(for s in ${NAND_SOCS}; do echo "${s}-nand"; done)
-    ssc029a-nand ssc034a-nand ssc034b-nand ssc385-nand ssc385d-nand
-    ssc387-nand"
+    ssc029a-nand ssc375-nand ssc373-nand ssc034a-nand ssc034b-nand
+    ssc385-nand ssc385d-nand ssc387-nand"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"

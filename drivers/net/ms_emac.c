@@ -73,6 +73,12 @@
 #define CFG_SPD			BIT(0)
 #define CFG_FD			BIT(1)
 #define CFG_MDC_HCLK_32		(2 << 10)
+#define CFG_MDC_HCLK_64		(3 << 10)
+#ifdef CONFIG_SS_IFADO
+#define CFG_MDC			CFG_MDC_HCLK_64
+#else
+#define CFG_MDC			CFG_MDC_HCLK_32
+#endif
 /* SR */
 #define SR_IDLE			BIT(2)
 /* TSR */
@@ -210,6 +216,10 @@ static const struct {
 	{ SS_BANK_CLKGEN0,  0x84, 0x00 },	/* CLK_EMAC_AHB 123 MHz */
 	{ SS_BANK_SCGPCTRL, SCGP_EMAC_RX, 0x00 },	/* from the PHY */
 	{ SS_BANK_SCGPCTRL, SCGP_EMAC_TX, 0x00 },	/* from the PHY */
+#ifdef CONFIG_SS_IFADO
+	{ SS_BANK_SCGPCTRL, SCGP_EMAC_RX + 1, 0x01 },
+	{ SS_BANK_SCGPCTRL, SCGP_EMAC_TX + 1, 0x01 },
+#endif
 	{ SS_BANK_ALBANY1, 0xb4, 0x02 },	/* gain shift */
 	{ SS_BANK_ALBANY1, 0x4f, 0x02 },	/* det max */
 	{ SS_BANK_ALBANY1, 0x51, 0x01 },	/* det min */
@@ -269,9 +279,8 @@ static void ms_emac_clk_init(void)
 	/* RX shift and TX underrun fixes */
 	riu_writeb(riu_readb(SS_BANK_EMAC1, 0x00) | 0x10, SS_BANK_EMAC1, 0x00);
 	riu_writeb(riu_readb(SS_BANK_EMAC1, 0x39) | 0x01, SS_BANK_EMAC1, 0x39);
-#ifdef CONFIG_SS_IFORD_FAMILY
-	/* Iford's and Ifliegen's mhal_emac.c: the clock gate open, its RX/TX
-	 * gating off */
+#if defined(CONFIG_SS_IFORD_FAMILY) || defined(CONFIG_SS_IFADO)
+	/* The clock gate open, its RX/TX gating off */
 	riu_writeb(riu_readb(SS_BANK_EMAC1, 0x00) | 0x01, SS_BANK_EMAC1, 0x00);
 	riu_writeb(riu_readb(SS_BANK_EMAC1, 0xf2) & ~0x05, SS_BANK_EMAC1, 0xf2);
 #endif
@@ -301,9 +310,15 @@ static void ms_emac_clk_init(void)
 	/* CHIPTOP allpad_in off */
 	riu_writeb(riu_readb(SS_BANK_CHIPTOP, 0xa1) & 0x7f, SS_BANK_CHIPTOP,
 		   0xa1);
+#ifdef CONFIG_SS_IFADO
+	/* The link LEDs on PAD_PM_LED0 and PAD_PM_LED1: PADTOP 0x63 */
+	riu_writeb((riu_readb(SS_BANK_PADTOP, 0xc6) & ~0x77) | 0x11,
+		   SS_BANK_PADTOP, 0xc6);
+#else
 	/* The link LED: PM sleep 0x28[5:4] = 01 */
 	riu_writeb((riu_readb(SS_BANK_PMSLEEP, 0x50) & ~0x30) | 0x10,
 		   SS_BANK_PMSLEEP, 0x50);
+#endif
 }
 
 /* The PHY at the address the vendor starts from (0), else the first that answers */
@@ -311,6 +326,9 @@ static int ms_emac_find_phy(void)
 {
 	int phy, val;
 
+#ifdef CONFIG_SS_IFADO
+	emac_writel(CFG_MDC, EMAC_CFG);
+#endif
 	emac_writel(J100_ALBANY, EMAC_J100);
 	for (phy = 0; phy < 32; phy++) {
 		val = ms_mdio_read(phy, MII_BMSR);
@@ -339,8 +357,8 @@ static u32 ms_emac_cfg_mode(u16 bmsr, u16 lpa)
 }
 
 /*
- * Auto-negotiation as the vendor runs it: enabled (not restarted), then up
- * to 4 s each for it to complete and for the link. Returns CFG's speed and
+ * Auto-negotiation as the vendor runs it: enabled, restarted on Ifado, then
+ * up to 4 s each for it to complete and for the link. Returns CFG's speed and
  * duplex bits, 10 Mbit/s half duplex when it fails.
  */
 static u32 ms_emac_negotiate(int phy)
@@ -348,7 +366,8 @@ static u32 ms_emac_negotiate(int phy)
 	ulong start;
 	int bmsr;
 
-	ms_mdio_write(phy, MII_BMCR, BMCR_ANENABLE);
+	ms_mdio_write(phy, MII_BMCR, BMCR_ANENABLE |
+		      (IS_ENABLED(CONFIG_SS_IFADO) ? BMCR_ANRESTART : 0));
 	start = get_timer(0);
 	for (;;) {
 		bmsr = ms_mdio_read(phy, MII_BMSR);
@@ -406,7 +425,7 @@ static int ms_emac_init(struct eth_device *dev, struct bd_info *bis)
 
 	/* Negotiate before CFG is written, as the vendor says to */
 	cfg = ms_emac_negotiate(priv->phy);
-	emac_writel(CFG_MDC_HCLK_32 | cfg, EMAC_CFG);
+	emac_writel(CFG_MDC | cfg, EMAC_CFG);
 	emac_writel(CTL_MPE, EMAC_CTL);
 	emac_writel(J100_ALBANY, EMAC_J100);
 

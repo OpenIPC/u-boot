@@ -25,7 +25,6 @@ IPL_ROOM, NRI, PNI, LIST, LIST_END = 0xE000, 0xE000, 0xF000, 0x10000, 0x18000
 UBOOT_AT, UBOOT_ROOM = 0x1F000, 0x31000
 STRAP = 0x20
 TUNED = (4, 5, 6, 7, 0x1E, 0x2C, 0xF8, 0x101)     # checksum, read phase, flags, command, dummies
-f.PNI = PNI
 # the last transfer, progress codes
 SCRATCH = {0x100D, 0x1002, 0x1004}
 CLOCK = reg(0x1038, 0x32)

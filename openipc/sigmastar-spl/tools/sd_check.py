@@ -40,6 +40,7 @@ VENDOR = {
 OURS_ONLY = {
     'infinity2m': (0x1410, (0xF, 0x47, 4)),
     'infinity6b0': (0x1413, (0xF, 0x47, 4)),
+    'ifado': (0x1413, (0x103E, 0x16, 1)),
     'mercury6': (0x1413, (0x103E, 0x00, 1)),
 }
 # the vendor leaves DMA where the ROM has set it, SRAM after a start from a card

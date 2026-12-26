@@ -17,7 +17,7 @@ import ifado_bootcheck as bc
 from bootcheck import crc16, uimage
 from emu import DRAM, IMI, reg
 
-CUST, UBOOT = 0x10000, 0x20000
+UBOOT = 0x20000
 IMAGE_AT = 0x100000
 FUSED_AES = {n: hashlib.sha256(b'%d' % n).digest() for n in range(16)}
 MODES = {0: 'ecb', 1: 'ctr', 2: 'cbc'}
@@ -177,28 +177,28 @@ def sbot(inner, key, pss, salt, crypt=None):
 def run(which, case):
     nor, bits, pss, crypt, fused, hurt = case
     r = random.Random(repr((bits, pss, fused)))
+    at = bc.cust_at(nor)
     key = KEYS[bits]
     public = bytes(bits // 8) if fused else key[0].to_bytes(bits // 8, 'big')
     image, sym = bc.G[which]
     # openipl built with AUTH=1 ends in room for a 2048-bit key
     image = with_key(image[:-0x110] if sym else image, public, 16)
-    cust = with_key(nor[CUST:CUST + struct.unpack_from('<H', nor, CUST + 8)[0]], public, 0)
+    cust = with_key(nor[at:at + struct.unpack_from('<H', nor, at + 8)[0]], public, 0)
     cust += sign(cust, key, pss, r.randbytes(pss))
     n = struct.unpack_from('>I', nor, UBOOT + 12)[0]
     ub = sbot(bytes(nor[UBOOT:UBOOT + 64 + n]), key, pss, r.randbytes(pss), crypt)
 
     def move(recs):
-        for name, at, size in ((b'IPL_CUST', CUST, 0x8000), (b'UBOOT', IMAGE_AT, 0x80000)):
-            struct.pack_into('<II', bc.named(recs, name), 20, at, size)
+        for name, to, size in ((b'IPL_CUST', at, 0x8000), (b'UBOOT', IMAGE_AT, 0x80000)):
+            struct.pack_into('<II', bc.named(recs, name), 20, to, size)
         return [x for i, x in enumerate(recs) if bytes(x[:6]) != b'UBOOT\0' or x is
                 bc.named(recs, b'UBOOT')]
     flash = bc.parts(nor, move)
-    flash[CUST:CUST + len(cust)] = cust
+    flash[at:at + len(cust)] = cust
     flash[IMAGE_AT:IMAGE_AT + len(ub)] = ub
     if hurt:
-        at = {'cust': CUST + 0x400, 'uboot': IMAGE_AT + 0x4000,
-              'signature': IMAGE_AT + len(ub) - 0x80}[hurt]
-        flash[at] ^= 1
+        flash[{'cust': at + 0x400, 'uboot': IMAGE_AT + 0x4000,
+               'signature': IMAGE_AT + len(ub) - 0x80}[hurt]] ^= 1
     if hurt == 'cust' and which == 'nochain':
         flash[IMAGE_AT + 0x4000] ^= 1
     b = Engines(image, bc.Flash(flash, bc.W25Q128), strap=0x11, bond=0x15, dram_mb=128,

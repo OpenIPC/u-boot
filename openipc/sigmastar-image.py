@@ -80,29 +80,35 @@ def iford(args, ipl, cust):
     print("%s: UBOOT %u of %u bytes" % (args.out, len(img), 0x21000))
 
 
-def ifado(args, ipl, cust):
+def pni(parts):
+    """The SDK's partition table: name, offset, size, group; all active."""
+    recs = b"".join(name.encode().ljust(16, b"\0") + bytes((0, 0, 1, group)) +
+                    struct.pack("<III", off, size, 0)
+                    for name, off, size, group in parts)
+    body = struct.pack("<I", len(recs)) + recs
+    return b"SSTARSEMICIS0001" + struct.pack("<I", sum(body)) + body
+
+
+def ifado(args):
     """
-    Ifado's NOR, as Dahua's (IPC-HDW1433V-A-IL2): IPL at 0, the CIS area
-    (the NRI records, the PNI at 0x9000, NRIB) at 0x8000, IPL_CUST at
-    0x10000, and UBOOT, the PNI's, at 0x20000 up to the environment at
-    0x40000. Its IPL_CUST unpacks the uImage to the load address it gives.
+    Ifado's NOR: our own first stage at 0, the CIS area at 0x8000 as the
+    cameras have it, UBOOT at 0x20000 up to the environment at 0x40000. The
+    CIS: a flash record, the PNI at +0x1000, the flash list at +0x2000.
     """
-    cis = read(args.ifado_cis)
+    flash = read(args.ifado_flash)
     payload = lzma.compress(read(args.uboot), format=lzma.FORMAT_XZ,
                             check=lzma.CHECK_CRC64, preset=6)
     tag = ("MVX4##%-4s" % args.tag).replace(" ", "#") + "openIPC#CM_UBT2110#XVM"
     img = uimage(payload, tag[:32], 0x23E00000)
-    for what, size, room in (("IPL", len(ipl), 0x8000),
-                             ("CIS", len(cis), 0x8000),
-                             ("IPL_CUST", len(cust), 0x10000),
-                             ("UBOOT", len(img), 0x20000)):
-        if size > room:
-            sys.exit("%s: %u bytes, it has %u" % (what, size, room))
+    parts = (("IPL", 0, 0x8000, 1), ("CIS", 0x8000, 0xA000, 1),
+             ("UBOOT", 0x20000, 0x20000, 1), ("ENV", BOOT_SIZE, 0x10000, 0))
+    cis = b"".join(x.ljust(0x7D8, b"\0").ljust(0x1000, b"\xff")
+                   for x in (flash[:0x400], pni(parts))) + flash[0x400:]
     boot = bytearray(b"\xff" * BOOT_SIZE)
-    boot[:len(ipl)] = ipl
-    boot[0x8000:0x8000 + len(cis)] = cis
-    boot[0x10000:0x10000 + len(cust)] = cust
-    boot[0x20000:0x20000 + len(img)] = img
+    for (name, off, room, _), data in zip(parts, (read(args.ipl), cis, img)):
+        if len(data) > room:
+            sys.exit("%s: %u bytes, it has %u" % (name, len(data), room))
+        boot[off:off + len(data)] = data
     write_image(args.out, boot)
     print("%s: UBOOT %u of %u bytes" % (args.out, len(img), 0x20000))
 
@@ -143,19 +149,13 @@ def ifliegen(args, ipl, cust):
     parts = (("IPL", 0x0, 0xC000, ipl), ("CIS", 0xC000, 0xA000, None),
              ("IPL_CUST", 0x16000, 0x7000, cust), ("TF_A", 0x1D000, 0x7000, tfa),
              ("UBOOT", 0x24000, 0x1C000, img))
-    recs = b""
-    for name, off, room, data in parts:
-        recs += name.encode().ljust(16, b"\0") + bytes((0, 0, 1, 1)) + \
-            struct.pack("<III", off, room, 0)
-    recs += b"ENV".ljust(16, b"\0") + bytes((0, 0, 1, 0)) + \
-        struct.pack("<III", BOOT_SIZE, 0x10000, 0)
-    body = struct.pack("<I", len(recs)) + recs
-    pni = b"SSTARSEMICIS0001" + struct.pack("<I", sum(body)) + body
+    table = pni([(name, off, room, 1) for name, off, room, _ in parts] +
+                [("ENV", BOOT_SIZE, 0x10000, 0)])
     cis = bytearray(b"\xff" * 0xA000)
-    if len(nri) > 0x1000 or len(pni) > 0x1000 or 0x2000 + len(flist) > len(cis):
+    if len(nri) > 0x1000 or len(table) > 0x1000 or 0x2000 + len(flist) > len(cis):
         sys.exit("Ifliegen: the CIS does not fit")
     cis[0:len(nri)] = nri
-    cis[0x1000:0x1000 + len(pni)] = pni
+    cis[0x1000:0x1000 + len(table)] = table
     cis[0x2000:0x2000 + len(flist)] = flist
     boot = bytearray(b"\xff" * BOOT_SIZE)
     for name, off, room, data in parts:
@@ -341,6 +341,23 @@ def iford_nand(args):
     write_image(args.out, nand_cis_boot(args, sni, cis[0x1000:], stages))
 
 
+def ifado_nand(args):
+    """
+    Ifado's SPI NAND, our own first stage as IPL, no vendor's being known: the
+    CIS in block 0 (a flash record with BL0PBA 1 and no backup IPL, the PNI,
+    the flash list), IPL in block 1, our uImage in 2-5.
+    """
+    flash = read(args.ifado_nand_flash)
+    payload = lzma.compress(read(args.uboot), format=lzma.FORMAT_XZ,
+                            check=lzma.CHECK_CRC64, preset=6)
+    tag = ("MVX4##%-4s" % args.tag).replace(" ", "#") + "openIPC#CM_UBT2110#XVM"
+    img = uimage(payload, tag[:32], 0x23E00000)
+    blk = 0x20000
+    stages = (("IPL", blk, blk, read(args.ipl)), ("UBOOT", 2 * blk, 4 * blk, img))
+    sni = snib_fix(flash[:0x400], 1, 0)
+    write_image(args.out, nand_cis_boot(args, sni, flash[0x400:], stages))
+
+
 def write_image(path, boot):
     """The boot area as far as it holds data: what follows is erased flash,
     and the image is no bigger than what it carries, as OpenIPC's others."""
@@ -362,7 +379,8 @@ def main():
     table.add_argument("--mxp")
     table.add_argument("--gcis")
     ap.add_argument("--iford-cis", help="Iford: CIS area, 0xE000-0x18000")
-    ap.add_argument("--ifado-cis", help="Ifado: CIS area, 0x8000-0x10000")
+    ap.add_argument("--ifado-flash", help="Ifado: records of sigmastar-flash-table.py")
+    ap.add_argument("--ifado-nand-flash", help="Ifado NAND: the same for SPI NAND")
     ap.add_argument("--ifliegen-tfa", help="Ifliegen: TF-A's u-bl32.bin")
     ap.add_argument("--ifliegen-tfa-load", type=lambda x: int(x, 0), default=0x23FE0000,
                     help="Ifliegen: where TF-A runs, the DDR's last 128 KiB")
@@ -390,11 +408,13 @@ def main():
         return iford_nand(args)
     if args.ifliegen_sni:
         return ifliegen_nand(args)
+    if args.ifado_nand_flash:
+        return ifado_nand(args)
+    if args.ifado_flash:
+        return ifado(args)
     ipl, cust = read(args.ipl), read(args.ipl_cust)
     if args.iford_cis:
         return iford(args, ipl, cust)
-    if args.ifado_cis:
-        return ifado(args, ipl, cust)
     if args.ifliegen_tfa:
         return ifliegen(args, ipl, cust)
     tab = read(args.gcis or args.mxp)
