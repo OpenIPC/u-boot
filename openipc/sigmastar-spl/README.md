@@ -3,9 +3,10 @@
 An open first-stage loader for MStar and SigmaStar camera SoCs, in C. It takes the place of
 the vendor's `IPL` and `IPL_CUST`: clocks, DRAM set-up and training, then U-Boot from flash.
 
-**On silicon two boards have run it**: an SSC335DE, started from an SD card, DDR3 at 1866, up
-to U-Boot's prompt, and a camera with an SSC375A (ifado, package strap 18), 64 MiB DDR2 at 1333,
-started from SPI NOR at power-on and after a reboot from Linux, up to Linux. Every other part is
+**On silicon three boards have run it**: an SSC335DE, started from an SD card, DDR3 at 1866, up
+to U-Boot's prompt; a camera with an SSC375A (ifado, package strap 18), 64 MiB DDR2 at 1333,
+started from SPI NOR at power-on and after a reboot from Linux, up to Linux; and a camera with an
+SSC385, DDR2 at 1333, from SPI NOR up to Linux on both cores. Every other part is
 compared with the vendor's loaders in emulation only.
 
 ## Build
@@ -50,15 +51,16 @@ the chip tells the DRAM:
 
 `SPL=open ./build.sh ssc338q` in U-Boot's top directory writes the usual image and, as
 `output/u-boot-ssc338q-nor-openspl.bin`, the same one with openipl for the vendor's stages.
-**ssc373 and ssc375 are built with openipl only**: `u-boot-ssc373-nor.bin` has it, there is no
-`-openspl` file and no vendor loader in the tree for them.
+**ssc373, ssc375, ssc385, ssc385d and ssc387 have openipl only**: one image,
+`output/u-boot-<soc>-<nor|nand>.bin`, and no `-openspl` file. For ssc373 and ssc375 there is no
+vendor loader in the tree either.
 
 `make image` leaves `build/<soc>/boot.bin` for NOR: openipl, and U-Boot as an xz uImage where
 the family's layout has it. With `UBOOT_DIR` U-Boot is built out of tree from a clean tree that
 `build.sh` has put the shared layer in;
-with `UBOOT=u-boot.bin` a ready one is taken. There is nothing of the vendor's in the image,
-except that ifliegen needs TF-A's SP_MIN for Linux's PSCI (`TFA=`, by default the one in
-`UBOOT_DIR`), for which no source is public.
+with `UBOOT=u-boot.bin` a ready one is taken. There is nothing of the vendor's in the image.
+On ifliegen Linux needs PSCI to start the second core: `src/soc/ifliegen/monitor.c`
+answers it, with suspend and the fuse service (**it can burn fuses**). `CONFIG=TFA=1` takes the vendor's TF-A instead (`TFA=`, by default the one in `UBOOT_DIR`).
 
     python3 tools/mkboot.py --soc FAMILY --ipl ipl.bin --into stock.bin --out boot.bin
 
@@ -196,7 +198,8 @@ DRAM's timing: the vendor's DDR4 training fails there as ours does.
 - With `AUTH` U-Boot does not start without a valid signature. The vendor's infinity2m and
   infinity3 loaders start encrypted images unsigned; `DECRYPT=1` does that too. Not signed, as
   the images have no signature for them: BL31 on infinity7 and pioneer5 (CRC only), and PM51
-  (`PM51=1`, header only). `RESUME=1` goes back to what is in DRAM without a signature.
+  (`PM51=1`, header only). `RESUME=1`, the default on ifliegen, goes back to what is
+  in DRAM without a signature.
 
 More, by family, in `docs`.
 

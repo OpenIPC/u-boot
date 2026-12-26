@@ -4,9 +4,9 @@
 
 #include <stdint.h>
 
-/* start TF-A, Linux's PSCI, from the partition TF_A and let it enter U-Boot */
+/* the vendor's TF-A from the partition TF_A for Linux's PSCI, instead of monitor.c */
 #ifndef CFG_TFA
-#define CFG_TFA		1
+#define CFG_TFA		0
 #endif
 /* what to start without U-Boot: 1 Linux, 2 an RTOS, 3 Linux and an RTOS on the second core */
 #ifndef CFG_FAST_BOOT
@@ -22,9 +22,9 @@
 #ifndef CFG_LZ4
 #define CFG_LZ4		0
 #endif
-/* go back to a kernel that TF-A has suspended to DRAM */
+/* go back to a kernel that was suspended to DRAM */
 #ifndef CFG_RESUME
-#define CFG_RESUME	0
+#define CFG_RESUME	1
 #endif
 
 /* open the bus to the normal world, for an OP-TEE that sets it up again */
@@ -34,6 +34,11 @@
 /* 0 is what the vendor's single-system loaders have, 1 the dual-system one */
 #ifndef CFG_DDR_SET
 #define CFG_DDR_SET	0
+#endif
+
+/* SSC385's memory modes a second time, as its SDK has it; its cameras' loaders do not */
+#ifndef CFG_DDR_MODE_AGAIN
+#define CFG_DDR_MODE_AGAIN	0
 #endif
 
 #define DDR_SET(first, second)	(CFG_DDR_SET ? (second) : (first))
@@ -80,5 +85,7 @@ void __attribute__((noreturn)) resume_jump(void);
 void urdma_on(void);
 void urdma_off(void);
 void leave_marks(void);
+
+extern const uint8_t monitor_image[], monitor_image_end[];
 
 #endif

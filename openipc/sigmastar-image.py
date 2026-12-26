@@ -113,6 +113,17 @@ def ifado(args):
     print("%s: UBOOT %u of %u bytes" % (args.out, len(img), 0x20000))
 
 
+def tfa_at(tfa, load):
+    """TF-A's uImage with another load address: it is position independent,
+    and Linux gets all the memory below it, so it belongs at the end."""
+    h = bytearray(tfa[:64])
+    old, entry = struct.unpack_from(">II", h, 16)
+    struct.pack_into(">I", h, 4, 0)
+    struct.pack_into(">II", h, 16, load, entry - old + load)
+    struct.pack_into(">I", h, 4, zlib.crc32(bytes(h)))
+    return bytes(h) + tfa[64:]
+
+
 def ifliegen(args, ipl, cust):
     """
     Ifliegen's NOR, as its SDK's image.mk and nor.squashfs.tfa.partition.config
@@ -123,7 +134,7 @@ def ifliegen(args, ipl, cust):
     The IPL starts TF-A, which runs IPL_CUST; that unpacks the uImage to the
     load address its header gives.
     """
-    tfa = read(args.ifliegen_tfa)
+    tfa = tfa_at(read(args.ifliegen_tfa), args.ifliegen_tfa_load)
     nri = read(args.ifliegen_nri)
     flist = bytearray(read(args.ifliegen_list))
     for i in range(0, len(flist), 1024):
@@ -215,7 +226,8 @@ def ifliegen_nand(args):
     blk = 0x20000
     stages = (("IPL", blk, blk, read(args.ipl)),
               ("IPL_CUST", 2 * blk, blk, read(args.ipl_cust)),
-              ("TF_A", 3 * blk, blk, read(args.ifliegen_tfa)),
+              ("TF_A", 3 * blk, blk,
+               tfa_at(read(args.ifliegen_tfa), args.ifliegen_tfa_load)),
               ("UBOOT", 4 * blk, 2 * blk, img))
     flist = snigen(read(args.ifliegen_sni_list), 1, 0)
     sni = bytearray(snigen(read(args.ifliegen_sni), 1, 0, 2048, 64))
@@ -370,6 +382,8 @@ def main():
     ap.add_argument("--ifado-flash", help="Ifado: records of sigmastar-flash-table.py")
     ap.add_argument("--ifado-nand-flash", help="Ifado NAND: the same for SPI NAND")
     ap.add_argument("--ifliegen-tfa", help="Ifliegen: TF-A's u-bl32.bin")
+    ap.add_argument("--ifliegen-tfa-load", type=lambda x: int(x, 0), default=0x23FE0000,
+                    help="Ifliegen: where TF-A runs, the DDR's last 128 KiB")
     ap.add_argument("--ifliegen-nri", help="Ifliegen: flash.nri")
     ap.add_argument("--ifliegen-list", help="Ifliegen: flash_list.nri")
     ap.add_argument("--ifliegen-sni", help="Ifliegen NAND: flash.sni")

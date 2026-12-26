@@ -14,7 +14,7 @@
 #define SOC_QSPI_HOLD
 #define SOC_NO_MIU_FLUSH
 
-/* the fuse service is TF-A's, there is none at image offset 0x20 */
+/* no fuse service at image offset 0x20 */
 #define SOC_SMC_SERVICE
 
 /* signed U-Boot: a uImage called "sbot" with the real one and its signature inside */
@@ -23,7 +23,7 @@
 #ifndef __ASSEMBLER__
 unsigned int auth_sig_len(void);
 #endif
-/* TF-A sits at 0x23FE0000, above U-Boot */
+/* the secure monitor sits at 0x23FE0000, above U-Boot */
 #define UBOOT_MAX	0x1DF000
 
 #define SOC_KEY_FUSE	REG(EFUSE, 0x1E)
@@ -50,6 +50,12 @@ unsigned int auth_sig_len(void);
 #define PM_SLEEP	0x000E
 #define PM_SAR		0x0014
 #define WDT		0x0030
+#define PM_POR		REG(0x0006, 0x01)
+#define WDT_CLEAR		REG(WDT, 0x02)
+#define CHIP_REVISION		REG(0x001E, 0x67)
+#define FLASH_RESET		REG(0x003F, 0x1D)
+#define CHIP_RESET		REG(0x000E, 0x2E)
+#define CHIP_RESET_KEY		0x79
 #define PM_MODE		0x0031
 #define PM_RTC		0x0034
 #define DIDKEY		0x0038

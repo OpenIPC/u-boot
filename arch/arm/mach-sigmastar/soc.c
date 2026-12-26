@@ -97,8 +97,8 @@ ulong board_get_usable_ram_top(ulong total_size)
 
 #ifdef CONFIG_SS_IFLIEGEN
 	/*
-	 * Ifliegen's IPL leaves TF-A's SP_MIN, the kernel's PSCI, at
-	 * 0x23FE0000: its SDK's U-Boot keeps to 48 MiB (CONFIG_SGS_RAM_SIZE)
+	 * Ifliegen's IPL leaves TF-A's SP_MIN, the kernel's PSCI, in the last
+	 * 128 KiB: its SDK's U-Boot keeps to 48 MiB (CONFIG_SGS_RAM_SIZE)
 	 */
 	return min_t(ulong, top, SS_DDR_BASE + SZ_32M + SZ_16M);
 #endif
@@ -129,7 +129,7 @@ int board_early_init_f(void)
 	       --spins)
 		;
 	clrbits_le16(SS_URDMA_CTRL, SS_URDMA_DMA_MODE);
-	clrbits_le16(SS_UART0_RX_OFF, SS_UART0_RX_OFF_BIT);
+	setbits_le16(SS_UART0_RX_ON, SS_UART0_RX_ON_BIT);
 	return 0;
 }
 #endif

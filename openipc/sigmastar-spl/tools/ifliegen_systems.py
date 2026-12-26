@@ -77,6 +77,10 @@ def with_ipl(nor, ipl, cust=b''):
     return bytes(n)
 
 
+def no_tfa(nor):
+    return bytes(nor[:bc.TFA_AT]) + b'\xff' * (bc.UBOOT_AT - bc.TFA_AT) + bytes(nor[bc.UBOOT_AT:])
+
+
 def lines(text):
     """What each core's probe said: [name, tag, values...]."""
     out = [[w] + [int(x, 16) for x in v.split()] for w, v in re.findall(r'<(\w+) ([0-9a-f ]+)', text)]
@@ -99,7 +103,8 @@ def main():
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     nor = open(a.nor, 'rb').read()
-    images = {c: build(a.out, c) for c in ('', 'FAST_BOOT=1', 'FAST_BOOT=2', 'FAST_BOOT=3')}
+    images = {t + c: build(a.out, t + c) for t in ('', 'TFA=1 ')
+              for c in ('', 'FAST_BOOT=1', 'FAST_BOOT=2', 'FAST_BOOT=3')}
     fast = [open(os.path.join(a.vendor, f), 'rb').read() for f in FAST]
 
     img = uimage(probe(a.out, UBOOT, 0xB007, a.cross), 0, UBOOT, UBOOT)
@@ -118,17 +123,19 @@ def main():
         n = bytearray(open(path, 'rb').read()[:0x1000000].ljust(0x1000000, b'\xff'))
         n[bc.UBOOT_AT:bc.UBOOT_AT + len(img)] = img
         for bond in bonds:
-            jobs.append(('U-Boot, package %02x' % bond, '%s,bond=0x%x' % (machine, bond), bytes(n),
-                         with_ipl(n, images['']), [('probe', 0xB007), ('second', 0xB007)]))
+            for t in ('', 'TFA=1 '):
+                jobs.append(('%sU-Boot, package %02x' % (t, bond), '%s,bond=0x%x' % (machine, bond), bytes(n),
+                             with_ipl(n if t else no_tfa(n), images[t]), [('probe', 0xB007), ('second', 0xB007)]))
     jobs += [('Linux', 'ssc034a', with_ipl(linux, *fast), with_ipl(linux, images['FAST_BOOT=1']), [('probe', 0x11), ('second', 0x11)]),
              ('damaged Linux', 'ssc034a', None, with_ipl(broken, images['FAST_BOOT=1']), ('going on to U-Boot', 'U-Boot 20')),
              ('RTOS', 'ssc034a', None, with_ipl(both, images['FAST_BOOT=2']), [('probe', 0x22), ('second', 0x22)]),
              ('Linux and RTOS', 'ssc034a', None, with_ipl(both, images['FAST_BOOT=3']), [('probe', 0x11), ('second', 0x22)]),
-             ('Linux and RTOS, no TF-A', 'ssc034a', None,
-              with_ipl(both[:bc.TFA_AT] + b'\xff' * 0x7000 + both[bc.UBOOT_AT:], images['FAST_BOOT=3']),
+             ('TFA=1 Linux', 'ssc034a', None, with_ipl(linux, images['TFA=1 FAST_BOOT=1']), [('probe', 0x11), ('second', 0x11)]),
+             ('TFA=1 Linux and RTOS', 'ssc034a', None, with_ipl(both, images['TFA=1 FAST_BOOT=3']), [('probe', 0x11), ('second', 0x22)]),
+             ('TFA=1 Linux and RTOS, no TF-A', 'ssc034a', None, with_ipl(no_tfa(both), images['TFA=1 FAST_BOOT=3']),
               ('no TF-A to start the second core [HALT]',)),
-             ('Linux, no TF-A', 'ssc034a', None,
-              with_ipl(linux[:bc.TFA_AT] + b'\xff' * 0x7000 + linux[bc.UBOOT_AT:], images['FAST_BOOT=1']), ('no PSCI', '<probe 00000011 ')),
+             ('TFA=1 Linux, no TF-A', 'ssc034a', None,
+              with_ipl(no_tfa(linux), images['TFA=1 FAST_BOOT=1']), ('no PSCI', '<probe 00000011 ')),
              ('RTOS first', 'ssc034a', None, with_ipl(first, images['FAST_BOOT=3']), [('probe', 0x22), ('second', 0x22)])]
     jobs = [j for j in jobs if re.search(a.k, j[0])]
 

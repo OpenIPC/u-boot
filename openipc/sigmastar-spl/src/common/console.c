@@ -64,8 +64,11 @@ void putch(char c)
 void uart_drain(void)
 {
 #ifdef SOC_UART_DMA
-	if (FIFO_MODE())
+	if (FIFO_MODE()) {
 		fifo_empty();
+		delay_ticks(2 * TICKS_1MS);
+		return;
+	}
 #endif
 	while (!(r8(UART(UART_LSR)) & 0x40))
 		;

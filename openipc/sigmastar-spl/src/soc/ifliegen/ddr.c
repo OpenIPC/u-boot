@@ -32,7 +32,7 @@ struct ddr_board {
 	uint16_t dig_02;
 	uint16_t ana_05, ana_1d, ana_28;
 	uint16_t rd_phase, rd_lane, rd_bit[4];
-	uint8_t mode, again, reload;
+	uint8_t mode, reload;
 };
 
 static const struct ddr_type ddr2_1333 = {
@@ -73,7 +73,6 @@ static const struct ddr_board boards[] = {
 			    DDR_SET(0x2111, 0x0101), DDR_SET(0x4210, 0x4220) },
 	}, {
 		.bond = 0x04, DDR2_BOARD, .synth = DDR_SET(0x298000, 0x228F5C),
-		.again = DDR_SET(1, 0),
 		.ana_1d = 0x4041, .ana_28 = 0x1113,
 		.rd_phase = 0x0101, .rd_lane = 0x1212,
 		.rd_bit = { 0x3354, 0x4565, 0x2211, 0x3310 },
@@ -459,7 +458,7 @@ const char *ddr_init(unsigned int bond, int resume)
 	groups_write(0, 0x8015);
 	pads_enable(b, resume);
 	dram_power_up();
-	if (b->again && !resume)
+	if (CFG_DDR_MODE_AGAIN && bond == 0x04 && !resume)
 		dram_mode_again();
 	ddr_clients(1);
 	w16(REG(0x1651, 0x44), 0);

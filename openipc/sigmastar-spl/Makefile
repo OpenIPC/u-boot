@@ -78,6 +78,22 @@ $(OUT)/%.o: %.c $(HEADERS) | $(OUT)
 $(OUT)/%.o: %.S $(HEADERS) | $(OUT)
 	$(Q)$(CC) $(CFLAGS) -c $< -o $@
 
+$(OUT)/secure_%.o: %.c $(HEADERS) | $(OUT)
+	$(Q)$(CC) $(CFLAGS) -fpie -c $< -o $@
+
+$(OUT)/secure_%.o: %.S $(HEADERS) | $(OUT)
+	$(Q)$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUT)/secure.elf: $(addprefix $(OUT)/secure_,$(SECURE_OBJS)) $(SOC_DIR)/monitor.ld
+	$(Q)$(CC) $(CFLAGS) -nostdlib -static -no-pie -Wl,--build-id=none -Wl,--no-warn-rwx-segments \
+		-Wl,--pic-veneer,-T,$(SOC_DIR)/monitor.ld $(filter %.o,$^) -o $@
+
+$(OUT)/secure.bin: $(OUT)/secure.elf
+	$(Q)$(CROSS_COMPILE)objcopy -O binary $< $@
+
+$(OUT)/monitor_image.o: monitor_image.S $(OUT)/secure.bin
+	$(Q)$(CC) $(CFLAGS) -Wa,-I$(OUT) -c $< -o $@
+
 $(OUT)/config: FORCE | $(OUT)
 	$(Q)echo '$(SOC) $(CONFIG) $(VERSION)' | cmp -s - $@ || echo '$(SOC) $(CONFIG) $(VERSION)' > $@
 
@@ -85,10 +101,10 @@ $(OUT):
 	$(Q)mkdir -p $@
 
 everything:
-	$(Q)$(MAKE) --no-print-directory OUT=$(OUT)/everything CONFIG='$(ALL:%=%=1)'
+	$(Q)$(MAKE) --no-print-directory OUT=$(OUT)/everything CONFIG='$(ALL:%=%=1) $(filter TFA=1,$(CONFIG))'
 
 nochain:
-	$(Q)$(MAKE) --no-print-directory OUT=$(OUT)/nochain CONFIG='$(filter-out CHAIN_CUST=1,$(ALL:%=%=1))'
+	$(Q)$(MAKE) --no-print-directory OUT=$(OUT)/nochain CONFIG='$(filter-out CHAIN_CUST=1,$(ALL:%=%=1)) $(filter TFA=1,$(CONFIG))'
 
 all:
 	$(Q)set -e; for s in $(foreach f,$(FAMILIES),$($(f))); do $(MAKE) --no-print-directory SOC=$$s OUT=$(if $(filter command,$(origin OUT)),$(OUT),build)/$$s; done
@@ -97,7 +113,7 @@ all:
 # or, with a U-Boot that is already built: make image SOC=ssc338q UBOOT=u-boot.bin
 UBOOT_CROSS ?= arm-linux-gnueabi-
 UBOOT ?= $(OUT)/u-boot/u-boot.bin
-TFA ?= $(if $(UBOOT_DIR),$(wildcard $(UBOOT_DIR)/openipc/$(FAMILY)-tf-a.bin))
+TFA ?= $(if $(filter TFA=1,$(CONFIG)),$(if $(UBOOT_DIR),$(wildcard $(UBOOT_DIR)/openipc/$(FAMILY)-tf-a.bin)))
 FRAGMENTS := openipc_config $(FAMILY)_config $(SOC)_config common.config
 
 image: $(OUT)/ipl.bin $(UBOOT)
@@ -108,7 +124,8 @@ image: $(OUT)/ipl.bin $(UBOOT)
 IMAGE ?= $(OUT)/boot.bin
 
 replace: $(OUT)/ipl.bin
-	$(Q)python3 tools/mkboot.py --soc $(FAMILY) --ipl $< --into $(or $(STOCK),$(error STOCK= names the image to change)) --out $(IMAGE)
+	$(Q)python3 tools/mkboot.py --soc $(FAMILY) --ipl $< --into $(or $(STOCK),$(error STOCK= names the image to change)) \
+		$(if $(filter TFA=1,$(CONFIG)),--keep-tfa) --out $(IMAGE)
 
 $(OUT)/u-boot/u-boot.bin: FORCE | $(OUT)
 	$(Q)test -f "$(UBOOT_DIR)/openipc/$(SOC)_config" || \

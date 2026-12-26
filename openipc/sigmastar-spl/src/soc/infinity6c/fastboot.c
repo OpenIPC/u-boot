@@ -202,6 +202,7 @@ static const char *header(const struct store *from, const struct extent *e, int 
 		m->size = RTOS_HDR + get_le32(h + 0x24);
 		m->to = get_le32(h + 0x2C);
 		m->at = 0;
+		m->crc = 0;
 		m->comp = COMP_NONE;
 		return 0;
 	}
