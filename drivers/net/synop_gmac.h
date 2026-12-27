@@ -224,6 +224,7 @@ typedef struct synopGMACDeviceStruct
   u32 DuplexMode;                /* Duplex mode of the Phy				    */
   u32 Speed;			 /* Speed of the Phy					    */
   u32 LoopBackMode; 		 /* Loopback status of the Phy				    */
+  u32 PhyClk25M;			 /* The PHY gets 25 MHz, not 50 MHz			    */
 
 } synopGMACdevice;
 

@@ -347,11 +347,19 @@ s32 synopGMAC_search_phy (synopGMACdevice * gmacdev) {
             }
             printf("====>phy %d: 0x%x-0x%x found\n", phy_id, id1, id2);
             if ((0x0 == id1) && ((0x128 == id2) || (0x118 == id2))) {
-                status = synopGMAC_write_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1e, 0x50);
-                status = synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1f, &data);
-                /* bit6: clk devide to 25M */
-                data |= 0x40;
-                status = synopGMAC_write_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1f, data);
+                /*
+                 * Bit 6 of 0x50 halves a 50 MHz input clock. Not at 25 MHz:
+                 * once it was set, the JCO H42's PHY ignored every register
+                 * write until the camera had been unplugged completely; no
+                 * reset or clock change brought it back.
+                 */
+                if (!gmacdev->PhyClk25M) {
+                    status = synopGMAC_write_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1e, 0x50);
+                    status = synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1f, &data);
+                    /* bit6: clk devide to 25M */
+                    data |= 0x40;
+                    status = synopGMAC_write_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1f, data);
+                }
 
                 status = synopGMAC_write_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1e, 0x4000);
                 status = synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase, 0, 0x1f, &data);
