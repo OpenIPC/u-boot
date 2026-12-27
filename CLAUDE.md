@@ -62,8 +62,8 @@ lives on its own branch:
   have that first stage and no `-openspl` twin. CI: `build-sigmastar.yml`, called from that branch's
   `ci.yml`. Its own `CLAUDE.md` covers the boot chain, the image layout
   and the kernel hand-off.
-- `openipc-ingenic`: U-Boot for Ingenic T10/T20/T21/T23/T30/T31 (XBurst) and
-  T40/T41 (XBurst2), MIPS, on the same mainline release with the same OpenIPC layer, plus
+- `openipc-ingenic`: U-Boot for Ingenic T10/T20/T21/T23/T30/T31 (XBurst),
+  T40/T41 and the A1 (XBurst2), MIPS, on the same mainline release with the same OpenIPC layer, plus
   the vendor SPL built from source in the tree. CI: `build-ingenic.yml`,
   called from that branch's `ci.yml`. Its own `CLAUDE.md` covers the
   SPL, the DDR tables and the vendor quirks.
@@ -359,11 +359,11 @@ their wall clock queued, not building.
   `publish`; no `qemu`/`qemu_smoke`, since qemu-hisilicon has no Ingenic
   (MIPS) machine.
 - NOR on every leg: 256 KiB boot partition (the SPL in its 26 KiB slot,
-  then the lzop-packed U-Boot), env at 0x40000. The T40 legs (`kinds:
-  "nor nand"`) also build `-nand.bin`: 768 KiB boot partition (the SPL in
+  34 KiB on the A1, then the lzop-packed U-Boot), env at 0x40000. The T40
+  and A1 legs (`kinds: "nor nand"`) also build `-nand.bin`: 768 KiB boot partition (the SPL in
   its 27 KiB slot, U-Boot at 0x6c00), env at 0xc0000, openipc-hisilicon's
   UBI layout. The build legs install `gcc-mipsel-linux-gnu` and `lzop`.
-- **`publish` uploads every leg's images**, NOR and the T40's NAND, and
+- **`publish` uploads every leg's images**, NOR and NAND, and
   only from a dispatch on `openipc` (openipc.org accepts the report from no
   other branch; it lists this workflow in its builds pushers,
   OpenIPC/website#591). OpenIPC/u-boot-ingenic is archived; these are the

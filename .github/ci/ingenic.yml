@@ -34,3 +34,4 @@ build:
     - { soc: t41a, kinds: "nor", files: "output/u-boot-t41a-nor.bin" }
     - { soc: t41zx, kinds: "nor", files: "output/u-boot-t41zx-nor.bin" }
     - { soc: t41xq, kinds: "nor", files: "output/u-boot-t41xq-nor.bin" }
+    - { soc: a1, kinds: "nor nand", files: "output/u-boot-a1-*.bin" }
