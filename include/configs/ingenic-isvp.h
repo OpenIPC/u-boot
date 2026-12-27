@@ -49,9 +49,12 @@
  * reaches past its 128 MiB (W631GU6NG, as the T41N), so it has the T41N's.
  */
 #if defined(CONFIG_A1)
-/* the 256 MiB parts; a1_memory_env() sets the others' */
-#define OPENIPC_OSMEM		"190M"
-#define OPENIPC_RMEM		"66M@0xBE00000"
+/* the 256 MiB parts, a1_memory_env() sets the others'; the media drivers
+ * take their memory from Linux, rmem is the boot counter's and ramoops' */
+#define OPENIPC_OSMEM		"255M"
+#define OPENIPC_RMEM		"1M@0xff00000"
+#define A1L_OSMEM		"127M"
+#define A1L_RMEM		"1M@0x7f00000"
 #elif defined(CONFIG_T41L) || defined(CONFIG_T41LQ)
 #define OPENIPC_OSMEM		"32M"
 #define OPENIPC_RMEM		"32M@0x2000000"
@@ -133,5 +136,16 @@
 #endif
 #endif
 #include "openipc-common.h"
+
+#ifdef CONFIG_A1
+/* The kernel is larger than the 2 MiB others read */
+#undef OPENIPC_MTDS_LITE
+#define OPENIPC_MTDS_LITE \
+	"kernaddr=" __stringify(OPENIPC_KERNADDR) "\0kernsize=0x400000\0" \
+	"rootaddr=0x450000\0rootsize=0x3b0000\0"
+#undef OPENIPC_MTDS_SET
+#define OPENIPC_MTDS_SET(rootaddr, kernsize, rootsize) \
+	"setenv kernaddr " __stringify(OPENIPC_KERNADDR) "; setenv kernsize 0x400000; setenv rootaddr 0x450000; setenv rootsize 0x3b0000"
+#endif
 
 #endif
