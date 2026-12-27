@@ -43,6 +43,7 @@
 #define FH_PMU_CLK_DIV4		(FH_PMU_BASE + 0x034)
 #define FH_PMU_CLK_DIV5		(FH_PMU_BASE + 0x038)
 #define FH_PMU_CLK_DIV6		(FH_PMU_BASE + 0x03C)
+#define FH_PMU_CLK_DIV7		(FH_PMU_BASE + 0x05C)
 #define FH_PMU_PAD(n)		(FH_PMU_BASE + 0x080 + 4 * (n))
 
 /*
@@ -95,7 +96,8 @@
  * Per generation: the UART and flash controller input clocks, the flash's
  * chip-select GPIO, and the SPIC configuration the vendor drivers set.
  */
-#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
+	defined(CONFIG_FULLHAN_V201)
 #define FH_UART_CLK		16666667	/* 100 MHz / 6 */
 #define FH_SPI0_CLK		200000000
 #define FH_SPI0_CS_GPIO		6

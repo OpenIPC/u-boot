@@ -14,12 +14,13 @@ One NOR image per SoC, `u-boot-<soc>-nor.bin`:
 | `fh8856v200`, `fh8856v210` | FH885xV200 | ARM1176 | 128 MiB |
 | `fh8858v200`, `fh8858v210` | FH885xV200 | ARM1176 | up to 256 MiB |
 | `fh8652`, `fh8656`, `fh8658` | FH865x | Cortex-A7 | 64 / 128 / up to 256 MiB |
+| `fh8852v201` | FH8852V201 (not an FH885xV200) | Cortex-A7 | 64 MiB |
 | `fh8852v100`, `fh8856v100` | FH885x V100 | ARM1176 | 64 / 128 MiB |
 | `fh8626v100` | FH8626V100 | ARM1176 | 64 MiB |
 | `fh8833v100` | FH8632 (FH8833) | ARM1176 | 64 MiB |
 
 Each image holds the boot ROM's header, its DDR scripts, the vendor ramboot
-on FH865x and V100, and U-Boot. Write it at flash offset 0 as it is; the
+on FH865x and V100, `openipc/fullhan-spl` on FH8852V201, and U-Boot. Write it at flash offset 0 as it is; the
 environment is at `0x40000`, the OpenIPC kernel at `0x50000`.
 
 ## Build

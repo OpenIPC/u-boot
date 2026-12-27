@@ -49,8 +49,10 @@ void fh_gpio_output(unsigned int gpio, int value)
 /* The vendor U-Boots' clock_init(): UART0, timer 0, PTS and watchdog */
 static void fh_clock_init(void)
 {
-#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
-	fh_pmu_update(FH_PMU_CLK_DIV4, 0x1f, 5);		/* UART0 */
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
+	defined(CONFIG_FULLHAN_V201)
+	fh_pmu_update(FH_PMU_CLK_DIV4,				/* UART0 */
+		      IS_ENABLED(CONFIG_FULLHAN_V201) ? 0x3f : 0x1f, 5);
 	fh_pmu_update(FH_PMU_CLK_DIV5, 0xff0000, 0x63 << 16);	/* timer 0 */
 	fh_pmu_update(FH_PMU_CLK_DIV2, 0x1ff, 0x63);		/* PTS */
 	fh_pmu_update(FH_PMU_CLK_DIV5, 0xff00, 0xc7 << 8);	/* WDT */
@@ -92,8 +94,11 @@ static void fh_clock_init(void)
 /* The flash controller's clock: SCLK = FH_SPI0_CLK / BAUDR */
 void fh_spi0_setup(void)
 {
-#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
-	fh_pmu_update(FH_PMU_CLK_DIV3, 0xff, 5);	/* 1200 MHz / 6 */
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
+	defined(CONFIG_FULLHAN_V201)
+	/* 200 MHz, from 1200 or V201's 1000 */
+	fh_pmu_update(FH_PMU_CLK_DIV3, 0xff,
+		      IS_ENABLED(CONFIG_FULLHAN_V201) ? 4 : 5);
 #elif defined(CONFIG_FULLHAN_V100)
 	fh_pmu_update(FH_PMU_CLK_DIV3, 0xff, 0);	/* 100 MHz */
 #elif defined(CONFIG_FULLHAN_8626)

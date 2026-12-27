@@ -40,7 +40,8 @@ struct fh_pad {
  * sets output enable, the older ones keep it as it is, and all keep slew
  * (bit 0) and 1.8 V (bit 7).
  */
-#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
+	defined(CONFIG_FULLHAN_V201)
 #define FH_PAD_FIELDS	0x1f111170
 #else
 #define FH_PAD_FIELDS	0x0f111170
@@ -60,6 +61,17 @@ static const struct fh_pad fh_pads[] = {
 	PAD(54, 0x10001120), PAD(55, 0x10001120),	/* SD0 CMD, D0 */
 	PAD(56, 0x10001120), PAD(57, 0x10001120),	/* SD0 D1, D2 */
 	PAD(58, 0x10001120),				/* SD0 D3 */
+#elif defined(CONFIG_FULLHAN_V201)
+	PAD(3, 0x10001130), PAD(4, 0x10101100),		/* UART0 TX, RX */
+	PAD(25, 0x10101140),				/* SSI0 CLK */
+	PAD(26, 0x11101130),				/* GPIO6: flash CS */
+	PAD(27, 0x10101130), PAD(28, 0x10101130),	/* SSI0 TXD, RXD */
+	PAD(31, 0x10001100),				/* SD0 CD */
+	PAD(32, 0x10001130),				/* SD0 CLK */
+	PAD(33, 0x10001130), PAD(34, 0x10001130),	/* SD0 CMD, D0 */
+	PAD(35, 0x10001130), PAD(36, 0x10001130),	/* SD0 D1, D2 */
+	PAD(37, 0x10001130),				/* SD0 D3 */
+	PAD(40, 0x12001130),				/* ETH_LINK_ACT */
 #elif defined(CONFIG_FULLHAN_V100)
 	PAD(50, 0x00101130), PAD(51, 0x00101130),	/* UART0 RX, TX */
 	PAD(56, 0x00001130), PAD(57, 0x00101130),	/* SSI0 CLK, TXD */
@@ -114,7 +126,8 @@ static void fh_pinmux_init(void)
 			      fh_pads[i].val);
 }
 
-#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
+	defined(CONFIG_FULLHAN_V201)
 /* PMU words the vendor ramboot fills for the kernel, each behind its bit in 0x32C */
 #define FH_PMU_SLOT_WE		(FH_PMU_BASE + 0x32C)
 #define FH_PMU_DDR_SIZE		(FH_PMU_BASE + 0x334)
@@ -143,6 +156,7 @@ static void fh_pmu_slot(ulong reg, u32 we, u32 val)
 	writel(0, FH_PMU_SLOT_WE);
 }
 
+#ifndef CONFIG_FULLHAN_V201
 static int fh_efuse_wait(int bit)
 {
 	int i;
@@ -169,6 +183,7 @@ static int fh_efuse_byte(int entry)
 	writel(0, FH_EFUSE_KEY);
 	return v;
 }
+#endif
 
 static u32 fh_chip_info(void)
 {
@@ -188,6 +203,8 @@ static u32 fh_chip_info(void)
 		return info;
 	}
 	return 0;
+#elif defined(CONFIG_TARGET_FH8852V201)
+	return 0x3;
 #elif defined(CONFIG_TARGET_FH8652)
 	return 0xc;
 #elif defined(CONFIG_TARGET_FH8656)
@@ -199,9 +216,12 @@ static u32 fh_chip_info(void)
 
 static void fh_pmu_slots_init(void)
 {
+#ifndef CONFIG_FULLHAN_V201
 	int lo = fh_efuse_byte(60), hi = fh_efuse_byte(61), phy = fh_efuse_byte(62);
+#endif
 	u32 info = fh_chip_info();
 
+#ifndef CONFIG_FULLHAN_V201
 	if (phy >= 0) {
 		fh_pmu_slot(FH_PMU_EPHY_PARAM, BIT(4), phy & 0x1f);
 		fh_pmu_slot(FH_PMU_EFUSE_364, BIT(13), (phy >> 5) & 7);
@@ -210,6 +230,7 @@ static void fh_pmu_slots_init(void)
 		fh_pmu_slot(FH_PMU_RTC_PARAM, BIT(5), lo | hi << 8);
 		fh_pmu_slot(FH_PMU_RTC_PARAM2, BIT(6), lo | hi << 8);
 	}
+#endif
 	if (info)
 		fh_pmu_slot(FH_PMU_CHIP_INFO, BIT(3), info);
 	fh_pmu_slot(FH_PMU_DDR_SIZE, BIT(1), gd->ram_size >> 17);
@@ -220,7 +241,8 @@ int board_init(void)
 {
 	gd->bd->bi_boot_params = FH_DDR_BASE + 0x100;
 	fh_pinmux_init();
-#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
+	defined(CONFIG_FULLHAN_V201)
 	fh_pmu_slots_init();
 #endif
 	return 0;
@@ -255,7 +277,8 @@ static ulong fh_bootcount_addr(void)
 {
 	ulong top = FH_DDR_BASE + gd->ram_size;
 
-	if (IS_ENABLED(CONFIG_FULLHAN_V200) || IS_ENABLED(CONFIG_FULLHAN_865X))
+	if (IS_ENABLED(CONFIG_FULLHAN_V200) || IS_ENABLED(CONFIG_FULLHAN_865X) ||
+	    IS_ENABLED(CONFIG_FULLHAN_V201))
 		return top - SZ_1M + SZ_256K;
 	if (IS_ENABLED(CONFIG_FULLHAN_V100) || IS_ENABLED(CONFIG_FULLHAN_8632))
 		return top - SZ_2M + SZ_512K;
@@ -396,6 +419,7 @@ void designware_board_adjust_link(struct phy_device *phydev)
 #define FH_SYS_CTRL_RMII_CLK	BIT(28)
 #define FH_SYS_CTRL_EXT_CLK	BIT(26)
 
+#ifndef CONFIG_FULLHAN_V201
 /* The external PHYs' own set-up, as the vendor GMAC_PhyInit() does it */
 static void fh_ext_phy_init(int addr, u32 id)
 {
@@ -412,6 +436,7 @@ static void fh_ext_phy_init(int addr, u32 id)
 		fh_mdio_write(addr, 31, 0);
 	}
 }
+#endif
 
 #if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
 /*
@@ -546,6 +571,98 @@ static void fh_phy_setup(void)
 	if (fh_ext_phy_setup())
 		fh_int_phy_setup();
 }
+#elif defined(CONFIG_FULLHAN_V201)
+#define FH_EPHY_BASE		0xF1800000
+#define FH_PMU_SWRSTN_NSR	(FH_PMU_BASE + 0x078)
+
+struct fh_ephy_reg {
+	u16 reg;
+	u32 val;
+};
+
+static const struct fh_ephy_reg fh_ephy_init1[] = {
+	{ 0x1274, 0x3c3 }, { 0xb6c, 0xf04 }, { 0x1340, 0 },
+	{ 0xba8, 0x20 }, { 0x18, 0xc02800 }, { 0x1c, 0x810000 },
+	{ 0x20, 0x340c }, { 0x24, 0x10131500 }, { 0x28, 0x1402800 },
+	{ 0x1c, 0xa1800000 }, { 0x28, 0x402800 }, { 0x14, 0x6000000 },
+	{ 0x20, 0x2340c }, { 0xc, 0xba0edfff }, { 0x10, 0x7fcbf9de },
+	{ 0xb98, 0xd150 }, { 0x1224, 0 }, { 0x12f0, 0 },
+	{ 0xbc0, 0x7de }, { 0xbc8, 0x9de }, { 0x70c, 0x401 },
+	{ 0xa84, 0x1d20 }, { 0x6d4, 0x3130 }, { 0xa6c, 0x818 },
+	{ 0xaec, 0x1000 }, { 0x658, 0x1c00 }, { 0x7d4, 0x6900 },
+	{ 0x6b8, 4 }, { 0x6e4, 0x4a0 }, { 0xbbc, 0x1759 },
+	{ 0xbf8, 0x100 }, { 0x794, 0x9000 }, { 0x788, 0xb },
+	{ 0x1378, 0x1823 },
+};
+
+static const struct fh_ephy_reg fh_ephy_init2[] = {
+	{ 0x680, 0x552 }, { 0x1274, 0 }, { 0xb6c, 0x704 },
+	{ 0x1340, 0 }, { 0xba8, 0 }, { 0x6c8, 0xc000 },
+	{ 0x6e0, 0x8508 }, { 0x1360, 0x137 }, { 0x76c, 0x430 },
+	{ 0x6b4, 0xfd00 },
+};
+
+static void fh_ephy_write(const struct fh_ephy_reg *r, int n)
+{
+	for (; n--; r++)
+		writel(r->val, FH_EPHY_BASE + r->reg);
+}
+
+static void fh_ephy_trim(void)
+{
+	u32 trim = readl(FH_PMU_EPHY_PARAM);
+	u32 cp = trim & BIT(15) ? trim >> 6 & 3 : 0;
+	u32 tx100 = trim & BIT(5) ? trim & 0x1f : 0;
+	u32 tx10 = trim & BIT(13) ? trim >> 8 & 0x1f : 0;
+
+	if (trim & BIT(5))
+		tx100 = tx100 < 16 ? 31 - tx100 : tx100 - 16;
+	if (trim & BIT(13))
+		tx10 = tx10 < 16 ? 31 - tx10 : tx10 - 16;
+
+	fh_pmu_update(FH_EPHY_BASE + 0x18, 3 << 22, cp << 22);
+	fh_pmu_update(FH_EPHY_BASE + 0xb7c, 3 << 6, cp << 6);
+	fh_pmu_update(FH_EPHY_BASE + 0x24, 0x1f << 8, tx100 << 8);
+	fh_pmu_update(FH_EPHY_BASE + 0x1308, 0x1f << 8, tx100 << 8);
+	fh_pmu_update(FH_EPHY_BASE + 0x24, 0x1f << 16, tx10 << 16);
+	fh_pmu_update(FH_EPHY_BASE + 0x1308, 0x1f, tx10);
+}
+
+static void fh_phy_setup(void)
+{
+	u32 id;
+	int addr;
+
+	clrbits_le32(FH_PMU_CLK_DIV7, BIT(7));
+	clrbits_le32(FH_EPHY_BASE, 0x180);
+	writel(0x247875, FH_EPHY_BASE + 0x28);
+	writel(0x3c3, FH_EPHY_BASE + 0x1274);
+	clrbits_le32(FH_PMU_CLK_GATE1, BIT(0));
+
+	writel(~BIT(30), FH_PMU_SWRSTN_NSR);
+	udelay(200);
+	writel(0xffffffff, FH_PMU_SWRSTN_NSR);
+
+	clrbits_le32(FH_EPHY_BASE + 0x1370, BIT(3));
+	fh_ephy_write(fh_ephy_init1, ARRAY_SIZE(fh_ephy_init1));
+	fh_pmu_update(FH_EPHY_BASE, 0xff000000, 0x23000000);
+	fh_pmu_update(FH_EPHY_BASE + 0x4, 0xff, 0x18);
+	fh_ephy_write(fh_ephy_init2, ARRAY_SIZE(fh_ephy_init2));
+	fh_pmu_update(FH_EPHY_BASE + 0x778, 0xff00, 0x2400);
+	fh_pmu_update(FH_EPHY_BASE + 0x77c, 0xff, 0x24);
+	fh_ephy_trim();
+	writel(3, FH_EPHY_BASE + 0x2c);
+	setbits_le32(FH_EPHY_BASE + 0x7f8, BIT(8));
+
+	fh_pmu_update(FH_PMU_CLK_DIV6, 0xf000000, 1 << 24);
+	clrbits_le32(FH_PMU_CLK_GATE, BIT(25));
+	setbits_le32(FH_PMU_SYS_CTRL, FH_SYS_CTRL_MAC_100M | FH_SYS_CTRL_RMII_CLK);
+	fh_pmu_reset(FH_PMU_SWRST_AHB, FH_SWRST_GMAC);
+
+	addr = fh_phy_find(&id);
+	if (addr >= 0)
+		printf("internal PHY %08x at %d, ", id, addr);
+}
 #else
 /*
  * An RMII PHY on the pads: IP101G, or RTL8201. RXDV is a strap, held low
@@ -595,7 +712,10 @@ static void fh_phy_setup(void)
 int board_eth_init(struct bd_info *bis)
 {
 	fh_phy_setup();
-	return designware_initialize(FH_GMAC_BASE, PHY_INTERFACE_MODE_RMII);
+	return designware_initialize(FH_GMAC_BASE,
+				     IS_ENABLED(CONFIG_FULLHAN_V201) ?
+				     PHY_INTERFACE_MODE_MII :
+				     PHY_INTERFACE_MODE_RMII);
 }
 #endif
 
@@ -614,6 +734,12 @@ static void fh_sdc0_setup(void)
 	fh_pmu_update(FH_PMU_CLK_DIV3, 0xf00, 2 << 8);	/* 1200 / 8 / 3 */
 	/* Drive at 180 degrees, sample at 0 */
 	fh_pmu_update(FH_PMU_CLK_GATE1, 0xff << 16, 8 << 20);
+#elif defined(CONFIG_FULLHAN_V201)
+	clrbits_le32(FH_PMU_CLK_GATE, FH_GATE_SDC0);
+	clrbits_le32(FH_PMU_CLK_GATE1, BIT(2));
+	fh_pmu_update(FH_PMU_CLK_DIV3, 0xf00, 4 << 8);	/* 1000 / 4 / 5 */
+	/* Drive at 180 degrees, sample at 0 */
+	fh_pmu_update(FH_PMU_CLK_GATE1, 0x77 << 16, 4 << 20);
 #elif defined(CONFIG_FULLHAN_V100)
 	clrbits_le32(FH_PMU_CLK_GATE, FH_GATE_SDC0);
 	fh_pmu_update(FH_PMU_CLK_DIV3, 0xf00, 0);		/* 100 / 2 */

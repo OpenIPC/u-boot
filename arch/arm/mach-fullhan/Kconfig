@@ -40,6 +40,13 @@ config TARGET_FH8658
 	help
 	  FH8658: the FH8652 die with external DDR3.
 
+config TARGET_FH8852V201
+	bool "FH8852V201"
+	select FULLHAN_V201
+	help
+	  FH8852V201: Cortex-A7 with 64 MiB of DDR in the package. Not an
+	  FH885xV200 part despite the name.
+
 config TARGET_FH8852V100
 	bool "FH8852 (V100)"
 	select FULLHAN_V100
@@ -83,6 +90,13 @@ config FULLHAN_865X
 	help
 	  The FH865x generation (FH8652/56/58, Cortex-A7), selected by
 	  its targets: the register map and set-up its parts share.
+
+config FULLHAN_V201
+	bool
+	select CPU_V7A
+	help
+	  The FH8852V201 generation (chip ID 0x20102801, Cortex-A7), selected
+	  by its targets: the register map and set-up its parts share.
 
 config FULLHAN_V100
 	bool

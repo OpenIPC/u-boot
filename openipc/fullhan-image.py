@@ -18,6 +18,7 @@ SDK image's header as text (fullhan-image.py extract wrote it); the build
 lays it out again with this U-Boot:
 
   fullhan-image.py <gen.boot> <u-boot.bin> <text base> <env offset> <out>
+                   [fullhan-spl binary, for a stage with file=fullhan-spl]
   fullhan-image.py extract <flash image> <out.boot> [first-stage file]
 """
 
@@ -109,7 +110,7 @@ def parse(path):
     return root, recs
 
 
-def build(desc, uboot_path, text, env, out_path):
+def build(desc, uboot_path, text, env, out_path, spl_path=None):
     root, recs = parse(desc)
     uboot = open(uboot_path, 'rb').read()
     npar = sum(r['kind'] == 'param' for r in recs)
@@ -134,8 +135,11 @@ def build(desc, uboot_path, text, env, out_path):
             osz = r['osz']
         else:
             if r['kind'] == 'stage':
-                raw = open(os.path.join(os.path.dirname(desc),
-                                        r['file']), 'rb').read()
+                path = spl_path if r['file'] == 'fullhan-spl' else \
+                    os.path.join(os.path.dirname(desc), r['file'])
+                if not path:
+                    sys.exit('%s: name the fullhan-spl binary' % desc)
+                raw = open(path, 'rb').read()
             else:
                 raw = uboot
             data = raw + bytes(-len(raw) % 0x80)
@@ -166,9 +170,9 @@ def build(desc, uboot_path, text, env, out_path):
 def main():
     if len(sys.argv) >= 4 and sys.argv[1] == 'extract':
         extract(*sys.argv[2:5])
-    elif len(sys.argv) == 6:
+    elif len(sys.argv) in (6, 7):
         build(sys.argv[1], sys.argv[2], int(sys.argv[3], 0),
-              int(sys.argv[4], 0), sys.argv[5])
+              int(sys.argv[4], 0), *sys.argv[5:])
     else:
         sys.exit(__doc__)
 
