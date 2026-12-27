@@ -83,6 +83,17 @@ void reset_cpu(void)
 		;
 }
 
+/* The flash controller's clock, 91.4 MHz, and reset */
+void fy_spic_init(void)
+{
+	writel(2, FY_CLK_SPIC_SEL);
+	setbits_le32(FY_APB_BUS_CLK, FY_APB_BUS_SPIC);
+	setbits_le32(FY_AHB_CLK, FY_AHB_CKG_SPIC | FY_AHB_CKG_SPIC_SSI);
+	setbits_le32(FY_AHB_RST, FY_AHB_RST_SPIC);
+	udelay(10);
+	clrbits_le32(FY_AHB_RST, FY_AHB_RST_SPIC);
+}
+
 /* Of the embedded Ethernet PHY; its registers go back to their defaults */
 void fy_ephy_clk_reset(void)
 {

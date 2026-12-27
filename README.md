@@ -24,8 +24,11 @@ Each image holds the boot ROM's header, its DDR scripts, the vendor ramboot
 on FH865x and V100, `openipc/fullhan-spl` on FH8852V201, and U-Boot. Write it at flash offset 0 as it is; the
 environment is at `0x40000`, the OpenIPC kernel at `0x50000`.
 
-`fy01` boots from SPI NOR only; a recorder with SPI NAND is not supported
-yet. The MC6850 (FY10P) is another SoC, with no image here.
+`fy01` has an image for each flash: `u-boot-fy01-nor.bin`, laid out as above,
+and `u-boot-fy01-nand.bin` for SPI NAND with 2 KiB pages, whose boot
+partition is 768 KiB, the environment at `0xC0000`, UBI after it at
+`0x100000`. A strap on the board says which flash the SoC boots from. The
+MC6850 (FY10P) is another SoC, with no image here.
 
 ## Build
 
@@ -36,9 +39,10 @@ Needs an ARM cross compiler (`arm-linux-gnueabi-` by default;
 bash build.sh                     # every SoC above
 bash build.sh fh8852v200          # a single SoC
 bash build.sh fh8852v200 fh8652   # several
+bash build.sh fy01-nand           # FY01's SPI NAND image
 ```
 
-Images land in `output/` as `u-boot-<soc>-nor.bin`; each SoC builds in
+Images land in `output/` as `u-boot-<soc>-nor.bin` (`-nand.bin`); each SoC builds in
 `output/build-<soc>-nor/`. The build prints how much of the 256 KiB boot
 partition is left, and fails if the image would reach the environment.
 

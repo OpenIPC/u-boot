@@ -35,6 +35,9 @@
 #define OPENIPC_SFC_NOR		"spi-nor"
 #define OPENIPC_SFC_NAND	"spi-nand"
 
+/* For the NAND build */
+#define CONFIG_SYS_MAX_NAND_DEVICE	1
+
 #ifdef __has_include
 #if !__has_include("openipc-common.h")
 #error "openipc-common.h is missing: build with build.sh, which brings the shared OpenIPC layer"

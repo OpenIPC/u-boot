@@ -199,6 +199,14 @@ model, unlike the cameras'.
   and leaves its rate in CNTFRQ: the kernel's device tree names none.
 - The kernel's command line comes from the ATAGs at `bi_boot_params`, for
   the device tree is appended to the zImage.
+- `fy01_config` is the board's, `fy01-nor_config` and `fy01-nand_config` the
+  flash's. One controller drives either flash: `drivers/spi/fy01_sfc.c` the
+  NOR, `drivers/mtd/nand/raw/fy01_nand.c` the NAND, with the controller's ECC
+  (8 bits in 1 KiB, the ROM's layout) and the chip's own off, so it is not
+  mainline's `spi-nand`. The parts are `openipc-spinand.h`'s with 2 KiB
+  pages; two-plane ones take the plane in the column. The ROM reads U-Boot's
+  image from NAND the same way, so a programmer must write the spare area too:
+  a dump of a page has ECC in bytes 18 to 31 and 50 to 63.
 - qemu-bench's `fy01` machine runs the first stage, but its DDR needs no
   training: **the DDR set-up has not run on silicon**.
 

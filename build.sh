@@ -101,7 +101,7 @@ build_fy01() {
     make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
 
     rm -rf "${builddir}"
-    mkconfig "${builddir}" openipc/fy01-${medium}_config && \
+    mkconfig "${builddir}" openipc/fy01_config openipc/fy01-${medium}_config && \
     make ${make_opts} olddefconfig </dev/null >/dev/null && \
     make ${make_opts} </dev/null && \
     mkdir -p "${builddir}/fy01boot" && \
@@ -129,6 +129,8 @@ build_soc() {
             build_fullhan "${soc}" fh8632 ;;
         fy01)
             build_fy01 nor 0x40000 ;;
+        fy01-nand)
+            build_fy01 nand 0xc0000 ;;
         *)
             echo "unsupported SoC: ${soc}" >&2
             return 1 ;;
@@ -137,7 +139,7 @@ build_soc() {
 
 ALL_SOCS="fh8852v200 fh8856v200 fh8858v200 fh8852v210 fh8856v210 fh8858v210
 fh8652 fh8656 fh8658 fh8852v201 fh8852v100 fh8856v100 fh8626v100 fh8833v100
-fy01"
+fy01 fy01-nand"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"

@@ -78,6 +78,7 @@
 
 #ifndef __ASSEMBLY__
 void fy_ephy_clk_reset(void);
+void fy_spic_init(void);
 #endif
 
 #endif

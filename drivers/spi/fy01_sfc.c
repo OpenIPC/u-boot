@@ -160,13 +160,7 @@ static int fy01_sfc_probe(struct udevice *bus)
 	if (!priv->regs)
 		return -EINVAL;
 
-	writel(2, FY_CLK_SPIC_SEL);
-	setbits_le32(FY_APB_BUS_CLK, FY_APB_BUS_SPIC);
-	setbits_le32(FY_AHB_CLK, FY_AHB_CKG_SPIC | FY_AHB_CKG_SPIC_SSI);
-	setbits_le32(FY_AHB_RST, FY_AHB_RST_SPIC);
-	udelay(10);
-	clrbits_le32(FY_AHB_RST, FY_AHB_RST_SPIC);
-
+	fy_spic_init();
 	writel(0, priv->regs + SFC_SSIENR);
 	writel(SFC_CTRLR0_MODE3_8BIT, priv->regs + SFC_CTRLR0);
 	writel(SFC_DONE, priv->regs + SFC_IMR);
