@@ -88,18 +88,21 @@ def main():
             print('cpu %s: vendor %s, ours %s' % (r, v[0].get(r), o[0].get(r)))
             bad += 1
     noted = set()
-    if not watchdog(o[1]):
-        print('the watchdog is not started')
+    if watchdog(o[1]) == a.chain:
+        print('the watchdog is %s' % ('started' if a.chain else 'not started'))
         bad += 1
     for x in sorted({x & ~3 for x in set(v[1]) | set(o[1])}):
         pv, po = ([s[1].get(x + i) for i in range(4)] for s in (v, o))
+        if name(x) in WATCHDOG and not a.chain and pv != po:
+            noted.add(name(x))
+            po[:2] = pv[:2]
         if pv == po:
             continue
         # the vendor writes 0 to registers of the interrupt controller that are 0 after a reset
         if x >> 12 == 0x16001 and po == [None] * 4 and pv == [0] * 4:
             noted.add(name(x))
             continue
-        if name(x) in EXPECTED or name(x) in WATCHDOG:
+        if name(x) in EXPECTED:
             noted.add(name(x))
             continue
         print('%s: vendor %s, ours %s' % (name(x), pv, po))
