@@ -471,10 +471,13 @@ int jz_net_initialize(struct bd_info *bis)
 	 * no frame leaves the JCO H42 (OpenIPC/firmware#3381).
 	 */
 	{
-	u16 id2 = 0;
+	u16 id1 = 0, id2 = 0;
 
 	if (!synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase, 0,
-				    PHY_ID_LOW_REG, &id2) && id2 == 0x128) {
+				    PHY_ID_HI_REG, &id1) &&
+	    !synopGMAC_read_phy_reg((u32 *)gmacdev->MacBase, 0,
+				    PHY_ID_LOW_REG, &id2) &&
+	    id1 == 0 && id2 == 0x128) {
 		clk_set_rate(MACPHY, 25000000);
 		udelay(50000);
 		jz_phy_reset_pulse();
