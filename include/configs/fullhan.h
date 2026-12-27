@@ -43,7 +43,8 @@
  * same for the others. FH8626V100's kernel reserves its media and ARC
  * memory from its device tree, so it is given all of the DDR.
  */
-#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X)
+#if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
+	defined(CONFIG_FULLHAN_V201)
 #define OPENIPC_OSMEM		"32M"
 #elif defined(CONFIG_FULLHAN_8626)
 #define OPENIPC_OSMEM		"64M"
@@ -61,7 +62,7 @@
  * 3.0.8 SDK for it used.
  */
 #if defined(CONFIG_FULLHAN_V200) || defined(CONFIG_FULLHAN_865X) || \
-	defined(CONFIG_FULLHAN_8626)
+	defined(CONFIG_FULLHAN_V201) || defined(CONFIG_FULLHAN_8626)
 #define OPENIPC_SFC		"spi0.0"
 #else
 #define OPENIPC_SFC		"spi_flash"
