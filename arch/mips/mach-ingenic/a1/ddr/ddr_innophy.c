@@ -627,6 +627,16 @@ int ddrp_set_rfifo()
 }
 
 /* DDR sdram init */
+/* The display's port, 3, before the others, or it runs dry */
+static void ddrc_port_priority(void)
+{
+	int i;
+
+	for (i = 1; i <= 8; i++)
+		ddr_writel(ddr_readl(DDRC_CCHC(i)) | (i == 3 ? 0xf : 0x2),
+			   DDRC_CCHC(i));
+}
+
 void sdram_init(void)
 {
 	enum ddr_type type;
@@ -698,6 +708,7 @@ void sdram_init(void)
 		ddr_writel(0, DDRC_AUTOSR_EN);
 	}
 
+	ddrc_port_priority();
 	ddr_writel(pddr_params->DDRC_HREGPRO_VALUE, DDRC_HREGPRO);
 	ddr_writel(pddr_params->DDRC_PREGPRO_VALUE, DDRC_PREGPRO);
 	//ddrp_set_rx_vref();
