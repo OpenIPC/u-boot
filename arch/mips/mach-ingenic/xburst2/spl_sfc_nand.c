@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
- * SPL: read from SPI NAND on the T40's SFC, as the vendor SPL does
+ * SPL: read from SPI NAND on the T40's or the A1's SFC, as the vendor SPL does
  * (common/spl/spl_sfc_nand.c of OpenIPC/u-boot-t40): the SFC at
  * CONFIG_SFC_NAND_RATE with the timing ddr-style computed on the build host
  * (sfc_timing_val.h), the chip found by its ID in the table the host makes
@@ -29,8 +29,18 @@
 static struct spl_nand_param *curr_device;
 /* A part not in sfc_nand_params.h: the shared table's entry, or its ONFI page */
 static const struct openipc_spinand *curr_generic;
-static struct openipc_spinand spl_onfi;
+static struct openipc_spinand spl_part;
 static struct spl_nand_param spl_generic;
+
+/* openipc_spinand_ids[] without what the SPL does not use */
+static const struct {
+	u8 id[5];
+	u8 id_len:3, nodummy:1, addr3:1, planes2:1, page4k:1;
+	u8 ecc_shift:4, ecc_bits:4;
+	u16 ecc_uncor;
+} spl_ids[] = {
+#include "spl_spinand_ids.h"
+};
 
 static inline void sfc_writel(unsigned int value, unsigned short offset)
 {
@@ -254,6 +264,27 @@ static int probe_id_list(unsigned char *id)
 	return 0;
 }
 
+/* openipc_spinand_find() on the packed table */
+static const struct openipc_spinand *spl_find(unsigned char *id, int nodummy)
+{
+	int i, best = -1;
+
+	for (i = 0; i < ARRAY_SIZE(spl_ids); i++)
+		if (spl_ids[i].nodummy == nodummy &&
+		    !memcmp(spl_ids[i].id, id, spl_ids[i].id_len) &&
+		    (best < 0 || spl_ids[i].id_len > spl_ids[best].id_len))
+			best = i;
+	if (best < 0)
+		return NULL;
+	spl_part.page = spl_ids[best].page4k ? 4096 : 2048;
+	spl_part.planes = spl_ids[best].planes2 ? 2 : 1;
+	spl_part.addr3 = spl_ids[best].addr3;
+	spl_part.ecc_shift = spl_ids[best].ecc_shift;
+	spl_part.ecc_bits = spl_ids[best].ecc_bits;
+	spl_part.ecc_uncor = spl_ids[best].ecc_uncor;
+	return &spl_part;
+}
+
 static int spinand_probe_id(struct jz_sfc *sfc)
 {
 	/*
@@ -271,9 +302,9 @@ static int spinand_probe_id(struct jz_sfc *sfc)
 		if (!probe_id_list(id))
 			return 0;
 	}
-	curr_generic = openipc_spinand_find((unsigned char *)idw[1], 5, 0);
+	curr_generic = spl_find((unsigned char *)idw[1], 0);
 	if (!curr_generic)
-		curr_generic = openipc_spinand_find((unsigned char *)idw[0], 5, 1);
+		curr_generic = spl_find((unsigned char *)idw[0], 1);
 	return curr_generic ? 0 : -ENODEV;
 }
 
@@ -292,16 +323,16 @@ static int spinand_onfi(void)
 	struct jz_sfc sfc;
 	unsigned int x;
 
-	spl_onfi.page = 2048;
-	spl_onfi.planes = 1;
-	curr_generic = &spl_onfi;
+	spl_part.page = 2048;
+	spl_part.planes = 1;
+	curr_generic = &spl_part;
 	spinand_generic();
 	x = BITS_ECC_EN | 0x40;
 	SFC_SEND_COMMAND(&sfc, CMD_SET_FEATURE, 1, FEATURE_REG_FEATURE1, 1, 0,
 			 1, 1);
 	sfc_write_data(&x, 1);
 	x = spinand_read_page(1, 0, (unsigned char *)buf, sizeof(buf), 2048);
-	if (x || openipc_spinand_onfi((unsigned char *)buf, sizeof(buf), &spl_onfi)) {
+	if (x || openipc_spinand_onfi((unsigned char *)buf, sizeof(buf), &spl_part)) {
 		curr_generic = NULL;
 		return -ENODEV;
 	}

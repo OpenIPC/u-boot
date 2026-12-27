@@ -41,6 +41,7 @@ enum clk_id {
 	MSC0 = MSC,
 	MSC1,
 	SFC0,
+	SFC_CLK = SFC0,
 	SFC1,
 	CGU_CNT,
 	CPU = CGU_CNT,
