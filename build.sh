@@ -107,7 +107,7 @@ build_soc() {
 }
 
 # The targets with an SPI NAND image as well
-NAND_SOCS="t40n t40xp t40a"
+NAND_SOCS="t40n t40xp t40a a1"
 
 build_target() {
     build_soc "$1" nor || return 1

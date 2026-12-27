@@ -627,7 +627,11 @@ void sfc_message_init(struct sfc_message *m)
 static int sfc_ctl_init(struct sfc *sfc)
 {
 	unsigned int reg_clkgr = cpm_inl(CPM_CLKGR0);
+#ifdef CONFIG_A1
+	unsigned int gate = CPM_CLKGR_SFC0 | CPM_CLKGR_SFC1;
+#else
 	unsigned int gate = 0 | CPM_CLKGR_SFC | CPM_CLKGR_SSI1;
+#endif
 
 	reg_clkgr &= ~gate;
 	cpm_outl(reg_clkgr,CPM_CLKGR0);

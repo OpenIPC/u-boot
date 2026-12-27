@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0+
 #
-# SPI NAND on the Ingenic T40's SFC: the vendor's drivers/mtd/devices/
+# SPI NAND on the Ingenic T40's and A1's SFC: the vendor's drivers/mtd/devices/
 # jz_sfc_v1 of OpenIPC/u-boot-t40, its transfer layer, the NAND layer
 # and its chip drivers
 

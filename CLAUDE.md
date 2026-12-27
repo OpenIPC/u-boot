@@ -59,7 +59,7 @@ The names are u-boot-ingenic's (`u-boot-<target>-nor.bin` in
 OpenIPC/firmware `latest`), and each target selects what its boards.cfg
 line selected there. u-boot-t40 published its T40 images as
 `u-boot-<target>-universal.bin`; here they are `-nor.bin` like the rest,
-and the T40s have SPI NAND images too, `u-boot-<target>-nand.bin` (from
+and the T40s and the A1 have SPI NAND images too, `u-boot-<target>-nand.bin` (from
 u-boot-t40's isvp_t40*_sfcnand; see "T40 SPI NAND"). The clocks and the DDR chip follow from the Kconfig
 options in `arch/mips/mach-ingenic/include/mach/<soc>-hw.h`, the vendor
 header's hardware section.
@@ -212,10 +212,14 @@ package, or an `A1ALL` for four of them; this is `A1ALL` with the A1A added.
   `openipc/tools/logo/gen-logo.py`.
 - `osmem` / `rmem` default to the A1N NVR's 190M / 66M; `a1_memory_env()`
   gives the A1L, A1X and A1A theirs while both are at the default.
+- `u-boot-a1-nand.bin` is the SPI NAND image, again one for every package:
+  the T40's (below) on SFC0, with the A1 SDK's 50 MHz, 27 KiB slot and x1
+  reads (`CONFIG_SPI_STANDARD`). The SPL has some 700 bytes left there with
+  the five DDR tables.
 
 ### T40 SPI NAND
 
-`build.sh t40n` (and t40xp, t40a) builds a second image with
+`build.sh t40n` (and t40xp, t40a, a1) builds a second image with
 `openipc/nand_config` after the target's fragments, as openipc-hisilicon
 builds its NAND images; `NAND_SOCS` in build.sh names the targets.
 
@@ -232,6 +236,8 @@ builds its NAND images; `NAND_SOCS` in build.sh names the targets.
   (`sfc_nand_params.h`) and the timing are made on the build host from
   the vendor's tools/ingenic-tools/nand_device, both byte-identical to the
   vendor build's.
+- The SPL has the shared table without names, spare and block counts:
+  `spl_spinand_ids`, a host program, writes `spl_spinand_ids.h` from it.
 - A part in neither chip list (SPL `sfc_nand_params.h`, U-Boot `chips/`)
   is looked up in the shared layer's `include/openipc-spinand.h` (ID after
   the dummy byte, then without), else read from its ONFI parameter page
