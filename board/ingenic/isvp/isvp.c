@@ -156,19 +156,21 @@ int board_early_init_f(void)
 }
 
 #ifdef CONFIG_A1
-/* The default split is the 256 MiB parts': give the other packages theirs */
+/* The default is the 256 MiB parts'; RAM past 256 MiB is at 0x30000000 */
 static void a1_memory_env(void)
 {
 	const char *os = env_get("osmem"), *rm = env_get("rmem");
+	char buf[40];
 
 	if (!os || strcmp(os, OPENIPC_OSMEM) || !rm || strcmp(rm, OPENIPC_RMEM))
 		return;
 	if (pddr_params->ram_mib < 256) {
-		env_set("osmem", "80M");
-		env_set("rmem", "48M@0x5000000");
+		env_set("osmem", A1L_OSMEM);
+		env_set("rmem", A1L_RMEM);
 	} else if (pddr_params->ram_mib > 256) {
-		env_set("osmem", "254M");
-		env_set("rmem", "258M@0x2FE00000");
+		snprintf(buf, sizeof(buf), "255M@0 mem=%uM@0x30000000",
+			 (unsigned int)pddr_params->ram_mib - 256);
+		env_set("osmem", buf);
 	}
 }
 #endif
@@ -310,6 +312,11 @@ ulong board_get_usable_ram_top(ulong total_size)
 	ulong top = min_t(ulong, gd->ram_top, CONFIG_SYS_SDRAM_BASE + SZ_256M);
 	char *e;
 	ulong k = rmem_keep_base(OPENIPC_RMEM, &e);
+
+#ifdef CONFIG_A1
+	if (!k)
+		k = rmem_keep_base(A1L_RMEM, &e);
+#endif
 
 	return k && k < top ? k : top;
 }
