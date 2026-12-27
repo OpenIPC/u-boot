@@ -375,13 +375,15 @@ Every infinity2m, infinity6, 6b0, 6e and 6c part also builds for SPI NAND,
 | `t41l` `t41lq` | XBurst2 ×2 | 64 MiB DDR2 | NOR | |
 | `t41n` `t41nq` `t41a` | XBurst2 ×2 | 128 MiB DDR3 | NOR | |
 | `t41zx` `t41xq` | XBurst2 ×2 | 256 MiB DDR3 | NOR | |
+| `a1` | XBurst2 ×2 | 128 MiB to 2 GiB | NOR, NAND | one image for A1N, A1NT, A1X, A1L and A1A; the SPL reads the package from eFuse; tested in qemu only |
 
-- Every image, NOR and the T40's NAND, is published to OpenIPC/firmware.
+- Every image, NOR and the T40's and A1's NAND, is published to OpenIPC/firmware.
   The target names are
   [OpenIPC/u-boot-ingenic](https://github.com/OpenIPC/u-boot-ingenic)'s;
   `l` parts run at lower clocks.
 - The image is the vendor SPL, built from source, followed by U-Boot
   (lzop). On NOR, U-Boot starts at `0x6800`; on NAND, at `0x6c00`.
+  On the A1's NOR it starts at `0x8800`.
 - Building needs `mipsel-linux-gnu-` and `lzop`. For `.img` recovery
   files, use `mkimage -A mips`.
 
