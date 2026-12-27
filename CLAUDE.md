@@ -75,6 +75,7 @@ rockchip's `SF: Detected` suffix (width, opcode, clocks): it is left out.
 | `fh8852v100`, `fh8856v100` | `TARGET_FH8852V100/FH8856V100` | FH885x V100 | ARM1176 | 64 / 128 MiB |
 | `fh8626v100` | `TARGET_FH8626V100` | FH8626V100 | ARM1176 | 64 MiB |
 | `fh8833v100` | `TARGET_FH8632` | FH8632 (kernel name FH8833) | ARM1176 | 64 MiB |
+| `fy01` | `TARGET_FY01` | Molchip FY01 (MC6630, MC6830) | 2 x Cortex-A7 | 256 / 512 MiB |
 
 The names are OpenIPC/firmware's where it has the SoC (`fh8833v100`,
 `fh885{2,6}v100`, `fh885{2,6,8}v2{0,1}0`). The V210 parts are the V200
@@ -183,6 +184,23 @@ Without them the kernel prints "unknown chip" and 0 Mbit, and OpenIPC's
 FH865x, where the ramboot fills all but 0x33C and keeps them. On FH8858 the
 camera's ramboot also probes the external DDR3's size; with no ramboot that
 is the ROM's type-0x43 script alone, not checked on an FH8858.
+
+**FY01** (Molchip) shares none of this. Its ROM reads `PERF`, an address
+and a length at flash 0 and copies that much to SRAM (`0x38B00000`, 32 KiB
+at most). That is `board/fullhan/fy01boot`: PLLs, DDR training with the
+SDK's PHY firmware (`ddr.fw`), then U-Boot from flash `0x8000` to
+`0x81600000`. One image serves the MC6630 and the MC6830, whose DDR tables
+are the same. `fy01-image.py` lays it out. The board is `board/fullhan/fy01`,
+the memory map `include/configs/fy01.h`, the device tree
+`arch/arm/dts/fy01-openipc.dts`; Ethernet, USB and the flash use the driver
+model, unlike the cameras'.
+
+- `timer_init()` measures the generic timer, which counts the CPU's clock,
+  and leaves its rate in CNTFRQ: the kernel's device tree names none.
+- The kernel's command line comes from the ATAGs at `bi_boot_params`, for
+  the device tree is appended to the zImage.
+- qemu-bench's `fy01` machine runs the first stage, but its DDR needs no
+  training: **the DDR set-up has not run on silicon**.
 
 `openipc/<generation>.boot` holds, as text, the header of a camera's flash
 or SDK image (`fullhan-image.py extract` wrote them; the comment at the top

@@ -1,7 +1,7 @@
 # OpenIPC U-Boot for Fullhan
 
 Mainline U-Boot v2022.10 with the OpenIPC boot layer, for Fullhan IP camera
-SoCs. The upstream U-Boot documentation is in [`README`](README) and
+SoCs and the FY01 recorders of Molchip, a Fullhan company. The upstream U-Boot documentation is in [`README`](README) and
 `doc/`; the details of this port are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Images
@@ -18,10 +18,14 @@ One NOR image per SoC, `u-boot-<soc>-nor.bin`:
 | `fh8852v100`, `fh8856v100` | FH885x V100 | ARM1176 | 64 / 128 MiB |
 | `fh8626v100` | FH8626V100 | ARM1176 | 64 MiB |
 | `fh8833v100` | FH8632 (FH8833) | ARM1176 | 64 MiB |
+| `fy01` | Molchip FY01 (MC6630, MC6830) | 2 x Cortex-A7 | 256 / 512 MiB |
 
 Each image holds the boot ROM's header, its DDR scripts, the vendor ramboot
 on FH865x and V100, `openipc/fullhan-spl` on FH8852V201, and U-Boot. Write it at flash offset 0 as it is; the
 environment is at `0x40000`, the OpenIPC kernel at `0x50000`.
+
+`fy01` boots from SPI NOR only; a recorder with SPI NAND is not supported
+yet. The MC6850 (FY10P) is another SoC, with no image here.
 
 ## Build
 
@@ -48,7 +52,8 @@ run ub                            # fetches u-boot-<soc>-nor.bin, writes it at 0
 ```
 
 or with `sf write` of the file at offset 0, or with a programmer. SD card
-and TFTP recovery work as on the other OpenIPC families.
+and TFTP recovery work as on the other OpenIPC families. FY01 has no SD host:
+its recovery medium is a USB stick.
 
 ## Status
 

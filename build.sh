@@ -92,6 +92,26 @@ build_fullhan() {
         "output/u-boot-${soc}-nor.bin" "${builddir}/fullhan-spl/spl.bin"
 }
 
+# FY01 (MC6630, MC6830), Molchip's: the mask ROM loads a first stage of our
+# own, board/fullhan/fy01boot, which sets up the DDR and loads U-Boot.
+build_fy01() {
+    medium=$1
+    limit=$2
+    builddir=${BOOT_SRCDIR}/output/build-fy01-${medium}
+    make_opts="-C ${BOOT_SRCDIR} O=${builddir} -j$(nproc)"
+
+    rm -rf "${builddir}"
+    mkconfig "${builddir}" openipc/fy01-${medium}_config && \
+    make ${make_opts} olddefconfig </dev/null >/dev/null && \
+    make ${make_opts} </dev/null && \
+    mkdir -p "${builddir}/fy01boot" && \
+    make -C board/fullhan/fy01boot O="${builddir}/fy01boot" || return 1
+
+    python3 openipc/fy01-image.py "${medium}" \
+        "${builddir}/fy01boot/fy01boot.bin" "${builddir}/u-boot.bin" \
+        "${limit}" "output/u-boot-fy01-${medium}.bin"
+}
+
 build_soc() {
     soc=$1
     case "${soc}" in
@@ -107,6 +127,8 @@ build_soc() {
             build_fullhan "${soc}" fh8626v100 ;;
         fh8833v100)
             build_fullhan "${soc}" fh8632 ;;
+        fy01)
+            build_fy01 nor 0x40000 ;;
         *)
             echo "unsupported SoC: ${soc}" >&2
             return 1 ;;
@@ -114,7 +136,8 @@ build_soc() {
 }
 
 ALL_SOCS="fh8852v200 fh8856v200 fh8858v200 fh8852v210 fh8856v210 fh8858v210
-fh8652 fh8656 fh8658 fh8852v201 fh8852v100 fh8856v100 fh8626v100 fh8833v100"
+fh8652 fh8656 fh8658 fh8852v201 fh8852v100 fh8856v100 fh8626v100 fh8833v100
+fy01"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
