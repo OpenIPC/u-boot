@@ -32,6 +32,8 @@
 /* The SoC's pin functions: gpio_func[] and uart_gpio_func[] */
 #if defined(CONFIG_T40)
 #include "../t40/gpio_func.c"
+#elif defined(CONFIG_A1)
+#include "../a1/gpio_func.c"
 #endif
 
 DECLARE_GLOBAL_DATA_PTR;

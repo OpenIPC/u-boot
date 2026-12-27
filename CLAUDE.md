@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this branch is
 
 `openipc-ingenic` is OpenIPC's U-Boot for Ingenic's XBurst camera SoCs: the
-T10, T20, T21, T23, T30 and T31 and their package variants, and the XBurst2
-T40 and T41. The tree is
+T10, T20, T21, T23, T30 and T31 and their package variants, the XBurst2
+T40 and T41, and the A1 NVR SoC (XBurst2). The tree is
 **mainline U-Boot v2022.10**, the same release as the other `openipc-*`
 branches, plus:
 
@@ -22,7 +22,8 @@ branches, plus:
 - the T40 from [OpenIPC/u-boot-t40](https://github.com/OpenIPC/u-boot-t40)
   (the vendor XBurst2 U-Boot 2013.07, with OpenIPC's "Sync" commit);
 - the T41 from the Ingenic T41 SDK 1.2.0 (20230713) U-Boot, which no
-  OpenIPC repository carried.
+  OpenIPC repository carried;
+- the A1 from the Ingenic A1 SDK 1.7.0 U-Boot.
 
 The whole boot chain is built here from source, the vendor SPL included;
 there is no binary blob (u-boot-ingenic shipped one for the T31LC: it is
@@ -52,6 +53,7 @@ and the README.
 | t31n, t31l, t31x, t31a, t31al, t31lc | T31 (+LITE, +DDR2_128M, +DDR3_128M+T31A, +T31AL, +T31LC) | 1404 / 500, 1008 / 500, 1392 / 600, T31A 1392 / 750, T31LC 1104 / 500 MHz | DDR2/DDR3 64/128 MiB |
 | t40n, t40xp, t40a | T40 + T40N / T40XP / T40A (XBurst2) | 912 / 550, 1008 / 700, 1008 / 700 MHz | DDR2 128 MiB, DDR3 256 MiB, DDR3 1 GiB |
 | t41l, t41lq, t41n, t41nq, t41a, t41zx, t41xq | T41 + T41L / T41LQ / T41N / T41NQ / T41A / T41ZX / T41XQ (XBurst2) | 1104 / 600 (L, LQ), 1104 / 750 (N), 1104 / 700 (NQ, ZX, XQ), 1300 / 800 (A) MHz | DDR2 64 MiB (L, LQ), DDR3 W631GU6NG 128 MiB (N, NQ, A), W632GU6NG 256 MiB (ZX, XQ) |
+| a1 | A1 (XBurst2) | A1N, A1L 1104 / 804, A1NT, A1X 1104 / 700, A1A 1200 / 804 MHz | DDR3: A1L 128, A1N and A1NT 256, A1X 512 MiB, A1A 2 GiB; one image, picked by eFuse |
 
 The names are u-boot-ingenic's (`u-boot-<target>-nor.bin` in
 OpenIPC/firmware `latest`), and each target selects what its boards.cfg
@@ -182,6 +184,27 @@ The T40's flow, with what the T41 SDK's SPL changes (`arch/mips/cpu/xburst2/t41`
   on PB28; link, speed and duplex by the SDK's PHY table (OUI).
 - The kernels' MTD id is `sfc0_nor`. The `_lp` SDK builds (lower clocks)
   are a clock profile of the same chips and are not built.
+
+### A1 (XBurst2)
+
+One image, `u-boot-a1-nor.bin`, for every package. The SDK builds one per
+package, or an `A1ALL` for four of them; this is `A1ALL` with the A1A added.
+
+- `a1/Makefile` builds the SDK's `ddr_params_creator` once per package and
+  `a1/params.c` holds the five results (clocks, DDRC and PHY values).
+  `a1_params_init()` points `pddr_params` at the one the eFuse names
+  (0xb3540250 >> 16: 1111 A1N, 2222 A1X, 3333 A1L, 4444 A1A, 5555 A1NT), in
+  the SPL, before relocation and again after it. An unknown code stops the SPL.
+- The A1A's write levelling, `#ifdef CONFIG_A1A` in the SDK, is a check of
+  the code in `a1/ddr/ddr_innophy.c`.
+- The SPL slot is the SDK's 34 KiB (0x8800, `ingenic-image.py --slot`).
+- Pins and GPIO are the T40's code (`xburst2/gpio.c`) with `a1/gpio_func.c`;
+  the flash is on SFC0 as on the T41, MTD id `jz_sfc`.
+- Ethernet is GMAC0 only, a DWC XGMAC (`drivers/net/a1_xgmac.c`): RMII, a
+  25 MHz PHY clock, PHY reset on PC18, which is the SDK's default board and
+  the A1N NVRs seen. GMAC1's reset pin differs between boards.
+- `osmem` / `rmem` default to the A1N NVR's 190M / 66M; `a1_memory_env()`
+  gives the A1L, A1X and A1A theirs while both are at the default.
 
 ### T40 SPI NAND
 
