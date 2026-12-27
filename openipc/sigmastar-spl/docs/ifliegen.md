@@ -88,15 +88,16 @@ it on. The SDK archives have no source for it.
 ## Options of this family (all off but RESUME)
 | option | what | bytes, alone |
 |---|---|---|
-| - | NOR, our monitor | 23424 of 49152 |
-| TFA=1 | the vendor's TF-A instead of our monitor | 18800 |
-| NAND=1, SD=1, EMMC=1, USB=1 | shared stores, picked by the straps; all four 35360 | 27936, 26960, 25072, 26400 |
-| RESUME=0 | does not go back to a suspended kernel; the default is 1 | 22432 |
-| FAST_BOOT=1, 2, 3 | Linux; RTOS; Linux + RTOS on the second core | 25616, 25552, 26128 |
-| AB_SLOTS=1 (with FLASH_TABLE_UPDATE=1) | counts the A/B slots in ENV, ENV1; NOR only | 25664 |
-| TZ_OPEN=1 | opens the bus for an OP-TEE, below | 23744 |
-| DDR_SET=1 | DDR values of the dual-OS and UART builds | 23424 |
-| DDR_MODE_AGAIN=1 | package 04 sets the DRAM's modes a second time, as the SDK's builds do; loaders on SSC385 cameras do not | 23600 |
+| - | NOR, our monitor | 23552 of 49152 |
+| TFA=1 | the vendor's TF-A instead of our monitor | 21808 |
+| NAND=1, SD=1, EMMC=1, USB=1 | shared stores, picked by the straps; all four 35488 | 28064, 27088, 25200, 26528 |
+| RESUME=0 | does not go back to a suspended kernel; the default is 1 | 22288 |
+| BOOT_WATCHDOG=0 | does not start the watchdog, for a U-Boot that does not stop it; the default is 10 s | 23520 |
+| FAST_BOOT=1, 2, 3 | Linux; RTOS; Linux + RTOS on the second core | 25744, 25680, 26256 |
+| AB_SLOTS=1 (with FLASH_TABLE_UPDATE=1) | counts the A/B slots in ENV, ENV1; NOR only | 25792 |
+| TZ_OPEN=1 | opens the bus for an OP-TEE, below | 23872 |
+| DDR_SET=1 | DDR values of the dual-OS and UART builds | 23552 |
+| DDR_MODE_AGAIN=1 | package 04 sets the DRAM's modes a second time, as the SDK's builds do; loaders on SSC385 cameras do not | 23648 |
 
 ## What the other builds do
 **A/B** (90bf875a NOR, 9b62772b NAND). A step in the IPL reads both environments (0x1000 bytes: CRC, serial, data; U-Boot's
@@ -185,6 +186,8 @@ From ifado by vpath, unchanged: nor.c, uimage.c, cust.c, start.S. From infinity6
 
 One SSC385 camera (package 04, 64 MiB, SPI NOR) starts with it from a whole-flash image: DRAM start and memory
 test, NOR read, the monitor, U-Boot, OpenIPC's Linux. The second core also came up later, from the running system.
+It also started after a dozen power-ons in a row with the watchdog running into U-Boot. From Linux, a watchdog left to run out resets
+the chip and the next start is a normal one.
 Not run on silicon: the other packages, SPI NAND, SD, suspend, the fuse service.
 
 Do not write to the DMA's FIFO (1107.17) for debugging once U-Boot has left DMA mode: a build whose second core did
@@ -195,7 +198,7 @@ that hung where Linux opens its console, and the same build without it starts.
   reset values, DRAM sizes and BIST failures; register writes in order and delays. 1840 runs, 784058 events, 471 halts on both sides,
   152 double BIST failures, 0 mismatches. Known differences are taken out only where they are as described in the tool: second
   UART, 1659.0D, DMA console, flash pads. Skipped: 3 emulator builds, the UART build (no step table), WB1G.
-- ifliegen_bootcheck.py (Unicorn, reset to U-Boot): 106 boots, 24 flash records, 0 differ.
+- ifliegen_bootcheck.py (Unicorn, reset to U-Boot): 109 boots, 25 flash records, 0 differ but for the watchdog, which ours must have started.
 - ifliegen_auth.py: 80 signed or encrypted boots, damaged and unsigned TF-A too, 0 differ. The engine models are ours.
 - ifliegen_slots.py: 39 environments byte for byte as the vendor's A/B build, 4 of our own.
 - ifliegen_systems.py (QEMU): a small program in place of U-Boot, Linux and RTOS prints registers, world, tags and PSCI's
