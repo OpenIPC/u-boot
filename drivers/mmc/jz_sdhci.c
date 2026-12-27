@@ -16,11 +16,18 @@
 #include <malloc.h>
 #include <mmc.h>
 #include <sdhci.h>
+#include <linux/delay.h>
 #include <asm/arch/base.h>
 #include <asm/arch/clk.h>
 
+#ifdef CONFIG_A1
+/* the A1 SDK's limits */
+#define JZ_SDHCI_MAX_CLK	25000000
+#define JZ_SDHCI_MIN_CLK	200000
+#else
 #define JZ_SDHCI_MAX_CLK	50000000
 #define JZ_SDHCI_MIN_CLK	400000
+#endif
 
 static void jz_set_mmc_clk(struct sdhci_host *host, u32 div)
 {
@@ -33,6 +40,9 @@ static void jz_set_mmc_clk(struct sdhci_host *host, u32 div)
 #endif
 #ifdef CONFIG_JZ_MMC_MSC1
 	clk_set_rate(MSC1, clock * 2);
+#endif
+#ifdef CONFIG_A1
+	udelay(5000);
 #endif
 }
 

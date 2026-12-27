@@ -34,6 +34,9 @@
 #endif
 #include <mach/ingenic.h>
 #include <mach/global_info.h>
+#ifdef CONFIG_A1
+#include <a1_ddr.h>
+#endif
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -41,8 +44,10 @@ DECLARE_GLOBAL_DATA_PTR;
 gd_t gdata __section(".data");
 static struct global_info ginfo __section(".data") = {
 	.extal		= CONFIG_SYS_EXTAL,
+#ifndef CONFIG_A1	/* by the package, a1_params_init() */
 	.cpufreq	= CONFIG_SYS_CPU_FREQ,
 	.ddrfreq	= CONFIG_SYS_MEM_FREQ,
+#endif
 	.uart_idx	= CONFIG_SYS_UART_INDEX,
 	.baud_rate	= CONFIG_BAUDRATE,
 };
@@ -134,8 +139,8 @@ static void __noreturn ingenic_spl_boot_flash(void)
 			"lw $0,0(%0)   \n\t"
 			".set pop      \n\t"
 			::"r" (0xa0000000));
-#ifdef CONFIG_T41
-	/* the T41 vendor SPL changes those bits only */
+#if defined(CONFIG_T41) || defined(CONFIG_A1)
+	/* the T41 and A1 vendor SPLs change those bits only */
 	writel((readl((void __iomem *)0xb2200060) & ~(0x7 << 10)) | (0x1 << 10),
 	       (void __iomem *)0xb2200060);
 #else
@@ -157,7 +162,11 @@ static void __noreturn ingenic_spl_boot_flash(void)
 /* TCU timer 3 counts from here, for the vendor's boot-time stamps */
 static void init_bootuptime_timer(void)
 {
+#ifdef CONFIG_A1
+	writel(TCU_TCSR_PRESCALE16, TCU_TCSR(3));
+#else
 	writel(TCU_TCSR_PRESCALE16 | TCU_TCSR_RTC_EN, TCU_TCSR(3));
+#endif
 	writel(0xffff, TCU_TDFR(3));
 	writel(0, TCU_TCNT(3));
 	writel(TCU_TER_TCEN3, TCU_TESR);
@@ -180,16 +189,27 @@ void board_init_f(ulong dummy)
 
 	gd = &gdata;
 
+#ifdef CONFIG_A1
+	/* stop the watchdog */
+	writel(0, (void __iomem *)0xb0002004);
+#endif
+
 #ifdef CONFIG_CPU_XBURST2
 	/* close the CCU IFU simple loop, as the T40 vendor SPL; the T41's
 	 * sets bits 6:5 too */
-#ifdef CONFIG_T41
+#if defined(CONFIG_T41) || defined(CONFIG_A1)
 	writel(readl((void __iomem *)0xb2200fe0) | 0x00000078,
 	       (void __iomem *)0xb2200fe0);
 #else
 	writel(readl((void __iomem *)0xb2200fe0) | 0x00000018,
 	       (void __iomem *)0xb2200fe0);
 #endif
+#endif
+
+#ifdef CONFIG_A1
+	/* the L1 prefetcher's trust feature off, as the A1 vendor SPL */
+	writel(readl((void __iomem *)0xb2200060) | 0x00000010,
+	       (void __iomem *)0xb2200060);
 #endif
 
 	gd->arch.gi = &ginfo;
@@ -249,6 +269,18 @@ void board_init_f(ulong dummy)
 		puts("Board info: not support\n");
 		break;
 	}
+#endif
+
+#ifdef CONFIG_A1
+	if (!a1_params_init()) {
+		printf("Board info: chip type 0x%x not supported\n",
+		       a1_chip_type());
+		hang();
+	}
+	printf("Board info: %s, %u MiB DDR\n", pddr_params->name,
+	       pddr_params->ram_mib);
+	ginfo.cpufreq = pddr_params->config_sys_apll_freq;
+	ginfo.ddrfreq = pddr_params->config_sys_mem_freq;
 #endif
 
 	debug("Timer init\n");

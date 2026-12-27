@@ -37,6 +37,9 @@ ifdef CONFIG_ARCH_INGENIC
 ifdef CONFIG_T41
 PLATFORM_CPPFLAGS += -I$(srctree)/arch/mips/mach-ingenic/t41/include
 endif
+ifdef CONFIG_A1
+PLATFORM_CPPFLAGS += -I$(srctree)/arch/mips/mach-ingenic/a1/include
+endif
 PLATFORM_CPPFLAGS += -I$(srctree)/arch/mips/mach-ingenic/$(if $(CONFIG_CPU_XBURST2),xburst2,xburst)/include
 endif
 

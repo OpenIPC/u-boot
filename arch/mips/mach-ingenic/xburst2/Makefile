@@ -34,7 +34,7 @@ $(obj)/spl_sfc_nand.o: $(obj)/sfc_timing_val.h $(obj)/sfc_nand_params.h
 else
 obj-y += spl_sfc_nor.o
 endif
-ifndef CONFIG_T41
+ifdef CONFIG_T40
 obj-y += ddr_innophy.o
 
 # The DDR controller and PHY register values, computed on the build host

@@ -24,6 +24,9 @@
 #include <asm/arch/wdt.h>
 #include <mach/ingenic.h>
 #include <asm/jz_cache.h>
+#ifdef CONFIG_A1
+#include <a1_ddr.h>
+#endif
 
 /* The vendor's names for its loops; this file defines the functions */
 #undef flush_dcache_range
@@ -111,13 +114,25 @@ DECLARE_GLOBAL_DATA_PTR;
 /* The DDR the SPL set up, as the vendor's initdram() reports it */
 int dram_init(void)
 {
+#ifdef CONFIG_A1
+	/* 1 GiB and more on the A1A: what is mapped below the I/O space */
+	gd->ram_size = min_t(phys_size_t, (phys_size_t)pddr_params->ram_mib << 20,
+			     SZ_512M);
+#else
 	gd->ram_size = PHYS_SDRAM_1_SIZE;
+#endif
 	return 0;
 }
 
 int print_cpuinfo(void)
 {
-	printf("CPU:   Ingenic %s, %u MHz, DDR %u MHz\n", CONFIG_SYS_SOC,
+#ifdef CONFIG_A1
+	const char *soc = pddr_params->name;
+#else
+	const char *soc = CONFIG_SYS_SOC;
+#endif
+
+	printf("CPU:   Ingenic %s, %u MHz, DDR %u MHz\n", soc,
 	       clk_get_rate(CPU) / 1000000, clk_get_rate(DDR) / 1000000);
 	return 0;
 }

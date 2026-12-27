@@ -14,8 +14,8 @@
 
 //#define TEST
 
-/* The T41 boots from SFC0 (the T41 SDK's spl_sfc_nor.c) */
-#ifdef CONFIG_T41
+/* The T41 and the A1 boot from SFC0 (their SDKs' spl_sfc_nor.c) */
+#if defined(CONFIG_T41) || defined(CONFIG_A1)
 #define SFC_BASE	SFC0_BASE
 #endif
 
@@ -136,7 +136,7 @@ void sfc_init(void)
 {
 	unsigned int tmp;
 #ifndef CONFIG_FPGA
-#ifdef CONFIG_T41
+#if defined(CONFIG_T41) || defined(CONFIG_A1)
 	/* both SFCs, as the T41 SDK sets them with SFC0_NOR and SFC1_NOR */
 	clk_set_rate(SFC0, 50000000);
 	clk_set_rate(SFC1, 50000000);
@@ -156,7 +156,7 @@ void sfc_init(void)
 	jz_sfc_writel(0, SFC_CGE);
 }
 
-#ifdef CONFIG_T41
+#if defined(CONFIG_T41) || defined(CONFIG_A1)
 /*
  * The T41 SDK's: the flash's address length from the boot header. Read
  * with six address bytes, a part with N-byte addresses shifts the header
@@ -204,7 +204,7 @@ void sfc_nor_load(unsigned int src_addr, unsigned int count, unsigned int dst_ad
 	unsigned int ret, words_of_spl;
 	int addr_len;
 
-#ifdef CONFIG_T41
+#if defined(CONFIG_T41) || defined(CONFIG_A1)
 	/*
 	 * The vendor kept addr_len unsigned, so its check never fired and an
 	 * unrecognised flash header went on as a 0xffffffff-byte address.
