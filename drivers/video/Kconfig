@@ -663,6 +663,8 @@ source "drivers/video/bridge/Kconfig"
 
 source "drivers/video/imx/Kconfig"
 
+source "drivers/video/ingenic/Kconfig"
+
 config VIDEO_MXS
 	bool "Enable video support on i.MX28/i.MX6UL/i.MX7 SoCs"
 	depends on DM_VIDEO

@@ -28,6 +28,9 @@
 #include <asm/gpio.h>
 #include <asm/arch/clk.h>
 #include <mach/ingenic.h>
+#ifdef CONFIG_A1
+#include <a1_ddr.h>
+#endif
 
 /* The clock parents clk_init() sets in the SPL */
 struct cgu_clk_src cgu_clk_src[] = {
@@ -95,6 +98,17 @@ struct cgu_clk_src cgu_clk_src[] = {
 	{ISPS, MPLL},
 	{ISPM, MPLL},
 	{I2S, APLL},
+#elif defined(CONFIG_A1)
+	{MAC0PHY, EPLL},
+	{MAC0TXCDR, EPLL},
+	{MAC0PTPCDR, EPLL},
+	{MAC1PHY, EPLL},
+	{MAC1TXCDR, EPLL},
+	{MSC, MPLL},
+	{MSC1, MPLL},
+	{SFC0, MPLL},
+	{SFC1, MPLL},
+	{I2S, APLL},
 #endif
 	{SRC_EOF, SRC_EOF}
 };
@@ -102,6 +116,7 @@ struct cgu_clk_src cgu_clk_src[] = {
 #ifndef CONFIG_SPL_BUILD
 
 int jz_net_initialize(struct bd_info *bis);
+int a1_xgmac_initialize(struct bd_info *bis);
 void jz_mmc_init(void);
 
 int board_early_init_f(void)
@@ -118,8 +133,12 @@ int board_early_init_f(void)
 	writel(0x3f, 0xb0011024);
 	writel(0x3f, 0xb0011038);
 	writel(0x3f, 0xb0011048);
-#elif defined(CONFIG_T40)
-	/* GPIO port A PA00-PA22 at 1.8 V, as the T40 vendor board does */
+#elif defined(CONFIG_T40) || defined(CONFIG_A1)
+#ifdef CONFIG_A1
+	if (!a1_params_init())
+		return -ENODEV;
+#endif
+	/* GPIO port A PA00-PA22 at 1.8 V, as the vendor boards do */
 	writel(0x1, GPIO_BASE + PXGPDCRS);
 #elif defined(CONFIG_T41)
 	/* The T41 vendor board leaves PA06-PA19 at their default, 1.8 V */
@@ -136,8 +155,33 @@ int board_early_init_f(void)
 	return 0;
 }
 
+#ifdef CONFIG_A1
+/* The default is the 256 MiB parts'; RAM past 256 MiB is at 0x30000000 */
+static void a1_memory_env(void)
+{
+	const char *os = env_get("osmem"), *rm = env_get("rmem");
+	char buf[40];
+
+	if (!os || strcmp(os, OPENIPC_OSMEM) || !rm || strcmp(rm, OPENIPC_RMEM))
+		return;
+	if (pddr_params->ram_mib < 256) {
+		env_set("osmem", A1L_OSMEM);
+		env_set("rmem", A1L_RMEM);
+	} else if (pddr_params->ram_mib > 256) {
+		snprintf(buf, sizeof(buf), "255M@0 mem=%uM@0x30000000",
+			 (unsigned int)pddr_params->ram_mib - 256);
+		env_set("osmem", buf);
+	}
+}
+#endif
+
 int misc_init_r(void)
 {
+#ifdef CONFIG_A1
+	/* U-Boot has relocated: point at the values' copy there */
+	a1_params_init();
+	a1_memory_env();
+#endif
 #if defined(CONFIG_T23) || defined(CONFIG_T31)
 	/* used for usb_dete */
 	gpio_enable_pull_up(GPIO_PB(24));	/* UART1 rx */
@@ -269,6 +313,11 @@ ulong board_get_usable_ram_top(ulong total_size)
 	char *e;
 	ulong k = rmem_keep_base(OPENIPC_RMEM, &e);
 
+#ifdef CONFIG_A1
+	if (!k)
+		k = rmem_keep_base(A1L_RMEM, &e);
+#endif
+
 	return k && k < top ? k : top;
 }
 
@@ -339,6 +388,13 @@ int board_mmc_init(struct bd_info *bd)
 {
 	jz_mmc_init();
 	return 0;
+}
+#endif
+
+#ifdef CONFIG_A1_XGMAC
+int board_eth_init(struct bd_info *bis)
+{
+	return a1_xgmac_initialize(bis);
 }
 #endif
 

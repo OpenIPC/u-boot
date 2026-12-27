@@ -833,6 +833,13 @@ config HIGMACV300_ETH
 	  This driver supports HIGMACV300 Ethernet controller found on
 	  HiSilicon SoCs.
 
+config A1_XGMAC
+	bool "Ingenic A1 XGMAC"
+	depends on ARCH_INGENIC && NETDEVICES && !DM_ETH
+	help
+	  GMAC0 of the Ingenic A1, a Synopsys DesignWare XGMAC with an
+	  external PHY on RMII; legacy (non-DM) Ethernet driver.
+
 config JZ_GMAC
 	bool "Ingenic T-series GMAC"
 	depends on ARCH_INGENIC && NETDEVICES && !DM_ETH

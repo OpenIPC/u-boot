@@ -21,7 +21,10 @@ The SPI NAND image (--nand, the T40's SFC_NAND targets) has the vendor's
 and must end before the NAND environment, at 0xc0000: the 768 KiB boot
 partition of the openipc-hisilicon NAND layout.
 
-usage: ingenic-image.py [--pad-block] [--params] [--nand] <u-boot-spl.bin>
+The A1's SPL slot is the A1 SDK's 34 KiB, 0x8800 (--slot).
+
+usage: ingenic-image.py [--pad-block] [--params] [--nand] [--slot=<size>]
+                        <u-boot-spl.bin>
                         <u-boot-lzo.img> <out>
 """
 
@@ -120,9 +123,13 @@ def main():
     pad_block = '--pad-block' in args
     params = '--params' in args
     nand = '--nand' in args
+    slots = [int(a.split('=', 1)[1], 0) for a in args
+             if a.startswith('--slot=')]
     unpacked = [a.split('=', 1)[1] for a in args if a.startswith('--unpacked=')]
     slot, env, pad = (NAND_SPL_SLOT, NAND_ENV_OFFSET, b'\xff') if nand \
         else (SPL_SLOT, ENV_OFFSET, b'\x00')
+    if slots:
+        slot = slots[0]
     args = [a for a in args if not a.startswith('--')]
     spl_path, uboot_path, out_path = args[:3]
     spl = bytearray(open(spl_path, 'rb').read())

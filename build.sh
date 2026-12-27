@@ -96,6 +96,7 @@ build_soc() {
     case "${soc}" in
         t40n|t40xp) image_opts="--pad-block --params" ;;
         t40*|t41*) image_opts="--pad-block" ;;
+        a1) image_opts="--pad-block --slot=0x8800" ;;
         *) image_opts="" ;;
     esac
     # The vendor's SFC_NAND SPLs have no boot ROM parameter block
@@ -106,7 +107,7 @@ build_soc() {
 }
 
 # The targets with an SPI NAND image as well
-NAND_SOCS="t40n t40xp t40a"
+NAND_SOCS="t40n t40xp t40a a1"
 
 build_target() {
     build_soc "$1" nor || return 1
@@ -115,7 +116,7 @@ build_target() {
     esac
 }
 
-ALL_SOCS="t10 t10l t20 t20l t20x t21n t23n t23zn t23x t30n t30l t30x t30a t30a1 t31n t31l t31x t31a t31al t31lc t40n t40xp t40a t41l t41lq t41n t41nq t41a t41zx t41xq"
+ALL_SOCS="t10 t10l t20 t20l t20x t21n t23n t23zn t23x t30n t30l t30x t30a t30a1 t31n t31l t31x t31a t31al t31lc t40n t40xp t40a t41l t41lq t41n t41nq t41a t41zx t41xq a1"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"

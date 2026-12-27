@@ -1,0 +1,8 @@
+config VIDEO_INGENIC_A1
+	bool "Ingenic A1 display for a boot logo"
+	depends on A1
+	select VIDEO_DW_HDMI
+	help
+	  Shows one picture at a fixed mode on the HDMI and VGA outputs of
+	  the Ingenic A1, without reading the monitor's EDID. The outputs
+	  are turned off before Linux starts.

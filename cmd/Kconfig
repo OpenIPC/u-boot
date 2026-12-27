@@ -205,6 +205,16 @@ config CMD_SBI
 
 endmenu
 
+config OPENIPC_BOOTLOGO
+	bool
+	help
+	  Selected by the SoC family's bootlogo command (CMD_HI_BOOTLOGO,
+	  CMD_MS_BOOTLOGO, CMD_NVT_BOOTLOGO, CMD_RK_BOOTLOGO,
+	  CMD_A1_BOOTLOGO). The OpenIPC environment
+	  (include/configs/openipc-common.h) then has showlogo=bootlogo,
+	  and openipc_helper() adds showlogo and a preboot that runs it to
+	  a saved environment that lacks them.
+
 menu "Boot commands"
 
 config CMD_BOOTD
@@ -1847,6 +1857,13 @@ config CMD_WOL
 endif
 
 menu "Misc commands"
+
+config CMD_A1_BOOTLOGO
+	bool "bootlogo: boot logo on HDMI and VGA (Ingenic A1)"
+	depends on VIDEO_INGENIC_A1
+	select OPENIPC_BOOTLOGO
+	help
+	  Shows the OpenIPC logo or a BMP on the A1's HDMI and VGA outputs.
 
 config CMD_BMP
 	bool "Enable 'bmp' command"

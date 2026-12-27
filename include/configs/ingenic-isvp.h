@@ -22,6 +22,8 @@
 #define PHYS_SDRAM_1_SIZE		0x40000000
 #elif defined(CONFIG_T40XP) || defined(CONFIG_T41ZX) || defined(CONFIG_T41XQ)
 #define PHYS_SDRAM_1_SIZE		0x10000000
+#elif defined(CONFIG_A1)
+/* read from the chip: gd->ram_size */
 #elif defined(CONFIG_DDR2_128M) || defined(CONFIG_DDR3_128M) || \
     defined(CONFIG_T23X) || defined(CONFIG_T40N) || defined(CONFIG_T41N) || \
     defined(CONFIG_T41NQ) || defined(CONFIG_T41A)
@@ -46,7 +48,14 @@
  * them, but for the T41A: the SDK gives it the 256 MiB parts' split, which
  * reaches past its 128 MiB (W631GU6NG, as the T41N), so it has the T41N's.
  */
-#if defined(CONFIG_T41L) || defined(CONFIG_T41LQ)
+#if defined(CONFIG_A1)
+/* the 256 MiB parts, a1_memory_env() sets the others'; the media drivers
+ * take their memory from Linux, rmem is the boot counter's and ramoops' */
+#define OPENIPC_OSMEM		"255M"
+#define OPENIPC_RMEM		"1M@0xff00000"
+#define A1L_OSMEM		"127M"
+#define A1L_RMEM		"1M@0x7f00000"
+#elif defined(CONFIG_T41L) || defined(CONFIG_T41LQ)
 #define OPENIPC_OSMEM		"32M"
 #define OPENIPC_RMEM		"32M@0x2000000"
 #elif defined(CONFIG_T41N) || defined(CONFIG_T41NQ) || defined(CONFIG_T41A)
@@ -92,7 +101,11 @@
 	"rmem=" OPENIPC_RMEM "\0" OPENIPC_ENV_NMEM OPENIPC_ENV_BOOTM_SIZE
 
 /* Where the kernel is loaded */
+#ifdef CONFIG_A1
+#define OPENIPC_BASEADDR	0x82000000
+#else
 #define OPENIPC_BASEADDR	0x80600000
+#endif
 
 #define OPENIPC_CONSOLE		"ttyS1,115200"
 
@@ -123,5 +136,16 @@
 #endif
 #endif
 #include "openipc-common.h"
+
+#ifdef CONFIG_A1
+/* The kernel is larger than the 2 MiB others read */
+#undef OPENIPC_MTDS_LITE
+#define OPENIPC_MTDS_LITE \
+	"kernaddr=" __stringify(OPENIPC_KERNADDR) "\0kernsize=0x400000\0" \
+	"rootaddr=0x450000\0rootsize=0x3b0000\0"
+#undef OPENIPC_MTDS_SET
+#define OPENIPC_MTDS_SET(rootaddr, kernsize, rootsize) \
+	"setenv kernaddr " __stringify(OPENIPC_KERNADDR) "; setenv kernsize 0x400000; setenv rootaddr 0x450000; setenv rootsize 0x3b0000"
+#endif
 
 #endif

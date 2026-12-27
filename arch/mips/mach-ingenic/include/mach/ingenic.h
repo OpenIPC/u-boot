@@ -25,6 +25,8 @@
 #include <mach/t40-hw.h>
 #elif defined(CONFIG_T41)
 #include <mach/t41-hw.h>
+#elif defined(CONFIG_A1)
+#include <mach/a1-hw.h>
 #endif
 
 #if defined(CONFIG_CPU_XBURST2) && !defined(USE_HOSTCC) && \

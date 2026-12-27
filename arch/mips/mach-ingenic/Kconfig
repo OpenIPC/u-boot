@@ -10,6 +10,7 @@ config SYS_SOC
 	default "t31" if T31
 	default "t40" if T40
 	default "t41" if T41
+	default "a1" if A1
 
 config SYS_VENDOR
 	default "ingenic"
@@ -66,6 +67,14 @@ config T41
 	help
 	  Ingenic T41 (XBurst2 with L2 cache, Innophy DDR PHY of the second
 	  DDR generation, SDHCI, two SFCs).
+
+config A1
+	bool "A1"
+	select CPU_XBURST2
+	help
+	  Ingenic A1 NVR SoC (XBurst2 with L2 cache, Innophy DDR PHY, SDHCI,
+	  two SFCs, two XGMACs). One image for the A1N, A1NT, A1X, A1L and
+	  A1A: the SPL reads the package from the eFuse.
 
 endchoice
 
@@ -185,7 +194,7 @@ config T41XQ
 config CPU_XBURST2
 	bool
 	help
-	  An XBurst2 CPU core: the T40 and T41, with an L2 cache.
+	  An XBurst2 CPU core: the T40, T41 and A1, with an L2 cache.
 
 config CPU_XBURST
 	def_bool y if !CPU_XBURST2
@@ -203,7 +212,7 @@ config DDR_HOST_CC
 	  ddr_params_creator runs on the build host, not in the SPL.
 
 config DDR_INNOPHY
-	def_bool y if T21 || T23 || T30 || T31 || T40 || T41
+	def_bool y if T21 || T23 || T30 || T31 || T40 || T41 || A1
 	help
 	  The Innosilicon DDR PHY; the T10 and T20 have the DesignWare one.
 
@@ -217,7 +226,7 @@ config DDR_TYPE_DDR2
 
 config DDR_TYPE_DDR3
 	def_bool y if DDR3_128M || (T23 && !T23N && !T23X) || T40XP || T40A || \
-		     (T41 && !T41L && !T41LQ)
+		     (T41 && !T41L && !T41LQ) || A1
 
 config DDR2_M14D5121632A
 	def_bool y if DDR_TYPE_DDR2 && !DDR2_128M && !T23X
@@ -247,7 +256,7 @@ config JZ_MMC_MSC0
 
 config INGENIC_SPI_NAND
 	bool "Boot from SPI NAND on the SFC"
-	depends on T40
+	depends on T40 || A1
 	help
 	  The SPL loads U-Boot from SPI NAND, and U-Boot keeps its
 	  environment there: the vendor's SFC_NAND targets.
@@ -263,13 +272,14 @@ config SFC_NAND
 	def_bool y if INGENIC_SPI_NAND
 
 config NET_GMAC
-	def_bool y
+	def_bool y if !A1
 	help
 	  The SoC GMAC: its clock is ungated in the SPL, as the vendor does.
 
 config INGENIC_SPL_PAD_TO
 	hex
 	default 0x6c00 if INGENIC_SPI_NAND
+	default 0x8800 if A1
 	default 0x6800
 	help
 	  The SPL slot at the start of the flash; the LZO-packed U-Boot

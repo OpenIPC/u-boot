@@ -9,7 +9,13 @@ obj-y += $(SOC)/clk.o
 ifdef CONFIG_CPU_XBURST2
 # XBurst2: the generation's own CPU, timer, GPIO, SFC and DDR code
 obj-y += xburst2/
-obj-$(CONFIG_SPL_BUILD) += spl.o $(SOC)/pll.o $(SOC)/ddr_set_dll.o
+obj-$(CONFIG_SPL_BUILD) += spl.o $(SOC)/pll.o
+ifndef CONFIG_A1
+obj-$(CONFIG_SPL_BUILD) += $(SOC)/ddr_set_dll.o
+endif
+ifdef CONFIG_A1
+obj-y += a1/
+endif
 ifdef CONFIG_T41
 obj-y += t41/gpio.o
 obj-$(CONFIG_SPL_BUILD) += t41/ddr/ t41/epc_debug.o t41/ddr_check.o
