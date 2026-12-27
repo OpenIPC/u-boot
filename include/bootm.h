@@ -92,6 +92,15 @@ void arch_preboot_os(void);
  */
 void board_preboot_os(void);
 
+/**
+ * board_fixup_cmdline() - board specific changes to a Linux command line
+ *
+ * @buf: the command line, from bootargs, changed in place
+ * @maxlen: the size of @buf
+ * Return: 0 if OK, -ve on error
+ */
+int board_fixup_cmdline(char *buf, int maxlen);
+
 /*
  * bootm_process_cmdline() - Process fix-ups for the command line
  *
