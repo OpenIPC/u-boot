@@ -278,6 +278,7 @@ firmware. Remove the card and the camera boots from flash.
 | `fh8652` | Cortex-A7 | 64 MiB | NOR | vendor ramboot in the image |
 | `fh8656` | Cortex-A7 | 128 MiB | NOR | vendor ramboot in the image |
 | `fh8658` | Cortex-A7 | up to 256 MiB | NOR | vendor ramboot in the image |
+| `fh8852v201` | Cortex-A7 | 64 MiB | NOR | the FH8636 die; our own first stage in the image |
 | `fh8852v100` | ARM1176 | 64 MiB | NOR | vendor ramboot in the image |
 | `fh8856v100` | ARM1176 | 128 MiB | NOR | vendor ramboot in the image |
 | `fh8626v100` | ARM1176 | 64 MiB | NOR | vendor ramboot in the image |
