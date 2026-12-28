@@ -299,4 +299,11 @@ source "drivers/phy/rockchip/Kconfig"
 source "drivers/phy/cadence/Kconfig"
 source "drivers/phy/ti/Kconfig"
 
+config PHY_FY01_USB2
+	bool "Molchip FY01's USB 2.0 PHYs"
+	depends on PHY && FULLHAN_FY01
+	help
+	  The PHYs of FY01's two DWC2 USB hosts, with the hosts' clocks and
+	  resets.
+
 endmenu

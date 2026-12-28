@@ -75,6 +75,7 @@ rockchip's `SF: Detected` suffix (width, opcode, clocks): it is left out.
 | `fh8852v100`, `fh8856v100` | `TARGET_FH8852V100/FH8856V100` | FH885x V100 | ARM1176 | 64 / 128 MiB |
 | `fh8626v100` | `TARGET_FH8626V100` | FH8626V100 | ARM1176 | 64 MiB |
 | `fh8833v100` | `TARGET_FH8632` | FH8632 (kernel name FH8833) | ARM1176 | 64 MiB |
+| `fy01` | `TARGET_FY01` | Molchip FY01 (MC6630, MC6830) | 2 x Cortex-A7 | 256 / 512 MiB |
 
 The names are OpenIPC/firmware's where it has the SoC (`fh8833v100`,
 `fh885{2,6}v100`, `fh885{2,6,8}v2{0,1}0`). The V210 parts are the V200
@@ -183,6 +184,34 @@ Without them the kernel prints "unknown chip" and 0 Mbit, and OpenIPC's
 FH865x, where the ramboot fills all but 0x33C and keeps them. On FH8858 the
 camera's ramboot also probes the external DDR3's size; with no ramboot that
 is the ROM's type-0x43 script alone, not checked on an FH8858.
+
+**FY01** (Molchip) shares none of this. Its ROM reads `PERF`, an address
+and a length at flash 0 and copies that much to SRAM (`0x38B00000`, 32 KiB
+at most). That is `board/fullhan/fy01boot`: PLLs, DDR training with the
+SDK's PHY firmware (`ddr.fw`), then U-Boot from flash `0x8000` to
+`0x81600000`. One image serves the MC6630 and the MC6830, whose DDR tables
+are the same. `fy01-image.py` lays it out. The board is `board/fullhan/fy01`,
+the memory map `include/configs/fy01.h`, the device tree
+`arch/arm/dts/fy01-openipc.dts`; Ethernet, USB and the flash use the driver
+model, unlike the cameras'.
+
+- `fy01-image.py` writes U-Boot's length into the first stage, after the mark
+  `UBOOTLEN`: a first stage alone, without it, stops. On NAND the 640 KiB for
+  U-Boot leave room for bad blocks; with too many it stops as well.
+- `timer_init()` measures the generic timer, which counts the CPU's clock,
+  and leaves its rate in CNTFRQ: the kernel's device tree names none.
+- The kernel's command line comes from the ATAGs at `bi_boot_params`, for
+  the device tree is appended to the zImage.
+- `fy01_config` is the board's, `fy01-nor_config` and `fy01-nand_config` the
+  flash's. One controller drives either flash: `drivers/spi/fy01_sfc.c` the
+  NOR, `drivers/mtd/nand/raw/fy01_nand.c` the NAND, with the controller's ECC
+  (8 bits in 1 KiB, the ROM's layout) and the chip's own off, so it is not
+  mainline's `spi-nand`. The parts are `openipc-spinand.h`'s with 2 KiB
+  pages; two-plane ones take the plane in the column. The ROM reads U-Boot's
+  image from NAND the same way, so a programmer must write the spare area too:
+  a dump of a page has ECC in bytes 18 to 31 and 50 to 63.
+- qemu-bench's `fy01` machine runs the first stage, but its DDR needs no
+  training: **the DDR set-up has not run on silicon**.
 
 `openipc/<generation>.boot` holds, as text, the header of a camera's flash
 or SDK image (`fullhan-image.py extract` wrote them; the comment at the top

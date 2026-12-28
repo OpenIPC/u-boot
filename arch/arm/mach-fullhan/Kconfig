@@ -72,6 +72,13 @@ config TARGET_FH8632
 	  FH8632: ARM1176 with 64 MiB of DDR2 in the package. Its kernels
 	  call the die FH8833.
 
+config TARGET_FY01
+	bool "FY01 (MC6630, MC6830)"
+	select FULLHAN_FY01
+	help
+	  Molchip's FY01, a recorder's SoC: MC6630 (DVR) and MC6830 (NVR).
+	  Two Cortex-A7, external DDR3, and none of the cameras' memory map.
+
 endchoice
 
 # Generations: what the parts of one die family share. Each target above
@@ -122,6 +129,22 @@ config FULLHAN_8632
 	  The FH8632 generation (FH8632, FH8632v2; the kernels' FH8833), selected by
 	  its targets: the register map and set-up its parts share.
 
+config FULLHAN_FY01
+	bool
+	select CPU_V7A
+	select DM
+	select DM_ETH
+	select DM_SERIAL
+	select DM_SPI
+	select DM_SPI_FLASH
+	select OF_CONTROL
+	select SPI
+	select SPI_MEM
+	help
+	  Molchip's FY01, selected by its target. It shares the family's name
+	  and a few blocks with the cameras, not their registers: its code is
+	  in fy01.c and board/fullhan/fy01, and uses the driver model.
+
 config FH_ATAG_PHYMODE
 	bool
 	help
@@ -130,6 +153,7 @@ config FH_ATAG_PHYMODE
 
 config FH_DDR_MAX
 	hex
+	default 0x20000000 if TARGET_FY01
 	default 0x10000000 if TARGET_FH8858V200 || TARGET_FH8658
 	default 0x08000000 if TARGET_FH8856V200 || TARGET_FH8656 || TARGET_FH8856V100
 	default 0x04000000
@@ -143,9 +167,11 @@ config SYS_VENDOR
 	default "fullhan"
 
 config SYS_BOARD
+	default "fy01" if FULLHAN_FY01
 	default "fullhan"
 
 config SYS_CONFIG_NAME
+	default "fy01" if FULLHAN_FY01
 	default "fullhan"
 
 endif

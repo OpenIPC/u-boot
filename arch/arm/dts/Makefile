@@ -1300,6 +1300,8 @@ dtb-$(CONFIG_TARGET_CORSTONE1000) += corstone1000-mps3.dtb \
 
 include $(srctree)/scripts/Makefile.dts
 
+dtb-$(CONFIG_FULLHAN_FY01) += fy01-openipc.dtb
+
 targets += $(dtb-y)
 
 # Add any required device tree compiler flags here
