@@ -207,7 +207,8 @@ model, unlike the cameras'.
   NOR, `drivers/mtd/nand/raw/fy01_nand.c` the NAND, with the controller's ECC
   (8 bits in 1 KiB, the ROM's layout) and the chip's own off, so it is not
   mainline's `spi-nand`. The parts are `openipc-spinand.h`'s with 2 KiB
-  pages; two-plane ones take the plane in the column. The ROM reads U-Boot's
+  pages, or any other whose ONFI parameter page says so; two-plane ones take
+  the plane in the column. The first stage finds the planes the same way. The ROM reads U-Boot's
   image from NAND the same way, so a programmer must write the spare area too:
   a dump of a page has ECC in bytes 18 to 31 and 50 to 63.
 - qemu-bench's `fy01` machine runs the first stage, but its DDR needs no

@@ -6,7 +6,8 @@ CC := $(CROSS_COMPILE)gcc
 CFLAGS := -Os -march=armv7-a -mthumb -msoft-float -mfloat-abi=soft \
 	-ffreestanding -fno-builtin -fno-common -fno-pic -fno-stack-protector \
 	-fno-asynchronous-unwind-tables -mno-unaligned-access \
-	-ffunction-sections -fdata-sections -Wall -Wextra -Werror
+	-fno-tree-loop-distribute-patterns \
+	-ffunction-sections -fdata-sections -Wall -Wextra -Werror -I.
 LDFLAGS := -nostdlib -static -no-pie -Wl,--gc-sections -Wl,--build-id=none \
 	-Wl,-z,max-page-size=4096 -Wl,--no-warn-rwx-segments
 OBJS := $(O)/head.o $(O)/main.o $(O)/flash.o
@@ -23,5 +24,6 @@ $(O)/head.o: head.S ddr.fw
 $(O)/main.o: main.c ddr.h fy01boot.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(O)/flash.o: flash.c fy01boot.h
+# The parts are the shared layer's, which build.sh has laid over the tree
+$(O)/flash.o: flash.c fy01boot.h ../../../include/openipc-spinand.h
 	$(CC) $(CFLAGS) -c -o $@ $<

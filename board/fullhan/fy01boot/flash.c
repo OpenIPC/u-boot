@@ -5,6 +5,7 @@
  * and board/molchip/fy01/molchip_{nor,nand}_spl.c.
  */
 #include "fy01boot.h"
+#include "../../../include/openipc-spinand.h"
 
 #define SFC			0x1f000000
 #define  CTRLR0			0x00	/* 0xC7: SPI mode 3, 8 bits */
@@ -120,6 +121,25 @@ int nor_read(u32 from, u32 to, u32 len)
 
 static int nand_two_planes;
 
+int memcmp(const void *a, const void *b, size_t n)
+{
+	const u8 *p = a, *q = b;
+
+	for (; n; n--, p++, q++)
+		if (*p != *q)
+			return *p - *q;
+	return 0;
+}
+
+void *memset(void *to, int c, size_t n)
+{
+	u8 *p = to;
+
+	while (n--)
+		*p++ = c;
+	return to;
+}
+
 static u32 nand_get(u32 reg)
 {
 	if (run(MODE_READ, 0x0f, reg, 1, 1, 0))
@@ -138,9 +158,33 @@ static int nand_wait(void)
 	return 0;
 }
 
+static void nand_set(u32 reg, u32 val)
+{
+	writel(val, SFC + DATA);
+	run(MODE_WRITE, 0x1f, reg, 1, 1, 0);
+}
+
+/* A part in no table: its ONFI parameter page, page 1 of the OTP area */
+static int nand_onfi(struct openipc_spinand *part)
+{
+	static u32 buf[3 * 256 / 4];
+	u32 cfg = nand_get(0xb0);
+	int ret;
+
+	nand_set(0xb0, (cfg | 0x40) & ~0x10u);
+	ret = run(MODE_WRITE, 0x13, 1 << 16, 3, 0, 0) || nand_wait() ||
+	      run(MODE_READ, 0x03, 0, 3, sizeof(buf), 0);
+	if (!ret)
+		copy_out((u32)buf, sizeof(buf));
+	nand_set(0xb0, cfg);
+	return ret ? -1 : openipc_spinand_onfi((u8 *)buf, sizeof(buf), part);
+}
+
 static void nand_reset(void)
 {
-	u32 t = ms(), id;
+	const struct openipc_spinand *part;
+	struct openipc_spinand onfi;
+	u32 t = ms(), id[2];
 
 	run(MODE_WRITE, 0xff, 0, 0, 0, 0);
 	while (ms() - t < 3)
@@ -148,19 +192,20 @@ static void nand_reset(void)
 	nand_wait();
 
 	/* The controller's ECC is what the ROM reads with: the chip's off */
-	id = nand_get(0xb0) & ~0x10u;
-	writel(id, SFC + DATA);
-	run(MODE_WRITE, 0x1f, 0xb0, 1, 1, 0);
+	nand_set(0xb0, nand_get(0xb0) & ~0x10u);
 
 	/* A dummy byte first; some chips send their ID in its place too */
-	run(MODE_READ, 0x9f, 0, 1, 4, 0);
-	id = readl(SFC + DATA);
+	run(MODE_READ, 0x9f, 0, 1, 8, 0);
+	copy_out((u32)id, sizeof(id));
 	put("NAND ");
-	put_hex(id);
+	put_hex(id[0]);
 	put("\n");
-	/* 2 Gbit in two planes: bit 12 of the column picks one */
-	nand_two_planes = (id & 0xffff) == 0x22c2 || (id & 0xffff) == 0x26c2 ||
-			  (id & 0xffff) == 0x242c;
+
+	/* With two planes, bit 12 of the column picks one */
+	part = openipc_spinand_find((u8 *)id, 5, 0);
+	if (!part && !nand_onfi(&onfi))
+		part = &onfi;
+	nand_two_planes = part && part->planes > 1;
 }
 
 static int blank(u32 kib)
