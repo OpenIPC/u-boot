@@ -18,6 +18,8 @@ build:
     - { soc: fh8856v100, files: "output/u-boot-fh8856v100-*.bin" }
     - { soc: fh8626v100, files: "output/u-boot-fh8626v100-*.bin" }
     - { soc: fh8833v100, files: "output/u-boot-fh8833v100-*.bin" }
+    - { soc: fy01, files: "output/u-boot-fy01-nor.bin" }
+    - { soc: fy01-nand, files: "output/u-boot-fy01-nand.bin" }
 
 smoke:
   include:
@@ -35,3 +37,5 @@ smoke:
     - { soc: fh8856v100, machine: fh8856v100 }
     - { soc: fh8626v100, machine: fh8626v100 }
     - { soc: fh8833v100, machine: fh8632 }
+    - { soc: fy01, machine: fy01 }
+    - { soc: fy01-nand, machine: fy01 }

@@ -283,6 +283,7 @@ firmware. Remove the card and the camera boots from flash.
 | `fh8856v100` | ARM1176 | 128 MiB | NOR | vendor ramboot in the image |
 | `fh8626v100` | ARM1176 | 64 MiB | NOR | vendor ramboot in the image |
 | `fh8833v100` | ARM1176 | 64 MiB | NOR | the FH8632 |
+| `fy01` | 2 x Cortex-A7 | 256, 512 MiB | NOR, SPI NAND | the MC6630, MC6830 (Molchip) |
 
 - The image holds the flash header, the vendor's DDR scripts, the ramboot
   where there is one, and U-Boot.

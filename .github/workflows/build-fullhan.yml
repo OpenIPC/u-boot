@@ -164,7 +164,11 @@ jobs:
             done
             [ "$found" = 1 ] || { echo "missing ${kind} image for ${soc} (${pattern})" >&2; rc=1; }
           }
-          check_kind nor 256 "output/*${soc}*-nor.bin"
+          case "$soc" in
+            # SPI NAND: 768 KiB of boot, the environment after it
+            *-nand) check_kind nand 768 "output/u-boot-${soc}.bin" ;;
+            *) check_kind nor 256 "output/*${soc}*-nor.bin" ;;
+          esac
           exit $rc
 
       - name: Upload artifact
@@ -271,13 +275,16 @@ jobs:
         timeout-minutes: 3
         run: |
           soc='${{ matrix.soc }}'
-          UBOOT="u-boot-${soc}-nor.bin"
+          # 8 MiB NOR or 128 MiB SPI NAND, U-Boot at 0, the rest erased
+          case "$soc" in
+            *-nand) UBOOT="u-boot-${soc}.bin" SIZE=128 ;;
+            *) UBOOT="u-boot-${soc}-nor.bin" SIZE=8 ;;
+          esac
           test -f "$UBOOT"
           echo "booting $UBOOT"
-          # 8 MiB NOR, U-Boot at 0, the rest erased
-          python3 - "$UBOOT" /tmp/flash.bin <<'PY'
+          python3 - "$UBOOT" /tmp/flash.bin $SIZE <<'PY'
           import sys
-          img = bytearray(b'\xff' * (8 << 20))
+          img = bytearray(b'\xff' * (int(sys.argv[3]) << 20))
           u = open(sys.argv[1], 'rb').read()
           img[:len(u)] = u
           open(sys.argv[2], 'wb').write(img)
