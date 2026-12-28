@@ -91,6 +91,15 @@ Adding, removing or holding a SoC needs edits on both branches. On
 both matrices and the leg's `owners` entry in `.github/ci/hisilicon.yml`, and
 the README.
 
+## U-Boot code is generic
+
+No family branch takes a build target, config fragment or device tree for a
+single camera board, and no CI matrix here takes a leg for one. Images are
+built per SoC and flash type. What one board needs goes in its device files
+in OpenIPC/builder. A fix that serves any board on the SoC is welcome, even
+if one board showed the need (a flash ID in a loader's table: #304). Decided
+on #303, a target for one Reolink doorbell, closed for this reason.
+
 ## Cross-branch CI wiring
 
 The build logic lives here. Other branches call it:
