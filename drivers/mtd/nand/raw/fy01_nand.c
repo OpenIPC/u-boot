@@ -22,6 +22,7 @@
 #include <linux/bitops.h>
 #include <linux/err.h>
 #include <linux/iopoll.h>
+#include <linux/log2.h>
 #include <linux/mtd/rawnand.h>
 #include <linux/sizes.h>
 #include "openipc-spinand.h"
@@ -74,6 +75,7 @@
 #define REG_LOCK		0xa0
 #define REG_CFG			0xb0
 #define  CFG_ECC		BIT(4)
+#define  CFG_OTP		BIT(6)
 #define  CFG_WINBOND_BUF	BIT(3)
 #define REG_STATUS		0xc0
 #define  STATUS_BUSY		BIT(0)
@@ -83,6 +85,7 @@
 struct fy01_nand {
 	struct nand_chip chip;
 	const struct openipc_spinand *part;
+	struct openipc_spinand onfi;
 	int page;
 	uint pos;		/* read_byte's place in buf */
 	u8 buf[8];
@@ -451,6 +454,33 @@ static const struct openipc_spinand *fy01_nand_identify(const u8 *id)
 	return best;
 }
 
+/* A part in no table: its ONFI parameter page, page 1 of the OTP area */
+static const struct openipc_spinand *fy01_nand_onfi(void)
+{
+	struct openipc_spinand *part = &fy01_nand.onfi;
+	u8 buf[3 * 256] __aligned(4);
+	u8 cfg = nfc_get_feature(REG_CFG);
+	int ret;
+
+	nfc_set_feature(REG_CFG, (cfg | CFG_OTP) & ~CFG_ECC);
+	ret = nfc_run(NFC_MODE_WRITE, CMD_PAGE_READ, row(1), 3, 0, 0);
+	if (!ret)
+		ret = nfc_wait();
+	if (ret >= 0)
+		ret = nfc_run(NFC_MODE_READ | NFC_MODE_DATA, CMD_CACHE_READ, 0,
+			      3, sizeof(buf), 0);
+	if (!ret)
+		copy_from(buf, NFC_DATA, sizeof(buf));
+	nfc_set_feature(REG_CFG, cfg);
+
+	if (ret || openipc_spinand_onfi(buf, sizeof(buf), part))
+		return NULL;
+	if (part->page != PAGE_BYTES || part->ppb != 64 ||
+	    part->oob < SPARE_BYTES || !is_power_of_2(part->blocks))
+		return NULL;
+	return part;
+}
+
 void board_nand_init(void)
 {
 	struct nand_chip *chip = &fy01_nand.chip;
@@ -467,6 +497,12 @@ void board_nand_init(void)
 	fy01_nand_cmdfunc(mtd, NAND_CMD_READID, 0, -1);
 	memcpy(id, fy01_nand.buf, sizeof(id));
 	fy01_nand.part = fy01_nand_identify(id);
+	if (!fy01_nand.part && id[0] != 0x00 && id[0] != 0xff) {
+		fy01_nand.part = fy01_nand_onfi();
+		if (fy01_nand.part)
+			printf("SPI NAND %02x %02x from its ONFI parameter page, ",
+			       id[0], id[1]);
+	}
 	if (!fy01_nand.part) {
 		printf("SPI NAND %02x %02x %02x is not known\n",
 		       id[0], id[1], id[2]);

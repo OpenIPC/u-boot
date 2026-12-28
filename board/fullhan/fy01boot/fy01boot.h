@@ -2,8 +2,7 @@
 #ifndef FY01BOOT_H
 #define FY01BOOT_H
 
-typedef unsigned char u8;
-typedef unsigned int u32;
+#include <linux/types.h>
 
 #define readl(a)	(*(volatile u32 *)(a))
 #define writel(v, a)	(*(volatile u32 *)(a) = (v))
