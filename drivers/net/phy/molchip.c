@@ -106,22 +106,26 @@ static int mol_startup(struct phy_device *phydev)
 {
 	int i, val, ret;
 
-	ret = genphy_update_link(phydev);
-	if (ret)
-		return ret;
-	ret = genphy_parse_link(phydev);
-	if (ret || !phydev->link || phydev->speed != SPEED_100)
-		return ret;
-
 	for (i = 0; i <= 10; i++) {
+		ret = genphy_update_link(phydev);
+		if (ret)
+			return ret;
+		ret = genphy_parse_link(phydev);
+		if (ret || !phydev->link || phydev->speed != SPEED_100)
+			return ret;
+
 		mol_write(phydev, MOL_PAGE, 4);
 		mol_read(phydev, MOL_PCS_STATUS);	/* latched */
 		val = mol_read(phydev, MOL_PCS_STATUS);
 		mol_write(phydev, MOL_PAGE, 0);
 		if (val >= 0 && (val & MOL_PCS_LOCKED))
 			return 0;
-		mol_reset(phydev);
+
+		/* This takes the settings with it, and the link */
 		fy_ephy_clk_reset();
+		ret = mol_config(phydev);
+		if (ret)
+			return ret;
 		mdelay(1000);
 	}
 	printf("FY01 PHY: no lock at 100 Mbit/s\n");
