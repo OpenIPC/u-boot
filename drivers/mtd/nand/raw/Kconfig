@@ -37,6 +37,15 @@ config SYS_NAND_USE_FLASH_BBT
 	help
 	  Enable the BBT (Bad Block Table) usage.
 
+config NAND_FY01
+	bool "SPI NAND on Molchip FY01's flash controller"
+	depends on TARGET_FY01
+	select SYS_NAND_SELF_INIT
+	help
+	  SPI NAND behind the FY01's flash controller, with the controller's
+	  ECC, which the mask ROM reads with. The parts are those of the
+	  shared OpenIPC layer's openipc-spinand.h.
+
 config NAND_ATMEL
 	bool "Support Atmel NAND controller"
 	select SYS_NAND_SELF_INIT

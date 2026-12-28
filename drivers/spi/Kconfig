@@ -532,6 +532,13 @@ config FH_SPI
 	  The DesignWare SSI that Fullhan camera SoCs boot from, with its
 	  GPIO chip select, under the legacy (non-DM) SPI API.
 
+config FY01_SFC
+	bool "Molchip FY01 flash controller"
+	depends on FULLHAN_FY01 && DM_SPI && SPI_MEM
+	help
+	  The controller FY01 (MC6630, MC6830) boots from, SPI NOR or SPI
+	  NAND, driven through spi-mem.
+
 config SH_QSPI
 	bool "Renesas Quad SPI driver"
 	help

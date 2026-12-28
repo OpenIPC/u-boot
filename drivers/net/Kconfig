@@ -201,6 +201,14 @@ config DWC_ETH_QOS
 	  Of Service) IP block. The IP supports many options for bus type,
 	  clocking/reset structure, and feature list.
 
+config DWC_ETH_QOS_FY01
+	bool "Synopsys DWC Ethernet QOS device support for Molchip FY01"
+	depends on DWC_ETH_QOS && FULLHAN_FY01
+	select PHY_MOLCHIP
+	help
+	  The Ethernet MAC of Molchip's FY01: its clocks and interface
+	  select, the embedded 10/100 PHY's clock, an external PHY's reset.
+
 config DWC_ETH_QOS_IMX
 	bool "Synopsys DWC Ethernet QOS device support for IMX"
 	depends on DWC_ETH_QOS

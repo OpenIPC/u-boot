@@ -225,6 +225,10 @@ config PHY_NXP_TJA11XX
 	help
 	  Currently supports the NXP TJA1100 and TJA1101 PHY.
 
+config PHY_MOLCHIP
+	bool "Molchip FY01's embedded Ethernet PHY"
+	depends on FULLHAN_FY01
+
 config PHY_REALTEK
 	bool "Realtek Ethernet PHYs support"
 
