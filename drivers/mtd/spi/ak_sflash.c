@@ -352,13 +352,15 @@ static int ak_sf_erase(struct mtd_info *mtd, struct erase_info *instr)
 }
 
 /*
- * SPI0's pads; the boot ROM leaves enough for reading the boot image, the
- * EV330's are left as it has them.
+ * SPI0's pads; the boot ROM leaves enough for reading the boot image.
  * - EV200: pads 25/26 function 1, 35/36 function 2 (field 13:12 = 10), as
  *   the EV200 device tree's spiflash_pins and Linux set them. The gwell
  *   vendor U-Boot's 0x3003 (11 there) keeps that camera's SD card from
  *   answering, with GPIO 34 low or not.
  * - EV300: the SDK U-Boot's value.
+ * - EV330: only pad 25, the chip select, to function 1. The vendor kernel
+ *   turns it into a GPIO, and a U-Boot started from there reads a JEDEC id
+ *   of ffffff. The other pads are left as the boot ROM has them.
  */
 #if defined(CONFIG_AK39_EV200)
 #define SPI0_SHAREPIN0		BIT(25)
@@ -368,6 +370,10 @@ static int ak_sf_erase(struct mtd_info *mtd, struct erase_info *instr)
 #define SPI0_SHAREPIN0		BIT(25)
 #define SPI0_SHAREPIN3_CLR	0
 #define SPI0_SHAREPIN3		(0x3 | 0x1f << 9)
+#elif defined(CONFIG_AK39_EV330)
+#define SPI0_SHAREPIN0		0
+#define SPI0_SHAREPIN3_CLR	0
+#define SPI0_SHAREPIN3		BIT(0)
 #endif
 
 #if defined(CONFIG_AK39_AV130)
@@ -426,10 +432,8 @@ static int spi_hw_init(void)
 	setbits_le32(AK_SYS_SOFT_RST, AK_RST_SPI0);
 	udelay(10);
 	clrbits_le32(AK_SYS_SOFT_RST, AK_RST_SPI0);
-#ifdef SPI0_SHAREPIN0
 	setbits_le32(AK_SYS_SHAREPIN0, SPI0_SHAREPIN0);
 	clrsetbits_le32(AK_SYS_SHAREPIN3, SPI0_SHAREPIN3_CLR, SPI0_SHAREPIN3);
-#endif
 	spi_con = CON_EN | CON_MASTER | CON_DIV(min(div, CON_DIV_MAX));
 	return 0;
 }
