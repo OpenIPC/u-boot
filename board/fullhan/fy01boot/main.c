@@ -157,7 +157,7 @@ static void ddr_check(void)
 
 void fy01boot(void)
 {
-	u32 first;
+	u32 first, len = uboot_size;
 
 	setbits(AP_APB_CLK, APB_CKG_SYST);
 	setbits(AP_APB_BUS_CLK, APB_BUS_SYST);
@@ -172,11 +172,13 @@ void fy01boot(void)
 
 	flash_init();
 	if (readl(STRAP) & STRAP_NAND) {
-		if (nand_read(NAND_UBOOT, UBOOT_TEXT, NAND_UBOOT_SIZE,
+		if (!len || len > NAND_UBOOT_SIZE ||
+		    nand_read(NAND_UBOOT, UBOOT_TEXT, len,
 			      NAND_UBOOT + NAND_UBOOT_SIZE))
 			stop("cannot read U-Boot from the NAND");
-	} else {
-		nor_read(NOR_UBOOT, UBOOT_TEXT, NOR_UBOOT_SIZE);
+	} else if (!len || len > NOR_UBOOT_SIZE ||
+		   nor_read(NOR_UBOOT, UBOOT_TEXT, len)) {
+		stop("cannot read U-Boot from the NOR");
 	}
 
 	/* U-Boot starts with its vectors, a branch or a load to pc */

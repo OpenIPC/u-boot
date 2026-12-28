@@ -33,7 +33,8 @@
 #define  SPARE			0xf00
 #define  DATA			0x1000
 
-static void run(u32 mode, u32 op, u32 addr, u32 naddr, u32 len, u32 spare)
+/* 0, or -1 when the controller does not finish: its buffer is an old one then */
+static int run(u32 mode, u32 op, u32 addr, u32 naddr, u32 len, u32 spare)
 {
 	u32 set0 = naddr, t;
 
@@ -49,9 +50,11 @@ static void run(u32 mode, u32 op, u32 addr, u32 naddr, u32 len, u32 spare)
 	writel(op | addr << 8, SFC + CMD_SET1);
 	writel(mode & MODE_ECC ? ECC_8BIT : 0, SFC + CMD_SET2);
 	writel(1, SFC + START);
-	for (t = ms(); !(readl(SFC + ISR) & DONE) && ms() - t < 1000;)
-		;
+	for (t = ms(); !(readl(SFC + ISR) & DONE);)
+		if (ms() - t >= 1000)
+			return -1;
 	(void)readl(SFC + ICR);
+	return 0;
 }
 
 static void copy_out(u32 to, u32 len)
@@ -97,16 +100,18 @@ void flash_init(void)
 	}
 }
 
-void nor_read(u32 from, u32 to, u32 len)
+int nor_read(u32 from, u32 to, u32 len)
 {
 	u32 n;
 
 	for (; len; len -= n, from += n, to += n) {
 		n = len < 4096 ? len : 4096;
-		run(MODE_READ, 0x03, (from >> 16 & 0xff) | (from & 0xff00) |
-		    (from & 0xff) << 16, 3, n, 0);
+		if (run(MODE_READ, 0x03, (from >> 16 & 0xff) | (from & 0xff00) |
+			(from & 0xff) << 16, 3, n, 0))
+			return -1;
 		copy_out(to, n);
 	}
+	return 0;
 }
 
 #define NAND_PAGE		2048
@@ -117,16 +122,20 @@ static int nand_two_planes;
 
 static u32 nand_get(u32 reg)
 {
-	run(MODE_READ, 0x0f, reg, 1, 1, 0);
+	if (run(MODE_READ, 0x0f, reg, 1, 1, 0))
+		return 0xff;
 	return readl(SFC + DATA) & 0xff;
 }
 
-static void nand_wait(void)
+/* A register that cannot be read is all ones, so not ready */
+static int nand_wait(void)
 {
 	u32 t = ms();
 
-	while ((nand_get(0xc0) & 1) && ms() - t < 100)
-		;
+	while (nand_get(0xc0) & 1)
+		if (ms() - t >= 100)
+			return -1;
+	return 0;
 }
 
 static void nand_reset(void)
@@ -163,16 +172,18 @@ static int blank(u32 kib)
 	return !bad;
 }
 
+/* -1: not correctable, -2: the controller or the chip does not answer */
 static int nand_page(u32 at)
 {
 	u32 page = at / NAND_PAGE, column = 0, ecc;
 
-	run(MODE_WRITE, 0x13, (page >> 16 & 0xff) | (page & 0xff00) |
-	    (page & 0xff) << 16, 3, 0, 0);
-	nand_wait();
+	if (run(MODE_WRITE, 0x13, (page >> 16 & 0xff) | (page & 0xff00) |
+		(page & 0xff) << 16, 3, 0, 0) || nand_wait())
+		return -2;
 	if (nand_two_planes && (at / NAND_BLOCK & 1))
 		column = 0x10;
-	run(MODE_READ | MODE_ECC, 0x03, column, 3, NAND_PAGE, NAND_SPARE);
+	if (run(MODE_READ | MODE_ECC, 0x03, column, 3, NAND_PAGE, NAND_SPARE))
+		return -2;
 	ecc = readl(SFC + ECC_INFO);
 	if ((ecc & 3) == 2 && !blank(0))
 		return -1;
@@ -181,27 +192,35 @@ static int nand_page(u32 at)
 	return 0;
 }
 
-/* From..end holds len bytes, bad blocks skipped as nand write skips them */
+/*
+ * From..end holds len bytes, bad blocks skipped as nand write skips them. With
+ * too many of those the end comes before the last byte: an error.
+ */
 int nand_read(u32 from, u32 to, u32 len, u32 end)
 {
 	int good = 1;
+	u32 n;
 
 	for (; len && from < end; from += NAND_PAGE) {
 		if (!(from % NAND_BLOCK)) {
-			nand_page(from);
+			if (nand_page(from) == -2)
+				return -1;
 			good = (readl(SFC + SPARE) & 0xff) == 0xff;
 		}
 		if (!good)
 			continue;
 		if (nand_page(from)) {
-			put("ECC at ");
+			put("cannot read ");
 			put_hex(from);
 			put("\n");
 			return -1;
 		}
-		copy_out(to, NAND_PAGE);
-		to += NAND_PAGE;
-		len -= NAND_PAGE;
+		n = len < NAND_PAGE ? len : NAND_PAGE;
+		copy_out(to, n);
+		to += n;
+		len -= n;
 	}
-	return 0;
+	if (len)
+		put("too many bad blocks\n");
+	return len ? -1 : 0;
 }

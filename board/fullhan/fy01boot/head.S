@@ -36,6 +36,14 @@ _start:
 
 	.ltorg
 
+	/* fy01-image.py looks for the mark, and puts U-Boot's length after it */
+	.section .rodata.size, "a"
+	.balign	4
+	.ascii	"UBOOTLEN"
+	.globl	uboot_size
+uboot_size:
+	.word	0
+
 	.section .rodata.fw, "a"
 	.balign	4
 	.globl	ddr_fw, ddr_fw_end

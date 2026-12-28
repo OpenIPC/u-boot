@@ -6,7 +6,8 @@ FY01's boot partition: the mask ROM's header, the first stage and U-Boot.
 The ROM reads from flash 0 "PERF", the address and the length of the first
 stage, which starts at 0x100 of both the flash and the SRAM image; the rest
 of the header is a signature's, unused. The first stage loads U-Boot from
-0x8000 on NOR, 0x20000 (the second erase block) on NAND.
+0x8000 on NOR, 0x20000 (the second erase block) on NAND, and has its length
+from here.
 
   fy01-image.py nor|nand <fy01boot.bin> <u-boot.bin> <limit> <out>
 """
@@ -17,6 +18,7 @@ import sys
 SRAM = 0x38B00000
 HEADER = 0x100
 STAGE_MAX = 0x8000
+MARK = b'UBOOTLEN'
 UBOOT = {'nor': 0x8000, 'nand': 0x20000}
 
 
@@ -27,6 +29,12 @@ def main():
     limit = int(limit, 0)
     at = UBOOT[medium]
 
+    if stage.count(MARK) != 1:
+        sys.exit("no place for U-Boot's length in the first stage")
+    size = stage.index(MARK) + len(MARK)
+    # Whole words: the first stage copies nothing less
+    uboot += b'\0' * (-len(uboot) % 4)
+    stage = stage[:size] + struct.pack('<I', len(uboot)) + stage[size + 4:]
     stage += b'\0' * (-len(stage) % 16)
     if HEADER + len(stage) > STAGE_MAX:
         sys.exit('the first stage is too big: %d bytes' % len(stage))

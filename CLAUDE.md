@@ -195,6 +195,9 @@ the memory map `include/configs/fy01.h`, the device tree
 `arch/arm/dts/fy01-openipc.dts`; Ethernet, USB and the flash use the driver
 model, unlike the cameras'.
 
+- `fy01-image.py` writes U-Boot's length into the first stage, after the mark
+  `UBOOTLEN`: a first stage alone, without it, stops. On NAND the 640 KiB for
+  U-Boot leave room for bad blocks; with too many it stops as well.
 - `timer_init()` measures the generic timer, which counts the CPU's clock,
   and leaves its rate in CNTFRQ: the kernel's device tree names none.
 - The kernel's command line comes from the ATAGs at `bi_boot_params`, for

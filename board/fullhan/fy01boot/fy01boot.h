@@ -47,8 +47,11 @@ u32 ms(void);
 void put(const char *s);
 void put_hex(u32 v);
 
+/* The length of U-Boot, which fy01-image.py writes here */
+extern const volatile u32 uboot_size;
+
 void flash_init(void);
-void nor_read(u32 from, u32 to, u32 len);
+int nor_read(u32 from, u32 to, u32 len);
 int nand_read(u32 from, u32 to, u32 len, u32 end);
 
 #endif
