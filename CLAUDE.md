@@ -248,7 +248,8 @@ The memory map is the same in all three generations: system control at
   - It does what the vendor U-Boots do, traced under qemu from the gwell
     camera's EV200 U-Boot: SPI0 soft reset (bit 5) and its pads (`0x74`
     bit 25; `0xDC` 13:0 = `0x2003` on the EV200 (the DT's), `|= 0x3e03`
-    on the EV300, the ROM's on the EV330) at each probe, fast read (`0x0B` + a dummy byte),
+    on the EV300, `|= 1`, the chip select on pad 25, on the EV330) at each
+    probe, fast read (`0x0B` + a dummy byte),
     at most 8 KiB per CNT transfer (`MAX_XFER_LEN`), about 17 MHz.
   - EV300L and AV100: the same controller at `0x21100000`; its pads are the SDK's
     `0x188 |= 0x2492441`. CON's divider is unused: the clock is SYSCTRL
