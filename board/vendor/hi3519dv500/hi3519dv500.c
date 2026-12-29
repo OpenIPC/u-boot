@@ -22,6 +22,7 @@
 #include <linux/delay.h>
 #include <fdt_support.h>
 #include <openipc.h>
+#include <cli.h>
 #if CONFIG_IS_ENABLED(CMD_TIMESTAMP)
 #include "cmd_timestamp.h"
 #endif
@@ -376,8 +377,45 @@ int is_auto_update(void)
 #endif
 }
 
+/* SYSSTAT describes the installed flash. GSL records UART downloads separately. */
+static bool dv500_uart_boot(void)
+{
+	return readl(REG_BASE_SCTL + REG_DATA_CHANNEL_TYPE) == BOOT_SEL_UART;
+}
+
+/* A saved silent or network console must not hide the download prompt. */
+int overwrite_console(void)
+{
+	DECLARE_GLOBAL_DATA_PTR;
+
+	if (!dv500_uart_boot())
+		return 0;
+
+	gd->flags &= ~GD_FLG_SILENT;
+	return 1;
+}
+
+int last_stage_init(void)
+{
+	/*
+	 * Enter the CLI after network init, before bootcount and autoboot.
+	 * defib install reads ethaddr and calls saveenv here. Leave the flash
+	 * environment and its boot commands intact, even with bootdelay=-2.
+	 */
+	if (dv500_uart_boot()) {
+		cli_init();
+		cli_loop();
+	}
+
+	return 0;
+}
+
 int misc_init_r(void)
 {
+	/* Skip recovery, firmware scanning and automatic environment saves. */
+	if (dv500_uart_boot())
+		return 0;
+
 	/* before the scan: a split image clears it, so bootm checks its CRC */
 	env_set("verify", "n");
 	openipc_helper();
