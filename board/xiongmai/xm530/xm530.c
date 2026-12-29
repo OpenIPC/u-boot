@@ -114,6 +114,8 @@ static int v200_mdio_write(int reg, u16 val)
  *   its RMII reference clock output (bit 6).
  * Any other PHY is left as it is. The low 4 bits of the second ID word
  * are the silicon revision: any revision of either model gets its set-up.
+ * The XM8536E vendor U-Boot does neither; it writes SYS +0x38 for the PHY
+ * 0243:0c54 only.
  */
 static void v200_phy_fixup(void)
 {
@@ -129,6 +131,14 @@ static void v200_phy_fixup(void)
 
 	if (id1 < 0 || id2 < 0)
 		return;
+	if (IS_ENABLED(CONFIG_TARGET_XM8521DV200)) {
+		if (id1 == 0x0243 && id2 == 0x0c54) {
+			writel(1, XM_SYS_BASE);
+			writel(0x3b1d3b1d, XM_SYS_BASE + 0x38);
+			writel(0, XM_SYS_BASE);
+		}
+		return;
+	}
 	if (id1 == 0x0000 && (id2 & 0xfff0) == 0x0120) {
 		if (v200_mdio_write(0x1e, 0x50) || v200_mdio_write(0x1f, 0x67))
 			printf("PHY: MDIO timeout, its RMII clock may be off\n");
