@@ -61,8 +61,8 @@ its recovery medium is a USB stick.
 
 ## Status
 
-These images have run only on qemu-hisilicon's Fullhan machines, not yet on
-a camera. Ethernet takes an external RMII PHY when one answers (V200 and
+These images have run only on qemu-hisilicon's Fullhan machines, except
+`fh8852v201`, which has started on a camera as far as its prompt. Ethernet takes an external RMII PHY when one answers (V200 and
 FH865x try it before the SoC's own PHY), and the vendor ramboots and DDR
 scripts are carried as the cameras and SDKs have them.
 

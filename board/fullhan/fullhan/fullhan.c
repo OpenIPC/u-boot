@@ -9,6 +9,7 @@
 
 #include <common.h>
 #include <bootcount.h>
+#include <console.h>
 #include <dwmmc.h>
 #include <env.h>
 #include <init.h>
@@ -628,11 +629,8 @@ static void fh_ephy_trim(void)
 	fh_pmu_update(FH_EPHY_BASE + 0x1308, 0x1f, tx10);
 }
 
-static void fh_phy_setup(void)
+static void fh_ephy_reset(void)
 {
-	u32 id;
-	int addr;
-
 	clrbits_le32(FH_PMU_CLK_DIV7, BIT(7));
 	clrbits_le32(FH_EPHY_BASE, 0x180);
 	writel(0x247875, FH_EPHY_BASE + 0x28);
@@ -653,15 +651,85 @@ static void fh_phy_setup(void)
 	fh_ephy_trim();
 	writel(3, FH_EPHY_BASE + 0x2c);
 	setbits_le32(FH_EPHY_BASE + 0x7f8, BIT(8));
+}
+
+static bool fh_ephy_stuck(void)
+{
+	return (readl(FH_EPHY_BASE + 0x38) & 0x7f) == 0x20;
+}
+
+static int (*fh_mac_init)(struct eth_device *dev, struct bd_info *bis);
+
+static int fh_eth_init(struct eth_device *dev, struct bd_info *bis)
+{
+	if (fh_ephy_stuck()) {
+		puts("internal PHY stuck, setting it up again\n");
+		fh_ephy_reset();
+	}
+	setbits_le32(FH_PMU_SYS_CTRL, FH_SYS_CTRL_MAC_100M | FH_SYS_CTRL_RMII_CLK);
+	fh_pmu_reset(FH_PMU_SWRST_AHB, FH_SWRST_GMAC);
+	return fh_mac_init(dev, bis);
+}
+
+/* A soft reset is not part of the vendor's sequence */
+static int fh_ephy_probe(struct phy_device *phydev)
+{
+	phydev->flags |= PHY_FLAG_BROKEN_RESET;
+	return 0;
+}
+
+static int fh_ephy_startup(struct phy_device *phydev)
+{
+	int i, bmsr;
+
+	for (i = 0; ; i++) {
+		bmsr = phy_read(phydev, MDIO_DEVAD_NONE, MII_BMSR);
+		if (bmsr >= 0 && bmsr & BMSR_LSTATUS)
+			break;
+		if (!i)
+			printf("%s Waiting for link", phydev->dev->name);
+		if (i > PHY_ANEG_TIMEOUT / 50 || ctrlc()) {
+			puts(" no link\n");
+			phydev->link = 0;
+			return -ETIMEDOUT;
+		}
+		if (!(i % 10))
+			putc('.');
+		mdelay(50);
+	}
+	if (i)
+		puts(" done\n");
+	phydev->link = 1;
+	return genphy_parse_link(phydev);
+}
+
+/* The only PHY on this MAC, whatever revision its ID gives */
+static struct phy_driver fh_ephy_driver = {
+	.name		= "Fullhan internal PHY",
+	.uid		= 0,
+	.mask		= 0,
+	.features	= PHY_BASIC_FEATURES,
+	.probe		= fh_ephy_probe,
+	.config		= genphy_config,
+	.startup	= fh_ephy_startup,
+	.shutdown	= genphy_shutdown,
+};
+
+static void fh_phy_setup(void)
+{
+	u32 id;
+	int addr;
 
 	fh_pmu_update(FH_PMU_CLK_DIV6, 0xf000000, 1 << 24);
-	clrbits_le32(FH_PMU_CLK_GATE, BIT(25));
+	clrbits_le32(FH_PMU_CLK_GATE, BIT(25) | BIT(28));
+	fh_ephy_reset();
 	setbits_le32(FH_PMU_SYS_CTRL, FH_SYS_CTRL_MAC_100M | FH_SYS_CTRL_RMII_CLK);
 	fh_pmu_reset(FH_PMU_SWRST_AHB, FH_SWRST_GMAC);
 
 	addr = fh_phy_find(&id);
 	if (addr >= 0)
 		printf("internal PHY %08x at %d, ", id, addr);
+	phy_register(&fh_ephy_driver);
 }
 #else
 /*
@@ -712,10 +780,19 @@ static void fh_phy_setup(void)
 int board_eth_init(struct bd_info *bis)
 {
 	fh_phy_setup();
-	return designware_initialize(FH_GMAC_BASE,
-				     IS_ENABLED(CONFIG_FULLHAN_V201) ?
-				     PHY_INTERFACE_MODE_MII :
-				     PHY_INTERFACE_MODE_RMII);
+#ifdef CONFIG_FULLHAN_V201
+	struct eth_device *dev;
+	int ret = designware_initialize(FH_GMAC_BASE, PHY_INTERFACE_MODE_MII);
+
+	dev = eth_get_dev_by_index(0);
+	if (dev && dev->init != fh_eth_init) {
+		fh_mac_init = dev->init;
+		dev->init = fh_eth_init;
+	}
+	return ret;
+#else
+	return designware_initialize(FH_GMAC_BASE, PHY_INTERFACE_MODE_RMII);
+#endif
 }
 #endif
 
