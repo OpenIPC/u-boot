@@ -24,3 +24,27 @@ It is the same size as the BL31 a Taobao Hi3519DV500 kit shipped in its `bl31`
 NAND partition (28945 bytes; vendor build, differing only in code generation),
 and it loads at the secure loader's BL31_BASE, 0x40010000 (BL31_BASE in
 gsl_hi3519dv500/include/platform.h and in TF-A's plat/vendor/hi3519dv500).
+
+System counter on DMEB
+
+The binary above reports 25000000 Hz in CNTFRQ_EL0. The Hi3519DV500
+Linux 5.10 device tree sets clock-frequency to 24000000 for the Arm
+timer. That override masks the discrepancy. A kernel using CNTFRQ_EL0
+directly accounts for only 960 ms per second on a 24 MHz counter.
+
+On the DMEB rev. C schematic, X500 (sheet 10) supplies the SoC with
+24 MHz. X7200 (sheet 11) is the Ethernet PHY's 25 MHz crystal.
+
+For a 24 MHz rebuild, check both definitions after applying the vendor
+patch in a clean TF-A tree (plat/vendor/hi3519dv500/vendor_def.h):
+
+  #define SYS_COUNTER_FREQ_IN_TICKS  24000000
+  #define SYS_COUNTER_FREQ_IN_MHZ    24
+
+plat_get_syscnt_freq2() uses the first value to initialise CNTFRQ_EL0.
+The platform delay timer uses the second as its clock divisor. Changing
+CNTFRQ_EL0 alone does not change the rate of the underlying counter.
+
+Verify both CPUs with the timer clock-frequency property omitted from
+the test DT. Check CNTFRQ_EL0 and compare the counter against a separate
+time source. The Linux timer banner alone only shows the selected rate.
