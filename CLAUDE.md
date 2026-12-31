@@ -72,6 +72,7 @@ rockchip's `SF: Detected` suffix (width, opcode, clocks): it is left out.
 | `fh8858v200`, `fh8858v210` | `TARGET_FH8858V200` | FH885xV200 | ARM1176 | up to 256 MiB |
 | `fh8652`, `fh8656`, `fh8658` | `TARGET_FH8652/6/8` | FH865x | Cortex-A7 | 64 / 128 / up to 256 MiB |
 | `fh8852v201` | `TARGET_FH8852V201` | FH8852V201 | Cortex-A7 | 64 MiB |
+| `fh8626v200` | `TARGET_FH8626V200` | FH8852V201 | Cortex-A7 | 64 MiB |
 | `fh8852v100`, `fh8856v100` | `TARGET_FH8852V100/FH8856V100` | FH885x V100 | ARM1176 | 64 / 128 MiB |
 | `fh8626v100` | `TARGET_FH8626V100` | FH8626V100 | ARM1176 | 64 MiB |
 | `fh8833v100` | `TARGET_FH8632` | FH8632 (kernel name FH8833) | ARM1176 | 64 MiB |
@@ -85,6 +86,14 @@ The FH8852V201 is neither an FH885xV200 nor an FH865x: it is the FH8636 /
 FH8626V200 die (PMU ID `0x20102801`), a Cortex-A7 with a clock tree, pads
 and an Ethernet PHY of its own, and V200's image does not run on it. No SDK
 has it; the support is from two cameras' flash dumps.
+
+The FH8626V200 shares all of that but its DDR script, which has the same
+package ID (`0x78503`) and other timings, the chip info word (PMU 0x33C,
+`0x20003`) and pads 29 and 30, which its vendor U-Boot gives to the flash's
+D2 and D3. Its vendor ramboot also writes PMU 0x364, clears bits 4 and 6 of
+PMU 0x5C and sets bit 26 of the MIPI D-PHY's `0xF17000D4`, which its vendor
+kernel clears again: with the bit set the receiver gets nothing from the
+sensor. `fullhan-spl` clears it instead.
 
 `dram_init()` sizes the DDR by probing up to `CONFIG_FH_DDR_MAX`.
 
@@ -139,7 +148,7 @@ size, flash offset, load, entry, type and `~crc32` of the data.
      FH8626V100 and FH8632. FH8632's SDK image has an SPL there, which
      loaded U-Boot from 0x50000 -- past the OpenIPC environment -- so this
      tree has the ROM load U-Boot as FH885x V100/FH8626V100 cameras do;
-   - **our own first stage** in SRAM, on FH8852V201: `openipc/fullhan-spl`,
+   - **our own first stage** in SRAM, on FH8852V201 and FH8626V200: `openipc/fullhan-spl`,
      below;
    - **a vendor ramboot** in SRAM, on FH865x and FH885x V100. It loads the
      **type-0x11** U-Boot from wherever the header says, with its own SPI
@@ -232,6 +241,7 @@ tool refuses one that does not, and says how much room is left:
 | FH885xV200 (7 DDR scripts) | 0xA000 | 216 KiB |
 | FH865x (6 scripts, ramboot) | 0x13000 | 180 KiB (Thumb-2) |
 | FH8852V201 (3 scripts, fullhan-spl) | 0x6000 | 232 KiB (Thumb-2) |
+| FH8626V200 (1 script, fullhan-spl) | 0x4000 | 240 KiB (Thumb-2) |
 | FH885x V100 (2 scripts, ramboot) | 0x6000 | 232 KiB |
 | FH8626V100, FH8632 (1 script) | 0x2000 | 248 KiB |
 
@@ -323,12 +333,12 @@ bash build.sh fh8852v200      # one or more SoCs (CROSS_COMPILE defaults to arm-
   are no `configs/*_defconfig` for these targets.
 - `OPENIPC_SHARED_REF` builds with another revision of `shared/`,
   `OPENIPC_SHARED` with a local checkout's `shared/`.
-- FH865x and FH8852V201 build Thumb-2 (`SYS_THUMB_BUILD`); the ARM1176 parts cannot.
+- FH865x, FH8852V201 and FH8626V200 build Thumb-2 (`SYS_THUMB_BUILD`); the ARM1176 parts cannot.
 
 ## Verification
 
 The emulator is widgetii/qemu-hisilicon (qemu-bench), machines
-`fh8852v200`, `fh8852v201`, `fh8856v200`, `fh8858v200`, `fh8652`, `fh8656`, `fh8658`,
+`fh8852v200`, `fh8852v201`, `fh8626v200`, `fh8856v200`, `fh8858v200`, `fh8652`, `fh8656`, `fh8658`,
 `fh8852v100`, `fh8856v100`, `fh8626v100`, `fh8632` (`docs/fullhan.md`
 there). `-M <machine>,flash-file=<image>` does the boot ROM's job from the
 header; where a ramboot is the type-0x10 image it loads the type-0x11
