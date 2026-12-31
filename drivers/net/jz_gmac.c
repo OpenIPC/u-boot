@@ -228,6 +228,24 @@ static int jz_recv(struct eth_device *dev)
 	return length;
 }
 
+#ifdef CONFIG_T20
+#define T20_PHY_WAIT_MS	500
+
+static int t20_search_phy(void)
+{
+	ulong start = get_timer(0);
+	int phy_id;
+
+	synopGMAC_set_mdc_clk_div(gmacdev, GmiiCsrClk4);
+	while ((phy_id = synopGMAC_search_phy(gmacdev)) < 0 &&
+	       get_timer(start) < T20_PHY_WAIT_MS)
+		mdelay(20);
+	if (phy_id >= 0)
+		printf("PHY answered after %lu ms\n", get_timer(start));
+	return phy_id;
+}
+#endif
+
 static int jz_init(struct eth_device *dev, struct bd_info *bd)
 {
 	int i;
@@ -552,7 +570,11 @@ int jz_net_initialize(struct bd_info *bis)
 	} while (data & (0x1 << 15));
 	}
 #else
+#ifdef CONFIG_T20
+	phy_id = t20_search_phy();
+#else
 	phy_id = synopGMAC_search_phy(gmacdev);
+#endif
 	if (phy_id >= 0)
 		gmacdev->PhyBase = phy_id;
 	else

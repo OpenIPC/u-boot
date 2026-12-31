@@ -309,7 +309,8 @@ a reset.
   disabled the GMAC for good (OpenIPC/firmware#1885). An unmarked
   `extras=nogmac` is the owner's (builder's Wi-Fi-only profiles) and
   stays. The SD recovery therefore runs from `last_stage_init()`, after
-  the network.
+  the network. The T20 repeats the PHY search for up to 500 ms before it
+  counts as missing, with MDC at the divider `jz_init()` sets.
 - T40: GPIO port A PA00-PA22 at 1.8 V (`board_early_init_f()`); the
   GMAC as u-boot-t40 drives it (L2 written back around DMA buffers, MDC
   divider /2, CPM PHY control set in `jz_init()` with bit 23 cleared for
