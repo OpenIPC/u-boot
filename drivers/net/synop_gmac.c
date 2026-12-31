@@ -51,6 +51,15 @@ u32 synopGMAC_get_mdc_clk_div(synopGMACdevice *gmacdev)
 	return data;
 }
 
+static u32 mdc_clk_div(u32 *RegBase)
+{
+#ifdef CONFIG_T20
+	return synopGMACReadReg(RegBase, GmacGmiiAddr) & GmiiCsrClkMask;
+#else
+	return 0;
+#endif
+}
+
 s32 synopGMAC_read_phy_reg(u32 *RegBase,u32 PhyBase, u32 RegOffset, u16 * data)
 {
 	u32 addr;
@@ -62,7 +71,7 @@ s32 synopGMAC_read_phy_reg(u32 *RegBase,u32 PhyBase, u32 RegOffset, u16 * data)
 	}
 
 	addr = ((PhyBase << GmiiDevShift) & GmiiDevMask) | ((RegOffset << GmiiRegShift) & GmiiRegMask);
-	addr = addr | GmiiBusy ; //Gmii busy bit
+	addr = addr | mdc_clk_div(RegBase) | GmiiBusy ; //Gmii busy bit
 
 	// printf("====>PHY: addr = 0x%08x\n", addr);
 
@@ -95,7 +104,7 @@ s32 synopGMAC_write_phy_reg(u32 *RegBase, u32 PhyBase, u32 RegOffset, u16 data)
 
 	addr = ((PhyBase << GmiiDevShift) & GmiiDevMask) | ((RegOffset << GmiiRegShift) & GmiiRegMask) | GmiiWrite;
 
-	addr = addr | GmiiBusy ; //set Gmii clk to 20-35 Mhz and Gmii busy bit
+	addr = addr | mdc_clk_div(RegBase) | GmiiBusy ;
 
 	synopGMACWriteReg(RegBase,GmacGmiiAddr,addr);
 	for(loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++){
