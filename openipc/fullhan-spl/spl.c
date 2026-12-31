@@ -9,12 +9,14 @@
 #define PMU_CLK_GATE	(PMU + 0x01C)
 #define PMU_CLK_DIV3	(PMU + 0x030)
 #define PMU_CLK_DIV4	(PMU + 0x034)
+#define PMU_5C		(PMU + 0x05C)
 #define PMU_234		(PMU + 0x234)
 #define PMU_SLOT_WE	(PMU + 0x32C)
 #define PMU_DDR_SIZE	(PMU + 0x334)
 #define PMU_CHIP_INFO	(PMU + 0x33C)
 #define PMU_EPHY_TRIM	(PMU + 0x340)
 #define PMU_TSENSOR	(PMU + 0x344)
+#define PMU_EFUSE_364	(PMU + 0x364)
 #define GATE_SPI0	(1u << 7)
 #define GATE_UART0	(1u << 13)
 
@@ -51,6 +53,8 @@
 #define EFUSE_KEY	(EFUSE + 0x08)
 #define EFUSE_DOUT	(EFUSE + 0x28)
 #define EFUSE_STATUS	(EFUSE + 0x2C)
+
+#define MIPI_DPHY_D4	0xF17000D4u
 
 #define SPINS		1000000u
 #define HDR_RECORDS	0x100u
@@ -156,7 +160,9 @@ static void slot(uint32_t bit, uint32_t reg, uint32_t v)
 
 static uint32_t handoff_words(void)
 {
+#ifndef FH8626V200
 	uint32_t package = rd(PMU_PACKAGE_ID) & 0xF;
+#endif
 	int ts = efuse(60), lo = efuse(61), hi = efuse(62);
 	uint32_t trim = 0;
 
@@ -166,10 +172,19 @@ static uint32_t handoff_words(void)
 		trim = lo | hi << 8;
 	slot(4, PMU_EPHY_TRIM, trim);
 	slot(5, PMU_TSENSOR, ts < 0 ? 0 : ts << 4);
+#ifdef FH8626V200
+	slot(3, PMU_CHIP_INFO, 0x20003);
+	slot(13, PMU_EFUSE_364, ~4u);
+	update(PMU_5C, 0x50, 0);
+	update(MIPI_DPHY_D4, 1u << 26, 0);
+	slot(1, PMU_DDR_SIZE, 0x200);
+	return 64 << 20;
+#else
 	slot(3, PMU_CHIP_INFO, package <= 1 ? 0x200003 :
 	     package == 3 && !trim ? 0x10003 : 3);
 	slot(1, PMU_DDR_SIZE, package <= 1 ? 0x400 : 0x200);
 	return package <= 1 ? 128 << 20 : 64 << 20;
+#endif
 }
 
 static void memtest(uint32_t size)
@@ -313,7 +328,7 @@ void spl_main(void)
 	uint32_t size, entry, i;
 
 	uart_init();
-	print("\r\nOpenIPC SPL " SPL_VERSION "\r\nSoC:   FH8852V201, package ");
+	print("\r\nOpenIPC SPL " SPL_VERSION "\r\nSoC:   " SPL_SOC ", package ");
 	print_hex(rd(PMU_PACKAGE_ID));
 	print("\r\n");
 	size = handoff_words();

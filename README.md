@@ -15,13 +15,14 @@ One NOR image per SoC, `u-boot-<soc>-nor.bin`:
 | `fh8858v200`, `fh8858v210` | FH885xV200 | ARM1176 | up to 256 MiB |
 | `fh8652`, `fh8656`, `fh8658` | FH865x | Cortex-A7 | 64 / 128 / up to 256 MiB |
 | `fh8852v201` | FH8852V201 (not an FH885xV200) | Cortex-A7 | 64 MiB |
+| `fh8626v200` | FH8852V201 (not an FH8626V100) | Cortex-A7 | 64 MiB |
 | `fh8852v100`, `fh8856v100` | FH885x V100 | ARM1176 | 64 / 128 MiB |
 | `fh8626v100` | FH8626V100 | ARM1176 | 64 MiB |
 | `fh8833v100` | FH8632 (FH8833) | ARM1176 | 64 MiB |
 | `fy01` | Molchip FY01 (MC6630, MC6830) | 2 x Cortex-A7 | 256 / 512 MiB |
 
 Each image holds the boot ROM's header, its DDR scripts, the vendor ramboot
-on FH865x and V100, `openipc/fullhan-spl` on FH8852V201, and U-Boot. Write it at flash offset 0 as it is; the
+on FH865x and V100, `openipc/fullhan-spl` on FH8852V201 and FH8626V200, and U-Boot. Write it at flash offset 0 as it is; the
 environment is at `0x40000`, the OpenIPC kernel at `0x50000`.
 
 `fy01` has an image for each flash: `u-boot-fy01-nor.bin`, laid out as above,
@@ -58,6 +59,10 @@ run ub                            # fetches u-boot-<soc>-nor.bin, writes it at 0
 or with `sf write` of the file at offset 0, or with a programmer. SD card
 and TFTP recovery work as on the other OpenIPC families. FY01 has no SD host:
 its recovery medium is a USB stick.
+
+FH8852V201 and FH8626V200 are one die with DDR of different timings, under
+one package ID: the boot ROM would run the other's DDR script, so neither
+image may be written to the other's camera.
 
 ## Status
 

@@ -67,7 +67,8 @@ mkconfig() {
 
 # Fullhan: the boot ROM runs the DDR script listed in the flash header,
 # then loads the header's first-stage record -- U-Boot itself, or on FH865x
-# and FH885x V100 the vendor's ramboot, on FH8852V201 openipc/fullhan-spl,
+# and FH885x V100 the vendor's ramboot, on FH8852V201 and FH8626V200
+# openipc/fullhan-spl,
 # which load U-Boot -- and starts it.
 # fullhan-image.py lays the header, its DDR scripts, the ramboot and
 # U-Boot out in the boot partition, from openipc/<generation>.boot.
@@ -83,7 +84,8 @@ build_fullhan() {
     make ${make_opts} </dev/null || return 1
 
     if grep -q '^stage .*file=fullhan-spl$' "openipc/${boot}.boot"; then
-        make -C openipc/fullhan-spl OUT="${builddir}/fullhan-spl" || return 1
+        make -C openipc/fullhan-spl OUT="${builddir}/fullhan-spl" \
+            SOC="$(echo "${soc}" | tr a-z A-Z)" || return 1
     fi
 
     text=$(sed -n 's/^CONFIG_SYS_TEXT_BASE=//p' "${builddir}/.config")
@@ -122,6 +124,8 @@ build_soc() {
             build_fullhan "${soc}" fh865x ;;
         fh8852v201)
             build_fullhan "${soc}" fh8852v201 ;;
+        fh8626v200)
+            build_fullhan "${soc}" fh8626v200 ;;
         fh8852v100|fh8856v100)
             build_fullhan "${soc}" fh885xv100 ;;
         fh8626v100)
@@ -139,8 +143,8 @@ build_soc() {
 }
 
 ALL_SOCS="fh8852v200 fh8856v200 fh8858v200 fh8852v210 fh8856v210 fh8858v210
-fh8652 fh8656 fh8658 fh8852v201 fh8852v100 fh8856v100 fh8626v100 fh8833v100
-fy01 fy01-nand"
+fh8652 fh8656 fh8658 fh8852v201 fh8626v200 fh8852v100 fh8856v100 fh8626v100
+fh8833v100 fy01 fy01-nand"
 
 SOCS="$@"
 [ -z "${SOCS}" ] && SOCS="${ALL_SOCS}"
