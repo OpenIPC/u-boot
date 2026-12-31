@@ -67,6 +67,9 @@ static const struct fh_pad fh_pads[] = {
 	PAD(25, 0x10101140),				/* SSI0 CLK */
 	PAD(26, 0x11101130),				/* GPIO6: flash CS */
 	PAD(27, 0x10101130), PAD(28, 0x10101130),	/* SSI0 TXD, RXD */
+#ifdef CONFIG_TARGET_FH8626V200
+	PAD(29, 0x10001130), PAD(30, 0x10001130),	/* SSI0 D2, D3 */
+#endif
 	PAD(31, 0x10001100),				/* SD0 CD */
 	PAD(32, 0x10001130),				/* SD0 CLK */
 	PAD(33, 0x10001130), PAD(34, 0x10001130),	/* SD0 CMD, D0 */
@@ -206,6 +209,8 @@ static u32 fh_chip_info(void)
 	return 0;
 #elif defined(CONFIG_TARGET_FH8852V201)
 	return 0x3;
+#elif defined(CONFIG_TARGET_FH8626V200)
+	return 0x20003;
 #elif defined(CONFIG_TARGET_FH8652)
 	return 0xc;
 #elif defined(CONFIG_TARGET_FH8656)
