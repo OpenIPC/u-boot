@@ -12,6 +12,9 @@
 #include <env.h>
 #include <netdev.h>
 #include <hicpu_common.h>
+#include <malloc.h>
+#include <time.h>
+#include <linux/delay.h>
 
 static int boot_media = BOOT_MEDIA_UNKNOWN;
 
@@ -120,25 +123,128 @@ int board_init(void)
 	return 0;
 }
 
+#define MUX_MII_TXCK		0x200f005c
+#define MII_TXCK		1
+#define RMII_CLK		3
+#define MUX_EPHY_CLK		0x200f0070
+#define GPIO1_3			0
+#define EPHY_CLK		1
+#define PERI_CRG51		0x200300cc
+#define ETH_CKEN		(1 << 1)
+#define ETH_RMII		(1 << 3)
+#define GPIO_DIR		0x400
+#define PHY_RESET_MS		20
+
+static void phy_reset_pin(ulong base, int bit)
+{
+	writel(readl(base + GPIO_DIR) | (1 << bit), base + GPIO_DIR);
+	writel(0, base + (4 << bit));
+	mdelay(PHY_RESET_MS);
+	writel(1 << bit, base + (4 << bit));
+}
+
+static void phy_pins(bool rmii, bool ephy_clk)
+{
+	writel(rmii ? RMII_CLK : MII_TXCK, MUX_MII_TXCK);
+	writel(ephy_clk ? EPHY_CLK : GPIO1_3, MUX_EPHY_CLK);
+	writel(ETH_CKEN | (rmii ? ETH_RMII : 0), PERI_CRG51);
+}
+
+static void phy_select(bool rmii, bool ephy_clk)
+{
+	phy_pins(rmii, ephy_clk);
+	if (ephy_clk)
+		phy_reset_pin(GPIO0_REG_BASE, 5);
+	else
+		phy_reset_pin(GPIO1_REG_BASE, 3);
+}
+
+static void phy_detect(void)
+{
+	static const struct {
+		bool rmii;
+		bool ephy_clk;
+	} variants[] = {
+		{ true, true }, { true, false }, { false, true }, { false, false },
+	};
+	const u32 txck = readl(MUX_MII_TXCK);
+	const u32 ephy = readl(MUX_EPHY_CLK);
+	const u32 crg = readl(PERI_CRG51);
+	const char *extras = env_get("extras");
+	const char *mode = extras ? strstr(extras, "hieth.mdioifu=") : NULL;
+	ulong start = get_timer(0);
+	int i, addr = -1, best = -1;
+	bool works = false;
+	char *args;
+	u32 id = 0;
+
+	for (i = 0; i < ARRAY_SIZE(variants) && !works; i++) {
+		int at;
+
+		if (mode && variants[i].rmii != (mode[14] == '1'))
+			continue;
+		phy_select(variants[i].rmii, variants[i].ephy_clk);
+		at = hieth_phy_probe(variants[i].rmii, &id, &works);
+		if (at >= 0 && (works || best < 0)) {
+			best = i;
+			addr = at;
+		}
+	}
+
+	if (best < 0) {
+		writel(txck, MUX_MII_TXCK);
+		writel(ephy, MUX_EPHY_CLK);
+		writel(crg, PERI_CRG51);
+		printf("PHY:   not found (%lu ms)\n", get_timer(start));
+		return;
+	}
+	if (!works)
+		phy_select(variants[best].rmii, variants[best].ephy_clk);
+	hieth_phy_use(addr, variants[best].rmii);
+
+	printf("PHY:   %08x at %d, %s%s, reset %s (%lu ms)\n", id, addr,
+	       variants[best].rmii ? "rmii" : "mii", works ? "" : " (not verified)",
+	       variants[best].ephy_clk ? "gpio0_5" : "gpio1_3", get_timer(start));
+	printf("       to skip the search: setenv mdio_intf %s; setenv phyaddru %d; setenv phyreset %s; saveenv\n",
+	       variants[best].rmii ? "rmii" : "mii", addr,
+	       variants[best].ephy_clk ? "gpio0_5" : "gpio1_3");
+
+	if (extras && strstr(extras, "hieth."))
+		return;
+	i = (extras ? strlen(extras) : 0) + 100;
+	args = malloc(i);
+	if (!args)
+		return;
+	snprintf(args, i,
+		 "%s%shieth.mdioifu=%d hieth.mdioifd=%d hieth.phyaddru=%d hieth.phyaddrd=%d",
+		 extras ? extras : "", extras ? " " : "", variants[best].rmii,
+		 variants[best].rmii, addr, (addr + 1) % 32);
+	env_set("extras", args);
+	free(args);
+}
+
 static void do_phy_init(void)
 {
 	char *mdio_intf = env_get("mdio_intf");
+	char *phyreset = env_get("phyreset");
+	bool rmii;
 
-	if (!mdio_intf)
+	if (!mdio_intf) {
+		phy_detect();
 		return;
+	}
 
 	printf("PHY Init... ");
-	if (!strncmp(mdio_intf, "mii", 3)) {
-		writel(0x1, 0x200f005c);	/* 25 MHz RMII */
-		writel(0x0, 0x200f0070);	/* GPIO 1_3 PHYRST */
-		writel(0x2, 0x200300cc);	/* MII mode */
-		printf("mii\n");
-	} else if (!strncmp(mdio_intf, "rmii", 4)) {
-		writel(0x3, 0x200f005c);	/* 50 MHz RMII */
-		writel(0x0, 0x200f0070);	/* GPIO 1_3 PHYRST */
-		writel(0xa, 0x200300cc);	/* RMII mode */
-		printf("rmii\n");
-	}
+	rmii = !strncmp(mdio_intf, "rmii", 4);
+	if (!rmii && strncmp(mdio_intf, "mii", 3))
+		return;
+	if (phyreset && !strcmp(phyreset, "gpio0_5"))
+		phy_select(rmii, true);
+	else if (phyreset && !strcmp(phyreset, "gpio1_3"))
+		phy_select(rmii, false);
+	else
+		phy_pins(rmii, false);
+	printf("%s\n", rmii ? "rmii" : "mii");
 }
 
 int misc_init_r(void)

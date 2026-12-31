@@ -50,6 +50,8 @@ int ftmac100_initialize(struct bd_info *bits);
 int ftmac110_initialize(struct bd_info *bits);
 int ftgmac030_initialize(struct bd_info *bd);
 int hieth_initialize(struct bd_info *bis);
+int hieth_phy_probe(bool rmii, u32 *id, bool *works);
+void hieth_phy_use(int addr, bool rmii);
 int higmac_initialize(struct bd_info *bis);
 int stmmac_initialize(struct bd_info *bis);
 void gt6426x_eth_initialize(struct bd_info *bis);

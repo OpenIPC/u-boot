@@ -30,10 +30,6 @@ static int hieth_mdiobus_write(struct mii_dev *bus, int addr, int devad,
 	return 0;
 }
 
-#define PHY_ID_KSZ8051 0x00221550
-#define PHY_ID_KSZ8081 0x00221560
-#define PHY_ID_MASK    0xFFFFFFF0
-
 static bool get_fephy_id(const char *devname, unsigned char phyaddr, u32 *phy_id)
 {
 	u16 id1 = 0;
