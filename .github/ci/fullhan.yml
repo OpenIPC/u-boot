@@ -14,6 +14,7 @@ build:
     - { soc: fh8656, files: "output/u-boot-fh8656-*.bin" }
     - { soc: fh8658, files: "output/u-boot-fh8658-*.bin" }
     - { soc: fh8852v201, files: "output/u-boot-fh8852v201-*.bin" }
+    - { soc: fh8626v200, files: "output/u-boot-fh8626v200-*.bin" }
     - { soc: fh8852v100, files: "output/u-boot-fh8852v100-*.bin" }
     - { soc: fh8856v100, files: "output/u-boot-fh8856v100-*.bin" }
     - { soc: fh8626v100, files: "output/u-boot-fh8626v100-*.bin" }
@@ -33,6 +34,7 @@ smoke:
     - { soc: fh8656, machine: fh8656 }
     - { soc: fh8658, machine: fh8658 }
     - { soc: fh8852v201, machine: fh8852v201 }
+    - { soc: fh8626v200, machine: fh8626v200 }
     - { soc: fh8852v100, machine: fh8852v100 }
     - { soc: fh8856v100, machine: fh8856v100 }
     - { soc: fh8626v100, machine: fh8626v100 }
