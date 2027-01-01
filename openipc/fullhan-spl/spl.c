@@ -635,6 +635,7 @@ static void board_init(void)
 {
 	int pad;
 
+	update(PMU_234, 1, 0);
 	for (pad = 54; pad <= 58; pad++)
 		wr(PMU_PAD(pad), 0x01011030);
 	update(GPIO_DR, 0x1F << 19, 0);
@@ -674,6 +675,7 @@ static void board_init(void)
 	int pad;
 
 	update(PMU_CLK_GATE, 0, GATE_SPI1 | GATE_UART1);
+	update(PMU_234, 1, 0);
 	wr(PMU_PAD(18), 0x00101130);
 	for (pad = 35; pad <= 38; pad++)
 		wr(PMU_PAD(pad), 0x01101130);
