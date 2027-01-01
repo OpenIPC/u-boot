@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0+
 """
 The Fullhan boot image: the mask ROM's header, its DDR scripts, the
-vendor's first stage where the generation has one, and U-Boot.
+first stage where the generation has one, and U-Boot.
 
 The header at flash 0 is "2BL*OABD", then 64-byte records from 0x100,
 parameter (DDR script) records first, then images:
@@ -12,7 +12,7 @@ parameter (DDR script) records first, then images:
   +0x2C entry      +0x30 type  +0x34 ~crc32 of the data  +0x38 +0x3C
 
 The ROM runs the DDR script whose package ID matches the chip, then loads
-and enters the type-0x10 image: U-Boot itself, or a ramboot in SRAM that
+and enters the type-0x10 image: U-Boot itself, or a stage in SRAM that
 loads the type-0x11 U-Boot. openipc/<generation>.boot holds a camera's or
 SDK image's header as text (fullhan-image.py extract wrote it); the build
 lays it out again with this U-Boot:
