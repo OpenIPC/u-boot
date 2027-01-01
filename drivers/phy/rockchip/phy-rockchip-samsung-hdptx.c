@@ -777,5 +777,5 @@ U_BOOT_DRIVER(rockchip_hdptx_phy) = {
 	.probe = rk_hdptx_phy_probe,
 	.remove = rk_hdptx_phy_remove,
 	.priv_auto = sizeof(struct rk_hdptx_phy),
-	.flags = DM_FLAG_OS_PREPARE,
+	.flags = CONFIG_IS_ENABLED(VIDEO_REMOVE) ? DM_FLAG_OS_PREPARE : 0,
 };

@@ -248,6 +248,12 @@ int cd_count[MAX_FILES];
 
 static void console_devices_set(int file, struct stdio_dev *dev)
 {
+	/* not allocated yet unless iomux_doenv() has run for this file */
+	if (!console_devices[file])
+		console_devices[file] = calloc(1, sizeof(*console_devices[file]));
+	if (!console_devices[file])
+		return;
+
 	console_devices[file][0] = dev;
 	cd_count[file] = 1;
 }

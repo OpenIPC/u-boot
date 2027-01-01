@@ -338,5 +338,6 @@ U_BOOT_DRIVER(rk3588_hdmi_qp) = {
 	.probe = rk3588_hdmi_qp_probe,
 	.remove = rk3588_hdmi_qp_remove,
 	.priv_auto = sizeof(struct rk3588_hdmi_qp_priv),
-	.flags = DM_FLAG_OS_PREPARE,
+	/* without VIDEO_REMOVE the picture stays on for the OS */
+	.flags = CONFIG_IS_ENABLED(VIDEO_REMOVE) ? DM_FLAG_OS_PREPARE : 0,
 };
