@@ -1,7 +1,10 @@
 bl31.bin -- the BL31 that bootm (bl31_handoff.c) hands the Hi3519DV500 secure
 loader before it starts the kernel. Linked into U-Boot by bl31_blob.S.
 
-Built from the vendor SDK's ARM Trusted Firmware, not taken from a flash dump:
+The checked-in image is the vendor TF-A build described below with a
+five-byte timer fix applied by patch-bl31.py. U-Boot includes it as is.
+
+Original 25 MHz image (before the fix)
 
   SDK      Hi3519DV500_SDK_V2.0.1.1, package/open_source.tgz
   sources  open_source/arm-trusted-firmware/arm-trusted-firmware-2.7.tar.gz
@@ -20,7 +23,54 @@ Built from the vendor SDK's ARM Trusted Firmware, not taken from a flash dump:
 The vendor patch itself carries one prebuilt object,
 plat/vendor/hi3519dv500/drivers/nmi/nmi_private.o, which the build links as is.
 
-It is the same size as the BL31 a Taobao Hi3519DV500 kit shipped in its `bl31`
-NAND partition (28945 bytes; vendor build, differing only in code generation),
-and it loads at the secure loader's BL31_BASE, 0x40010000 (BL31_BASE in
-gsl_hi3519dv500/include/platform.h and in TF-A's plat/vendor/hi3519dv500).
+The original image and the BL31 from a Taobao Hi3519DV500 kit's NAND
+partition both measured 28945 bytes. The offsets below apply only to
+the image with the original SHA-256 above. The secure loader's BL31_BASE
+is 0x40010000 (gsl_hi3519dv500/include/platform.h).
+
+System counter on DMEB
+
+The original build reports 25000000 Hz in CNTFRQ_EL0. The Hi3519DV500
+Linux 5.10 device tree sets clock-frequency to 24000000 for the Arm
+timer. That override masks the discrepancy. A kernel using CNTFRQ_EL0
+directly accounts for only 960 ms per second on a 24 MHz counter.
+
+On the DMEB rev. C schematic, X500 (sheet 10) supplies the SoC with
+24 MHz. X7200 (sheet 11) is the Ethernet PHY's 25 MHz crystal.
+
+To reproduce the checked-in image from the repository root, run
+
+  dir=board/vendor/hi3519dv500
+  tmp=$(mktemp -d)
+  git show 8d1104aca97:"$dir/bl31.bin" > "$tmp/original.bin"
+  python3 "$dir/patch-bl31.py" "$tmp/original.bin" "$tmp/24.bin"
+  cmp "$tmp/24.bin" "$dir/bl31.bin"
+
+The script checks both SHA-256 digests and creates a new file.
+The resulting bl31.bin is 28945 bytes, SHA-256
+3fdc32c540b3de871687bbd2671fc5ae0770eb5795c59674778f545286583ab6.
+
+Two control builds of TF-A 2.7 from SDK V2.0.1.0 with GCC 13.3.0
+differed only in the following three little-endian words. The control
+images have a different layout. In the V2.0.1.1 image, both writes to
+CNTFRQ_EL0 call the function at 0x40012d98. The timer setup at 0x400132b0
+references the table at 0x400157d0 (callback, multiplier, divisor).
+
+  Control   V2.0.1.1  25 MHz      24 MHz      Field
+  0x2f70    0x2d98    528f0800    5286c000    mov w0, low half
+  0x2f74    0x2d9c    72a02fa0    72a02dc0    movk w0, high half
+  0x708c    0x57dc    00000019    00000018    plat_timer_ops.clk_div
+
+For a source rebuild, change both definitions after applying the vendor
+patch in a clean TF-A tree (plat/vendor/hi3519dv500/vendor_def.h):
+
+  #define SYS_COUNTER_FREQ_IN_TICKS  24000000
+  #define SYS_COUNTER_FREQ_IN_MHZ    24
+
+plat_get_syscnt_freq2() uses the first value to initialise CNTFRQ_EL0.
+The platform delay timer uses the second as its clock divisor. Changing
+CNTFRQ_EL0 alone does not change the rate of the underlying counter.
+
+Verify both CPUs with the timer clock-frequency property omitted from
+the test DT. Check CNTFRQ_EL0 and compare the counter against a separate
+time source. The Linux timer banner alone only shows the selected rate.
