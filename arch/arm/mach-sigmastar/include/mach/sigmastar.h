@@ -26,6 +26,7 @@
 
 /* Banks */
 #define SS_BANK_PMPOR		0x0006
+#define SS_BANK_PMSPI		0x0008
 #define SS_BANK_PMSLEEP		0x000E
 #define SS_BANK_PMGPIO		0x000F
 #define SS_BANK_FSP_PM		0x0016
