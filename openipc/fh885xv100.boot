@@ -3,13 +3,11 @@
 # and header size are recomputed
 # FH885x V100 (FH8852/FH8856): the boot header of the SDK's NOR image
 # (FH8856_IPC_V1.2.0, Flash_FH8856_NORFLASH_DDR_792MHZ.img; its FH8852
-# image has the same). The ROM starts the SDK's ramboot
-# (RamBoot_FH8856_FH8852.bin, fh885xv100.ramboot), which runs the DDR
-# script of the package -- 1 Gbit for the FH8856, 512 Mbit for the FH8852
-# -- and loads the type-0x11 U-Boot from where this header says (the same
-# ramboot loads it from 0x50000 in the SDK's NOR images, 0x60000 in its
-# NAND ones). FH8852 cameras seen in the field have the ROM load U-Boot
-# directly instead, with the 512 Mbit script alone.
+# image has the same). The ROM starts fullhan-spl in the place of the
+# SDK's ramboot; it runs the DDR script of the package -- 1 Gbit for the
+# FH8856, 512 Mbit for the FH8852 -- and loads the type-0x11 U-Boot from
+# where this header says. FH8852 cameras seen in the field have the ROM
+# load U-Boot directly instead, with the 512 Mbit script alone.
 root 32424c2a4f41424401000000020000000200000000020000aa5555aa00000000
 root 0000000000000000ffffffffffffffffffffffffffffffffffffffffffffffff
 root ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
@@ -492,5 +490,5 @@ param name=E14D5121632A pid=0x7840c comp=0x0 osz=0x0 w1c=0x0 load=0x10005000 ent
   ed0003ac 00000015 00000000 3
   ed000000 00000001 00000000 4
   ed0000ec 00000010 0000ffff 2
-stage name=ramboot pid=0x0 comp=0x0 osz=0x0 w1c=0x0 load=0x10000000 entry=0x10000000 type=0x10 w38=0x0 w3c=0x0 file=fh885xv100.ramboot
+stage name=ramboot pid=0x0 comp=0x0 osz=0x0 w1c=0x0 load=0x10000000 entry=0x10000000 type=0x10 w38=0x0 w3c=0x0 file=fullhan-spl
 uboot name=Uboot pid=0x0 comp=0x0 osz=0x0 w1c=0x0 load=0xa0800000 entry=0xa0800000 type=0x11 w38=0x0 w3c=0x0
