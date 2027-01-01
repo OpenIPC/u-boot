@@ -45,6 +45,7 @@
 #define  FY_GMAC_RGMII		0x1
 #define  FY_GMAC_RMII		0x4
 #define FY_APB_CHIP_ID		(FY_AP_APB_BASE + 0x10)	/* software fills it */
+#define FY_APB_14		(FY_AP_APB_BASE + 0x14)	/* the SDK's uart_init() sets it to 1 */
 
 /* The mask ROM's own ID word; the kernel's USB PHY driver goes by a copy */
 #define FY_ROM_CHIP_ID		0x00000194
@@ -58,6 +59,9 @@
 #define  FY_ANA_EXT_PHY_RESET	BIT(5)
 #define  FY_ANA_EXT_PHY_PINS	BIT(6)
 #define FY_EPHY_REF		0x280000b8
+#define FY_PAD_G2_FUNC(n)	(0x282000d4 + 4 * (n))
+#define  FY_PAD_G2_RGMII	3
+#define FY_PAD_G2_REG(n)	(0x34400000 + 4 * (n))
 #define FY_ANA_BASE		0x28500000
 #define FY_ANA_USB_CFG		(FY_ANA_BASE + 0x48)
 #define FY_ANA_USB_PARA(n)	(FY_ANA_BASE + 0x5c + 0xc * (n))

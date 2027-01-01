@@ -214,6 +214,13 @@ model, unlike the cameras'.
 - `fy01-image.py` writes U-Boot's length into the first stage, after the mark
   `UBOOTLEN`: a first stage alone, without it, stops. On NAND the 640 KiB for
   U-Boot leave room for bad blocks; with too many it stops as well.
+- The ROM's header also holds the NAND page layout and a BCH code of the first
+  512 bytes, on NOR too, as the SDK's `mc-image-builder` writes them. What the
+  ROM does with them is not known.
+- The DDR set-up is for one DDR3-1866 chip, 512 MiB at most. The SDK has other
+  tables for DDR3-1600 and, not in our copy, for 1 GiB on two chips.
+- The first stage leaves the RGMII pads on another function; the Ethernet
+  driver switches them when `phy-mode` is `rgmii`. Not tried on such a board.
 - `timer_init()` measures the generic timer, which counts the CPU's clock,
   and leaves its rate in CNTFRQ: the kernel's device tree names none.
 - The kernel's command line comes from the ATAGs at `bi_boot_params`, for
