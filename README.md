@@ -21,9 +21,10 @@ One NOR image per SoC, `u-boot-<soc>-nor.bin`:
 | `fh8833v100` | FH8632 (FH8833) | ARM1176 | 64 MiB |
 | `fy01` | Molchip FY01 (MC6630, MC6830) | 2 x Cortex-A7 | 256 / 512 MiB |
 
-Each image holds the boot ROM's header, its DDR scripts, the vendor ramboot
-on FH865x and V100, `openipc/fullhan-spl` on FH8852V201 and FH8626V200, and U-Boot. Write it at flash offset 0 as it is; the
-environment is at `0x40000`, the OpenIPC kernel at `0x50000`.
+Each image holds the boot ROM's header, its DDR scripts, our own first stage
+(`openipc/fullhan-spl`) on FH865x, FH885x V100, FH8852V201 and FH8626V200,
+and U-Boot. Write it at flash offset 0 as it is; the environment is at
+`0x40000`, the OpenIPC kernel at `0x50000`.
 
 `fy01` has an image for each flash: `u-boot-fy01-nor.bin`, laid out as above,
 and `u-boot-fy01-nand.bin` for SPI NAND with 2 KiB pages, whose boot
@@ -68,8 +69,9 @@ image may be written to the other's camera.
 
 These images have run only on qemu-hisilicon's Fullhan machines, except
 `fh8852v201`, which has started on a camera as far as its prompt. Ethernet takes an external RMII PHY when one answers (V200 and
-FH865x try it before the SoC's own PHY), and the vendor ramboots and DDR
-scripts are carried as the cameras and SDKs have them.
+FH865x try it before the SoC's own PHY), and the DDR
+scripts are carried as the cameras and SDKs have them. The first stage has
+not run on an FH865x or FH885x V100 camera.
 
 CI: `.github/workflows/ci.yml` calls `build-fullhan.yml` on the `openipc`
 branch, which builds every SoC and boots each image twice under QEMU.

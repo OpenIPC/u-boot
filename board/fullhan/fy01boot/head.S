@@ -48,5 +48,5 @@ uboot_size:
 	.balign	4
 	.globl	ddr_fw, ddr_fw_end
 ddr_fw:
-	.incbin	"ddr.fw"
+	.incbin	DDRFW
 ddr_fw_end:
