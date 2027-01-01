@@ -22,7 +22,7 @@ release as `openipc-hisilicon`, `openipc-xm`, `openipc-gk710x` and
 | infinity6 | `ssc325` | OpenIPC/u-boot-sigmastar `ipl/` | **no silicon**; qemu per-die machine |
 | infinity6b0 | `ssc333` `ssc335` `ssc335de` `ssc337` `ssc337de` | same | **no silicon**; qemu per-die machine |
 | infinity6e | `ssc30kd` `ssc30kq` `ssc338q` | same | **no silicon**; qemu per-die machine |
-| infinity6c | `ssc377` `ssc377d` `ssc377de` `ssc377qe` `ssc378de` `ssc378qe` | same | **no silicon**; qemu per-die machine |
+| infinity6c | `ssc377` `ssc377d` `ssc377de` `ssc377qe` `ssc378de` `ssc378qe` | same | one camera with an SSC378QE (NOR, 16 MiB, #467): power-on to OpenIPC's Linux; the others qemu per-die machine |
 | infinity2m | `ssr621q` | SDK `i2m`; IPL from a Xiongmai NBD80S16S NOR | U-Boot not yet on silicon (the SDK IPL hangs there); qemu `ssr621q` |
 | infinity6 | `ssc325de` `ssc327de` | as `ssc325` | **no silicon**; qemu per-part machine |
 | Iford | `ssc029a` `ssc029b` `ssc029c` | Iford SDK IMD00V2.1.0 boot.bin, `board/iford/boot/nor/ipl` | **no silicon**; only `ssc029c` boots in qemu |

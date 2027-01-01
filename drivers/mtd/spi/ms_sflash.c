@@ -95,6 +95,9 @@
 #define QSPI_FUNC		QSPI_REG(0x7d)
 #define QSPI_FUNC_DUMMY		0x1000
 
+#define PM_SPI_RST		SS_REG(SS_BANK_PMSPI, 0x3f)
+#define PM_SPI_ADDR_CONT_NRST	BIT(2)
+
 #define PIU_SPI_MASK_ACK	SS_REG(0x1007, 0x1a)
 #define PIU_SPI_BURST		SS_REG(0x1007, 0x34)
 
@@ -437,6 +440,10 @@ static int sf_read_bdma(u32 from, u8 *buf, size_t len)
 	bdma_start(BDMA_PATH_SPI_MIU, from, SS_MIU_ADDR(buf), len);
 	ret = bdma_wait(SF_READ_TIMEOUT_MS);
 	sf_cs(true);
+#ifdef CONFIG_SS_INFINITY6C
+	clrbits_le16(PM_SPI_RST, PM_SPI_ADDR_CONT_NRST);
+	setbits_le16(PM_SPI_RST, PM_SPI_ADDR_CONT_NRST);
+#endif
 	return ret;
 }
 
