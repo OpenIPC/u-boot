@@ -474,6 +474,14 @@ static int rk_display_init(struct udevice *dev, ulong fbbase, ofnode vp_node)
 	if (ret)
 		goto err_disable;
 
+	/*
+	 * The port background is never set otherwise, and the picture stayed
+	 * grey until it was written and loaded after the output was up.
+	 */
+	writel(0, &((struct rk3568_vop_post *)
+		    (priv->regs + VOP2_POST_OFFSET(port_id)))->dsp_bg);
+	rkvop2_cfg_regdone(priv->regs + VOP2_SYSREG_OFFSET, port_id);
+
 	uc_priv->xsize = timing.hactive.typ;
 	uc_priv->ysize = timing.vactive.typ;
 	uc_priv->bpix = l2bpp;
