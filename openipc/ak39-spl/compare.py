@@ -6,8 +6,10 @@
 
 Both stages run from the image's own header and read its U-Boot. For every
 outcome of the DDR check they must make the same register accesses in the
-same order and print the same text, and load the same bytes. The vendor's
-stage is read from the git history (commit 6abbf75f), so this needs a clone
+same order and print the same text, and load the same bytes. Registers the
+header does not set start with random values, the same for both stages and
+inverted in every other outcome, so that each bit is seen set and clear. The
+vendor's stage is read from the git history (commit 6abbf75f), so this needs a clone
 that reaches it. Broken builds of ours must be told apart, and builds with a
 short timeout must report a DDR, SPI or DMA that never finishes.
 
@@ -15,6 +17,7 @@ Needs unicorn (pip install unicorn) and the cross compiler.
 """
 
 import os
+import random
 import shutil
 import struct
 import subprocess
@@ -52,6 +55,10 @@ def rom_writes(header):
         off += 8
 
 
+def reset_value(addr):
+    return random.Random(addr).getrandbits(32)
+
+
 class Camera:
     """ddr: the outcome of each DDR training, the ROM's first: "ok", "error"
     (the controller says so), "bad" (the data reads back wrong) or "stuck"."""
@@ -61,6 +68,7 @@ class Camera:
         self.regs, self.trace, self.text = {}, [], ""
         self.sent, self.pos, self.busy = [], 0, {}
         self.entry = self.fault = None
+        self.invert = 0xFFFFFFFF if len(ddr) % 2 else 0
         self.train = self.ddr.pop(0)
 
         self.uc = uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -99,7 +107,8 @@ class Camera:
 
     def read(self, uc, offset, size, base):
         addr = base + offset
-        value = self.regs.get(addr, 0)
+        value = self.regs.setdefault(addr,
+                                     reset_value(addr) ^ self.invert)
         if addr == DDRC + 0x24:
             value &= ~6
             if self.train != "stuck" and not self.pending("ddr"):
@@ -139,6 +148,7 @@ class Camera:
                 con & 0x30023 != 0x10021 or self.regs[SPI + 0x0C] != count):
             self.fault = f"bad flash read: {self.sent} {con:#x}"
             return uc.emu_stop()
+        uc.mem_write(L2, b"\xff" * 0x200)
         if not self.stuck:
             at = int.from_bytes(bytes(self.sent[1:4]), "big") + self.pos
             self.pos += count
@@ -171,6 +181,8 @@ BROKEN = {
     "no readback": ("if (v == PATTERN)", "if (1)"),
     "flash offset 0x1204": ("UBOOT_FLASH\t0x1200", "UBOOT_FLASH\t0x1204"),
     "no wait for the DMA": ("R(L2_DMA_REQ) & 1 << 24; n++", "0; n++"),
+    "UART pin mask": ("R(SYS_PINMUX1) &= ~0xc", "R(SYS_PINMUX1) &= ~0x4"),
+    "L2 source field": ("~(7 << 21)", "~(7 << 18)"),
     "one block short": ("to + len;", "to + len - BLOCK;"),
 }
 
@@ -260,7 +272,7 @@ def main():
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
     if len(sys.argv) == 3:
-        failed = check(sys.argv[1], sys.argv[2])
+        failed = check(sys.argv[1], os.path.abspath(sys.argv[2]))
     else:
         with tempfile.TemporaryDirectory() as work:
             failed = check(sys.argv[1], work)

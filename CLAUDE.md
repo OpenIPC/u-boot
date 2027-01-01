@@ -22,8 +22,7 @@ release as `openipc-hisilicon`, `openipc-xm` and `openipc-gk710x`, plus:
   `arch-ak3918av100`, kernel 4.4.282, `tools/burntool/SDK_CPU_DDR2.ini`,
   `tools/secureboot/ak_secureboot`).
 
-No vendor driver comes along. The EV330's first boot stage, a vendor
-binary, is carried (see "Boot").
+No vendor driver or binary comes along.
 
 CI and user docs live on the `openipc` branch:
 
@@ -233,11 +232,10 @@ The memory map is the same in all three generations: system control at
   on the EV300 and EV330; on the EV300L and AV100, GPIO 51/52 function 1 in the
   shared-pin register at `0x18C` (3-bit fields, ten pins a register from
   `0x178`).
-- **Clocks:** on the EV200, `arch_cpu_init()` sets the ASIC PLL to CPU
-  400 / memory 200 / ASIC 100 MHz (`0x018213c8`), as the EV200 vendor
-  U-Boot and the EV200 U-Boot port both do; out of reset an AK3918EV200
-  runs its peripherals at 60 MHz. The EV300 and EV330 keep what the boot
-  header set.
+- **Clocks:** on the EV200 and EV330, `arch_cpu_init()` sets the ASIC PLL to
+  ASIC 100 MHz (`0x018213c8`), as their vendor U-Boots and the EV200 U-Boot
+  port do; out of reset an AK3918EV200 runs its peripherals at 60 MHz. The
+  boot headers do not write this PLL. The EV300 is left as it starts.
   - EV300L and AV100: 24 MHz crystal. PLL1 (`+0x04`) is the CPU's and the header
     sets it; PLL2 (`+0x08`) clocks the peripherals: 24 MHz x (F+1) / (R+1)
     / (OD+1), GCLK = PLL2 / 2 / (GDIV+1), 60 MHz out of reset.
@@ -281,8 +279,9 @@ The memory map is the same in all three generations: system control at
   pins (GPIO 10-24, shared-pin register `0x7C`), the PHY clock out on GPIO
   47, the MAC clock (`0x14`), a MAC soft reset (bit 13).
   - EV300, from the SDK: RMII, 50 MHz, and a PHY reset pulse on GPIO 0.
-    The EV330 has the same shared-pin layout (its 4.4 pinctrl table); that
-    it needs exactly this is unverified.
+    The EV330 has the same shared-pin layout (its 4.4 pinctrl table), but its
+    vendor U-Boots set bit 28 of `0x14`, the 50 MHz, and not bit 16. Not
+    tried on a wired EV330.
   - EV200, from the V380E2 camera's vendor U-Boot, traced under qemu while
     it pinged: MII (`0x575f5a5`, the SDK's MII value too), 25 MHz, no PHY
     reset. Shared-pin register 0 is one bit narrower at the bottom than

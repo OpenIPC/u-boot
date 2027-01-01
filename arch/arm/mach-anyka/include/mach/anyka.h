@@ -70,8 +70,8 @@
  */
 #define AK_XTAL_HZ		12000000
 #define AK_PLL_APPLY		BIT(28)
-/* EV200: CPU 400 / memory 200 / ASIC 100 MHz */
-#define AK_EV200_ASIC_PLL	0x018213c8
+/* EV200, EV330: ASIC 100 MHz */
+#define AK_ASIC_PLL_100M	0x018213c8
 
 /* Timer 1: a 32-bit down counter off the 12 MHz crystal */
 #define AK_TIMER_READ_SEL	BIT(26)
