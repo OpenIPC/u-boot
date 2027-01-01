@@ -66,11 +66,10 @@ mkconfig() {
 }
 
 # Fullhan: the boot ROM runs the DDR script listed in the flash header,
-# then loads the header's first-stage record -- U-Boot itself, or on FH865x
-# and FH885x V100 the vendor's ramboot, on FH8852V201 and FH8626V200
-# openipc/fullhan-spl,
-# which load U-Boot -- and starts it.
-# fullhan-image.py lays the header, its DDR scripts, the ramboot and
+# then loads the header's first-stage record -- U-Boot itself, or
+# openipc/fullhan-spl where the .boot file says so, which loads U-Boot --
+# and starts it.
+# fullhan-image.py lays the header, its DDR scripts, the first stage and
 # U-Boot out in the boot partition, from openipc/<generation>.boot.
 build_fullhan() {
     soc=$1

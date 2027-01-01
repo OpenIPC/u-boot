@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0+ */
 /*
- * FY01 (MC6630, MC6830): the DDR3-1866 controller and PHY, pads, bus
- * priorities and clocks, in the order they are written.
+ * FY01 (MC6630, MC6830): the DDR3-1866 controller and PHY, the pads'
+ * functions, drive and pulls, and clocks, in the order they are written.
  *
  * From Molchip's MC6630 SDK V1.3.0 (U-Boot 2017.09, tools/molchip/fy01/
  * SOC_REG_INIT.xlsx, which its build merges into the first stage). ddr.fw
@@ -256,7 +256,7 @@
 	SET(0x28200194, 0x00010000, 0x000f000f),	/* PAD21_G0_REG */
 	SET(0x28200198, 0x00010002, 0x000f000f),	/* PAD22_G0_REG */
 	SET(0x2820019c, 0x00010000, 0x000f000f),	/* PAD23_G0_REG */
-	/* bus priorities: VEU */
+	/* pad drive and pulls: VEU */
 	SET(0x38000004, 0x00010004, 0x000f000f),	/* PAD0_G0_REG */
 	SET(0x38000008, 0x00010002, 0x000f000f),	/* PAD1_G0_REG */
 	SET(0x3800000c, 0x00010004, 0x000f000f),	/* PAD2_G0_REG */
@@ -280,7 +280,7 @@
 	SET(0x38000054, 0x00010000, 0x000f000f),	/* PAD20_G0_REG */
 	SET(0x38000058, 0x00010000, 0x000f000f),	/* PAD21_G0_REG */
 	SET(0x3800005c, 0x00010000, 0x000f000f),	/* PAD22_G0_REG */
-	/* bus priorities: VPU */
+	/* pad drive and pulls: VPU */
 	SET(0x30100000, 0x00010004, 0x000f000f),	/* PAD0_G2A_REG */
 	SET(0x30100004, 0x00010002, 0x000f000f),	/* PAD1_G2A_REG */
 	SET(0x30100008, 0x00010002, 0x000f000f),	/* PAD2_G2A_REG */
@@ -295,7 +295,7 @@
 	SET(0x3010002c, 0x00010004, 0x000f000f),	/* PAD11_G2A_REG */
 	SET(0x30100030, 0x00000000, 0x000f000f),	/* PAD12_G2A_REG */
 	SET(0x30100034, 0x00000000, 0x000f000f),	/* PAD13_G2A_REG */
-	/* bus priorities: VIO */
+	/* pad drive and pulls: VIO */
 	SET(0x34400000, 0x00010004, 0x000f000f),	/* PAD0_G2_REG */
 	SET(0x34400004, 0x00010004, 0x000f000f),	/* PAD1_G2_REG */
 	SET(0x34400008, 0x00010004, 0x000f000f),	/* PAD2_G2_REG */
