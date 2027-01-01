@@ -13,6 +13,9 @@ extern const u32 ddr_fw[], ddr_fw_end[];
 
 #define DDR_PHY_FW_PORT		0x2c200204
 #define DDR_PHY_STATUS		0x2c200004
+#define DDR_PHY_CA_WINDOW	0x2c20000c
+#define DDR_PHY_RX_WINDOW	0x2c200010
+#define DDR_PHY_TX_WINDOW	0x2c200014
 #define DDR_PHY_RESULT		0x2c200508
 
 /* The low bits of the address, which every register has clear, say what */
@@ -141,6 +144,19 @@ static void ddr_init(void)
 	}
 }
 
+static void ddr_report(void)
+{
+	put("DDR PHY ");
+	put_hex(readl(DDR_PHY_STATUS));
+	put(", windows: read ");
+	put_hex(readl(DDR_PHY_RX_WINDOW));
+	put(", write ");
+	put_hex(readl(DDR_PHY_TX_WINDOW));
+	put(", command ");
+	put_hex(readl(DDR_PHY_CA_WINDOW));
+	put("\n");
+}
+
 static void ddr_check(void)
 {
 	static const u32 pat[] = { 0x5a5aa5a5, 0xa5a55a5a };
@@ -168,6 +184,7 @@ void fy01boot(void)
 	ddr_init();
 	/* The table moves clocks the console may have been taking its own from */
 	uart_init();
+	ddr_report();
 	ddr_check();
 
 	flash_init();
