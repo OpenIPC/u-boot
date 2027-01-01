@@ -100,17 +100,17 @@ unsigned long ak_asic_clk(void)
 }
 #endif
 
-#ifdef CONFIG_AK39_EV200
+#if defined(CONFIG_AK39_EV200) || defined(CONFIG_AK39_EV330)
 /*
- * The ASIC PLL: CPU 400, memory 200, ASIC (peripheral) 100 MHz, as the EV200
- * vendor U-Boot and the EV200 U-Boot port both set it before anything else.
+ * The ASIC PLL: ASIC (peripheral) 100 MHz, as the vendor U-Boots of both and
+ * the EV200 U-Boot port set it before anything else.
  * Out of reset it gives 60 MHz. Bit 28 of the CPU PLL register applies it.
  */
 static int ak_soc_init(void)
 {
 	int spins = 1000000;
 
-	writel(AK_EV200_ASIC_PLL, AK_SYS_ASIC_PLL);
+	writel(AK_ASIC_PLL_100M, AK_SYS_ASIC_PLL);
 	setbits_le32(AK_SYS_CPU_PLL, AK_PLL_APPLY);
 	while ((readl(AK_SYS_CPU_PLL) & AK_PLL_APPLY) && --spins)
 		;

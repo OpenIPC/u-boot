@@ -22,8 +22,7 @@ release as `openipc-hisilicon`, `openipc-xm` and `openipc-gk710x`, plus:
   `arch-ak3918av100`, kernel 4.4.282, `tools/burntool/SDK_CPU_DDR2.ini`,
   `tools/secureboot/ak_secureboot`).
 
-No vendor driver comes along. The EV330's first boot stage, a vendor
-binary, is carried (see "Boot").
+No vendor driver or binary comes along.
 
 CI and user docs live on the `openipc` branch:
 
@@ -139,12 +138,30 @@ The memory map is the same in all three generations: system control at
     read from. Their `table_block` points at the vendor partition table's
     block, which here is inside U-Boot; OpenIPC kernels take `mtdparts=`
     from the command line and do not read it.
-- **EV330.** The ROM loads a 4 KiB first stage into L2 memory. It runs
-  the DDR script of its own header, then copies 0x40000 bytes from flash
-  offset `0x1200` to `0x80E01000` and starts them.
-  - `openipc/ak39ev330-boot.bin` is those first 0x1200 bytes (ROM header
-    and first stage) from an AK3919EV330 flash; the AK3918EV330 dumps
-    differ from it only in the SPIP descriptor.
+- **EV330.** The ROM runs the script in the header at flash offset 0, like
+  on the others (PLL, DDR controller), and loads a 4 KiB first stage from
+  `0x200` into L2 memory. The stage checks that the DDR works (and retries
+  with other delays), copies 0x40000 bytes from flash offset `0x1200` to
+  `0x80E01000` and starts them. It has no DDR script of its own: the
+  vendor's stage has a second copy of the header in its first 0x200 bytes,
+  which nothing reads.
+  - The header is `openipc/ak39ev330.rvs` through `ak39-image.py`, byte for
+    byte the one on an AK3919EV330 flash. The AK3918EV330 flashes seen have
+    other PLL, DDR timing and refresh values, not only another SPIP
+    descriptor; an AK39EV330 flash has a third set. All of them are 64 MiB.
+  - The stage is our own, `openipc/ak39-spl/`. Until it replaced it,
+    `openipc/ak39ev330-boot.bin` (commit 6abbf75f) was the vendor's, the
+    same on every EV330 flash seen. The script's last three writes are its
+    parameters. It only does what this header asks for: DMA, SPI0 on the
+    first pin set.
+  - On UART0 before U-Boot: `15A` the DDR was good at once; `F1_` it was
+    not, then `F2_<data>` for a retry that read back wrong and `15B`, `05B`
+    or `25B` for the one that passed; ` FL` it gave up. `F3_ FL` the SPI
+    controller and `F4_ FL` the DMA never finished (ours only, the
+    vendor's stage hangs there without a word).
+  - `openipc/ak39-spl/compare.py <image>` checks the stage against the
+    vendor's, read from the git history. Run it after any change to the
+    stage or the script.
   - U-Boot is linked at `0x80E01000` (`ak39ev330`'s `SYS_TEXT_BASE`), and
     `BOARD_SIZE_LIMIT` keeps it under 0x40000 - 0x1200 bytes: the first
     stage then reads into the environment at 0x40000, which is harmless.
@@ -215,11 +232,10 @@ The memory map is the same in all three generations: system control at
   on the EV300 and EV330; on the EV300L and AV100, GPIO 51/52 function 1 in the
   shared-pin register at `0x18C` (3-bit fields, ten pins a register from
   `0x178`).
-- **Clocks:** on the EV200, `arch_cpu_init()` sets the ASIC PLL to CPU
-  400 / memory 200 / ASIC 100 MHz (`0x018213c8`), as the EV200 vendor
-  U-Boot and the EV200 U-Boot port both do; out of reset an AK3918EV200
-  runs its peripherals at 60 MHz. The EV300 and EV330 keep what the boot
-  header set.
+- **Clocks:** on the EV200 and EV330, `arch_cpu_init()` sets the ASIC PLL to
+  ASIC 100 MHz (`0x018213c8`), as their vendor U-Boots and the EV200 U-Boot
+  port do; out of reset an AK3918EV200 runs its peripherals at 60 MHz. The
+  boot headers do not write this PLL. The EV300 is left as it starts.
   - EV300L and AV100: 24 MHz crystal. PLL1 (`+0x04`) is the CPU's and the header
     sets it; PLL2 (`+0x08`) clocks the peripherals: 24 MHz x (F+1) / (R+1)
     / (OD+1), GCLK = PLL2 / 2 / (GDIV+1), 60 MHz out of reset.
@@ -263,8 +279,9 @@ The memory map is the same in all three generations: system control at
   pins (GPIO 10-24, shared-pin register `0x7C`), the PHY clock out on GPIO
   47, the MAC clock (`0x14`), a MAC soft reset (bit 13).
   - EV300, from the SDK: RMII, 50 MHz, and a PHY reset pulse on GPIO 0.
-    The EV330 has the same shared-pin layout (its 4.4 pinctrl table); that
-    it needs exactly this is unverified.
+    The EV330 has the same shared-pin layout (its 4.4 pinctrl table), but its
+    vendor U-Boots set bit 28 of `0x14`, the 50 MHz, and not bit 16. Not
+    tried on a wired EV330.
   - EV200, from the V380E2 camera's vendor U-Boot, traced under qemu while
     it pinged: MII (`0x575f5a5`, the SDK's MII value too), 25 MHz, no PHY
     reset. Shared-pin register 0 is one bit narrower at the bottom than
