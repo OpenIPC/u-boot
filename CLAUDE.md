@@ -204,7 +204,7 @@ is the ROM's type-0x43 script alone, not checked on an FH8858.
 **FY01** (Molchip) shares none of this. Its ROM reads `PERF`, an address
 and a length at flash 0 and copies that much to SRAM (`0x38B00000`, 32 KiB
 at most). That is `board/fullhan/fy01boot`: PLLs, DDR training with the
-SDK's PHY firmware (`ddr.fw`), then U-Boot from flash `0x8000` to
+SDK's PHY firmware (`ddr.fw`, or ours, below), then U-Boot from flash `0x8000` to
 `0x81600000`. One image serves the MC6630 and the MC6830, whose DDR tables
 are the same. `fy01-image.py` lays it out. The board is `board/fullhan/fy01`,
 the memory map `include/configs/fy01.h`, the device tree
@@ -227,6 +227,12 @@ model, unlike the cameras'.
   the plane in the column. The first stage finds the planes the same way. The ROM reads U-Boot's
   image from NAND the same way, so a programmer must write the spare area too:
   a dump of a page has ECC in bytes 18 to 31 and 50 to 63.
+- `ddr.fw` is a program for the Cortex-M0 in the PHY. `fy01boot/ddrfw` is the
+  same training from source: `FY01_DDRFW=source ./build.sh fy01` puts it in.
+  **It has not trained a real DDR**, so the SDK's stays the default. `make -C
+  board/fullhan/fy01boot check O=<dir> CROSS_COMPILE=...` runs both on an
+  emulated Cortex-M0 and compares every register access. The low byte of the
+  status the first stage prints tells them apart: `b4` the SDK's, `01` ours.
 - qemu-bench's `fy01` machine runs the first stage, but its DDR needs no
   training: **the DDR set-up has not run on silicon**.
 

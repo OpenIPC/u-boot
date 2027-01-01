@@ -123,10 +123,10 @@ static void ddr_init(void)
 		} else if (r->addr & OP_WAIT) {
 			/*
 			 * Calibration: keep off the bus while the PHY's own
-			 * controller uses it (the SDK waits as long)
+			 * controller uses it (the SDK waits 500)
 			 */
 			if (a == DDR_PHY_STATUS)
-				delay_ms(500);
+				delay_ms(DDRFW_MS);
 			for (t = ms(); (readl(a) & r->mask) != r->val;)
 				if (ms() - t > 2000) {
 					put("wait ");
