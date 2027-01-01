@@ -3,7 +3,7 @@
 """Put the Anyka AK39 boot ROM's header in front of u-boot.bin.
 
   ak39-image.py ev200|ev300|ev300l|av100|av130 <script.rvs> <u-boot.bin> <text_base> <out>
-  ak39-image.py ev330 <boot.bin> <u-boot.bin> <text_base> <out>
+  ak39-image.py ev330 <script.rvs> <stage.bin> <u-boot.bin> <text_base> <out>
 
 EV200, EV300, EV300L, AV100 and AV130: the ROM reads the 512-byte header at flash
 offset 0, replays its register script (PLLs, DDR controller), copies the
@@ -37,10 +37,10 @@ r-s9hgnp86 on openipc.org) and on the AK3918AV130's. Load <text_base> with
 the length from 0x600, as this script wrote before, put U-Boot 0x400 too
 high on the chip and left its last 0x400 bytes uncopied: no output at all.
 
-EV330: the ROM loads a 4 KiB first stage into L2 memory, which runs the DDR
-script of its own header and copies 0x40000 bytes from flash offset 0x1200
-to 0x80E01000. <boot.bin> is those first 0x1200 bytes, header and first
-stage, as on the vendor's flash; U-Boot follows it.
+EV330: the header (magic ANYKAH3B) has the ROM run the same kind of script and
+load a 4 KiB first stage, <stage.bin> (openipc/ak39-spl), into L2 memory at
+0x48000000. The stage copies U-Boot from flash offset 0x1200; the script's
+last writes leave it the length and the address.
 """
 
 import struct
@@ -52,9 +52,13 @@ SPIP_OFF = 0x18C
 
 DELAY, POLL, OP80, END = 0x66668888, 0x66668881, 0x66668880, 0x88888888
 
-# EV330: where U-Boot goes in flash, and how much of it the first stage loads
-EV330_PREFIX = 0x1200
-EV330_LOAD_LEN = 0x40000
+# EV330: the first stage's size and address, the branch every flash seen has
+# in its header (the ROM does not enter there), and where the script leaves
+# U-Boot's length and address
+EV330_STAGE_LEN = 0x1000
+EV330_STAGE_ADDR = 0x48000000
+EV330_BRANCH = 0xEA000495
+EV330_LOAD_LEN, EV330_LOAD_ADDR = 0x080000BC, 0x080000C4
 
 FAMILY = {
     # The descriptors of the flash on the camera each script was read from
@@ -69,6 +73,9 @@ FAMILY = {
     # The AV100 SDK's vectors.S: the tag, nothing after it
     "av100": (b"ANYKA322", b"SPIP"),
     "av130": (b"AKH322LS", b"SPIP"),
+    "ev330": (b"ANYKAH3B", bytes.fromhex(
+        "53504950c840170000008000000100000001000000100000"
+        "40787d01f8000a0067643235713634")),
 }
 
 # Header words other than length and load address, by family
@@ -76,6 +83,7 @@ EXTRA = {
     "ev300l": {0x10: 5, 0x18: 1, 0x24: 1},
     "av100": {0x10: 5, 0x18: 1, 0x24: 1},
     "av130": {0x10: 5, 0x18: 1, 0x24: 1},
+    "ev330": {0x18: 1},
 }
 
 # Where U-Boot starts in flash, if not right after the header. The ROM
@@ -121,41 +129,57 @@ def script(path):
     return out
 
 
-def main():
-    if len(sys.argv) != 6:
-        sys.exit(__doc__)
-    family, data, payload, text, out = sys.argv[1:]
-    text = int(text, 0)
-    uboot = open(payload, "rb").read()
+def header(family, body, branch, length, load):
+    magic, spip = FAMILY[family]
+    hdr = bytearray(HEADER_LEN)
+    struct.pack_into("<I", hdr, 0x00, branch)
+    hdr[0x04:0x0C] = magic
+    struct.pack_into("<I", hdr, 0x0C, length)
+    struct.pack_into("<I", hdr, 0x1C, 6)
+    struct.pack_into("<I", hdr, 0x20, load)
+    for off, val in EXTRA.get(family, {}).items():
+        struct.pack_into("<I", hdr, off, val)
+    hdr[SCRIPT_OFF:SCRIPT_OFF + len(body)] = body
+    hdr[SPIP_OFF:SPIP_OFF + len(spip)] = spip
+    return bytes(hdr)
 
-    if family == "ev330":
-        prefix = open(data, "rb").read()
-        if len(prefix) != EV330_PREFIX or prefix[0x204:0x20C] != b"ANYKAH3B":
-            sys.exit(f"{data}: not an EV330 header and first stage")
-        if text != 0x80E01000:
-            sys.exit(f"the first stage loads to 0x80E01000, not {text:#x}")
-        if len(uboot) > EV330_LOAD_LEN:
-            sys.exit(f"{payload}: larger than the first stage loads")
-        image = prefix + uboot
+
+def ev330_image(data, stage, payload, text):
+    body = script(data)
+    regs = dict(struct.iter_unpack("<II", body[-32:]))
+    code = open(stage, "rb").read()
+    uboot = open(payload, "rb").read()
+    if len(code) > EV330_STAGE_LEN:
+        sys.exit(f"{stage}: over {EV330_STAGE_LEN} bytes")
+    if regs.get(EV330_LOAD_ADDR) != text:
+        sys.exit(f"{data}: does not have U-Boot loaded to {text:#x}")
+    if len(uboot) > regs.get(EV330_LOAD_LEN, 0):
+        sys.exit(f"{payload}: larger than the first stage loads")
+    hdr = header("ev330", body, EV330_BRANCH, EV330_STAGE_LEN,
+                 EV330_STAGE_ADDR)
+    return hdr + code.ljust(EV330_STAGE_LEN, b"\0") + uboot
+
+
+def rom_image(family, data, payload, text):
+    uboot = open(payload, "rb").read()
+    start = PAYLOAD_OFF.get(family, HEADER_LEN)
+    gap = start - HEADER_LEN
+    length = gap + len(uboot)
+    length += -length % LENGTH_UNIT.get(family, 1)
+    branch = 0xEA000000 | (start - 8) >> 2      # b <payload>
+    hdr = header(family, script(data), branch, length, text - gap)
+    return hdr + bytes(gap) + uboot
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) != (6 if args[:1] == ["ev330"] else 5):
+        sys.exit(__doc__)
+    text, out = int(args[-2], 0), args[-1]
+    if args[0] == "ev330":
+        image = ev330_image(*args[1:4], text)
     else:
-        magic, spip = FAMILY[family]
-        start = PAYLOAD_OFF.get(family, HEADER_LEN)
-        hdr = bytearray(start)
-        # b <payload>
-        struct.pack_into("<I", hdr, 0x00, 0xEA000000 | (start - 8) >> 2)
-        hdr[0x04:0x0C] = magic
-        gap = start - HEADER_LEN
-        length = gap + len(uboot)
-        length += -length % LENGTH_UNIT.get(family, 1)
-        struct.pack_into("<I", hdr, 0x0C, length)
-        struct.pack_into("<I", hdr, 0x1C, 6)
-        struct.pack_into("<I", hdr, 0x20, text - gap)
-        for off, val in EXTRA.get(family, {}).items():
-            struct.pack_into("<I", hdr, off, val)
-        body = script(data)
-        hdr[SCRIPT_OFF:SCRIPT_OFF + len(body)] = body
-        hdr[SPIP_OFF:SPIP_OFF + len(spip)] = spip
-        image = bytes(hdr) + uboot
+        image = rom_image(*args[:3], text)
 
     open(out, "wb").write(image)
     print(f"{out}: {len(image)} bytes, U-Boot at {text:#x}")

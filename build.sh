@@ -64,9 +64,9 @@ mkconfig() {
     cat "$@" openipc/common.config > "${builddir}/.config"
 }
 
-# Anyka AK39: the boot ROM runs the PLL and DDR set-up in the image's header
-# (EV330: the first stage in the image does), then copies U-Boot to its link
-# address and starts it there.
+# Anyka AK39: the boot ROM runs the PLL and DDR set-up in the image's header,
+# then copies U-Boot to its link address and starts it there (EV330: loads the
+# first stage from openipc/ak39-spl, which does that).
 build_ak39() {
     soc=$1
     family=$2
@@ -79,8 +79,14 @@ build_ak39() {
     make ${make_opts} olddefconfig </dev/null >/dev/null && \
     make ${make_opts} </dev/null || return 1
 
+    stage=
+    if [ "${family}" = ev330 ]; then
+        stage=${builddir}/ak39-spl/stage.bin
+        make -C openipc/ak39-spl O="${builddir}/ak39-spl" || return 1
+    fi
+
     text=$(sed -n 's/^CONFIG_SYS_TEXT_BASE=//p' "${builddir}/.config")
-    python3 openipc/ak39-image.py ${family} ${data} \
+    python3 openipc/ak39-image.py ${family} ${data} ${stage} \
         "${builddir}/u-boot.bin" "${text}" "output/u-boot-${soc}-nor.bin"
 }
 
@@ -98,7 +104,7 @@ build_soc() {
         ak3918av130)
             build_ak39 "${soc}" av130 openipc/ak3918av130.rvs ;;
         ak3918ev330|ak3919ev330|ak3918ev331)
-            build_ak39 "${soc}" ev330 openipc/ak39ev330-boot.bin ;;
+            build_ak39 "${soc}" ev330 openipc/ak39ev330.rvs ;;
         *)
             echo "unsupported SoC: ${soc}" >&2
             return 1 ;;

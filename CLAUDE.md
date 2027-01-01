@@ -139,12 +139,30 @@ The memory map is the same in all three generations: system control at
     read from. Their `table_block` points at the vendor partition table's
     block, which here is inside U-Boot; OpenIPC kernels take `mtdparts=`
     from the command line and do not read it.
-- **EV330.** The ROM loads a 4 KiB first stage into L2 memory. It runs
-  the DDR script of its own header, then copies 0x40000 bytes from flash
-  offset `0x1200` to `0x80E01000` and starts them.
-  - `openipc/ak39ev330-boot.bin` is those first 0x1200 bytes (ROM header
-    and first stage) from an AK3919EV330 flash; the AK3918EV330 dumps
-    differ from it only in the SPIP descriptor.
+- **EV330.** The ROM runs the script in the header at flash offset 0, like
+  on the others (PLL, DDR controller), and loads a 4 KiB first stage from
+  `0x200` into L2 memory. The stage checks that the DDR works (and retries
+  with other delays), copies 0x40000 bytes from flash offset `0x1200` to
+  `0x80E01000` and starts them. It has no DDR script of its own: the
+  vendor's stage has a second copy of the header in its first 0x200 bytes,
+  which nothing reads.
+  - The header is `openipc/ak39ev330.rvs` through `ak39-image.py`, byte for
+    byte the one on an AK3919EV330 flash. The AK3918EV330 flashes seen have
+    other PLL, DDR timing and refresh values, not only another SPIP
+    descriptor; an AK39EV330 flash has a third set. All of them are 64 MiB.
+  - The stage is our own, `openipc/ak39-spl/`. Until it replaced it,
+    `openipc/ak39ev330-boot.bin` (commit 6abbf75f) was the vendor's, the
+    same on every EV330 flash seen. The script's last three writes are its
+    parameters. It only does what this header asks for: DMA, SPI0 on the
+    first pin set.
+  - On UART0 before U-Boot: `15A` the DDR was good at once; `F1_` it was
+    not, then `F2_<data>` for a retry that read back wrong and `15B`, `05B`
+    or `25B` for the one that passed; ` FL` it gave up. `F3_ FL` the SPI
+    controller and `F4_ FL` the DMA never finished (ours only, the
+    vendor's stage hangs there without a word).
+  - `openipc/ak39-spl/compare.py <image>` checks the stage against the
+    vendor's, read from the git history. Run it after any change to the
+    stage or the script.
   - U-Boot is linked at `0x80E01000` (`ak39ev330`'s `SYS_TEXT_BASE`), and
     `BOARD_SIZE_LIMIT` keeps it under 0x40000 - 0x1200 bytes: the first
     stage then reads into the environment at 0x40000, which is harmless.
