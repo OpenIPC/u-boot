@@ -27,6 +27,7 @@ int arch_cpu_init(void)
 	setbits_le32(FY_APB_CLK, FY_APB_CKG_SYST);
 	setbits_le32(FY_APB_BUS_CLK, FY_APB_BUS_SYST);
 	setbits_le32(FY_CPU_CORE, FY_CPU_CNT_EN);
+	writel(1, FY_APB_14);
 	writel(readl(FY_ROM_CHIP_ID), FY_APB_CHIP_ID);
 	return 0;
 }

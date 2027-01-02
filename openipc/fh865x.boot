@@ -2,10 +2,9 @@
 # root: the first 0x100 bytes as they are; the record counts
 # and header size are recomputed
 # FH865x (FH8652/FH8656/FH8658): the boot header of an FH8652 camera. The
-# ROM runs the package's DDR script and starts the vendor's ramboot
-# (fh865x.ramboot, from the same flash) in SRAM; it sizes the DDR into
-# PMU 0x334, finds the type-0x11 U-Boot in this header, checks its CRC
-# and starts it with r1 = 9999, r2 = 0xA0000100.
+# ROM runs the package's DDR script and starts fullhan-spl in SRAM; it
+# sizes the DDR into PMU 0x334, finds the type-0x11 U-Boot in this header,
+# checks its CRC and starts it with r1 = 9999, r2 = 0xA0000100.
 root 32424c2a4f41424401000000020000000600000000030000aa5555aa00000000
 root 0000000000000000ffffffffffffffffffffffffffffffffffffffffffffffff
 root ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
@@ -1528,5 +1527,5 @@ param name=DDR3 pid=0x78507 comp=0x0 osz=0x0 w1c=0x0 load=0x10000800 entry=0x100
   f000005c 7f000000 00000000 4
   f0000308 00100010 00000000 3
   f0000300 7fe7ffff 00000000 3
-stage name=ram pid=0x0 comp=0x0 osz=0x6c8c w1c=0x0 load=0x10008000 entry=0x10008000 type=0x10 w38=0x0 w3c=0x0 file=fh865x.ramboot
+stage name=ram pid=0x0 comp=0x0 osz=0x6c8c w1c=0x0 load=0x10008000 entry=0x10008000 type=0x10 w38=0x0 w3c=0x0 file=fullhan-spl
 uboot name=uboot pid=0x0 comp=0x0 osz=0x24ec4 w1c=0x0 load=0xa0800000 entry=0xa0800000 type=0x11 w38=0x0 w3c=0x0
