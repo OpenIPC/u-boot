@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: GPL-2.0+
 """Compare the EV330 first stage with the vendor's, in an emulated AK391xEV330.
 
-  compare.py <u-boot-ak39..ev33x-nor.bin> [<directory for the test builds>]
+  compare.py <u-boot-ak39..ev33x-nor.bin>
 
 Both stages run from the image's own header and read its U-Boot. For every
 outcome of the DDR check they must make the same register accesses in the
 same order and print the same text, and load the same bytes. Registers the
 header does not set start with random values, the same for both stages and
 inverted in every other outcome, so that each bit is seen set and clear. The
-vendor's stage is read from the git history (commit 6abbf75f), so this needs a clone
-that reaches it. Broken builds of ours must be told apart, and builds with a
-short timeout must report a DDR, SPI or DMA that never finishes.
+vendor's stage is read from the git history (commit 6abbf75f), so this needs
+a clone that reaches it. Broken builds of ours must be told apart, and builds
+with a short timeout must report a DDR, SPI or DMA that never finishes.
+
+The ROM is not run: the header's writes are replayed, its polls skipped. On a
+camera a DDR training that never finishes stops in the ROM's own poll, before
+either stage.
 
 Needs unicorn (pip install unicorn) and the cross compiler.
 """
@@ -188,7 +192,7 @@ BROKEN = {
 
 STUCK = {
     "DDR": (["error"] + ["stuck"] * 9, None, "F1_  FL"),
-    "DDR from the start": (["stuck"] * 10, None, "F1_  FL"),
+    "DDR, were the ROM to go on,": (["stuck"] * 10, None, "F1_  FL"),
     "SPI": (["ok"], "spi", "15A \nF3_ FL"),
     "DMA": (["ok"], "dma", "15A \nF4_ FL"),
 }
@@ -196,7 +200,6 @@ STUCK = {
 
 def build(work, name, change=None, flags=""):
     src, out = os.path.join(work, name), os.path.join(work, name, "out")
-    shutil.rmtree(src, ignore_errors=True)
     shutil.copytree(HERE, src)
     path = os.path.join(src, "stage.c")
     with open(path) as f:
@@ -269,13 +272,10 @@ def check(image, work):
 
 
 def main():
-    if len(sys.argv) not in (2, 3):
+    if len(sys.argv) != 2:
         sys.exit(__doc__)
-    if len(sys.argv) == 3:
-        failed = check(sys.argv[1], os.path.abspath(sys.argv[2]))
-    else:
-        with tempfile.TemporaryDirectory() as work:
-            failed = check(sys.argv[1], work)
+    with tempfile.TemporaryDirectory() as work:
+        failed = check(sys.argv[1], work)
     sys.exit(f"{failed} failed" if failed else 0)
 
 
