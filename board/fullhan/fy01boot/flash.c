@@ -68,6 +68,16 @@ static void copy_out(u32 to, u32 len)
 
 static void nand_reset(void);
 
+static void nor_wait(void)
+{
+	u32 t = ms();
+
+	do {
+		if (run(MODE_READ, 0x05, 0, 0, 1, 0))
+			return;
+	} while ((readl(SFC + DATA) & 1) && ms() - t < 1000);
+}
+
 void flash_init(void)
 {
 	u32 t;
@@ -94,10 +104,12 @@ void flash_init(void)
 	if (readl(STRAP) & STRAP_NAND) {
 		nand_reset();
 	} else {
+		nor_wait();
 		run(MODE_WRITE, 0x66, 0, 0, 0, 0);
 		run(MODE_WRITE, 0x99, 0, 0, 0, 0);
 		for (t = ms(); ms() - t < 2;)
 			;
+		nor_wait();
 	}
 }
 

@@ -26,6 +26,23 @@
 #define FY_EQOS_CSR_CLK		100000000
 #define FY_MDIO_CR_250_300	5
 
+/* As an MC6830 recorder's own first stage sets them */
+static void fy_eqos_rgmii_pads(void)
+{
+	static const u32 reg[] = {
+		[6] = 0x00030004, [7] = 0x00030004, [8] = 0x00030004,
+		[10] = 0x00030004, [11] = 0x00030004, [12] = 0x00070004,
+		[22] = 0x00010004,
+	};
+	int i;
+
+	for (i = 3; i <= 22; i++) {
+		if (reg[i])
+			clrsetbits_le32(FY_PAD_G2_REG(i), 0x000f000f, reg[i]);
+		clrsetbits_le32(FY_PAD_G2_FUNC(i), 3, FY_PAD_G2_RGMII);
+	}
+}
+
 static int fy_eqos_start_clks(struct udevice *dev)
 {
 	struct eqos_priv *eqos = dev_get_priv(dev);
@@ -43,6 +60,7 @@ static int fy_eqos_start_clks(struct udevice *dev)
 		writel(FY_GMAC_RMII, FY_APB_GMAC);
 		break;
 	case PHY_INTERFACE_MODE_RGMII:
+		fy_eqos_rgmii_pads();
 		setbits_le32(FY_ANA_CTRL, FY_ANA_EXT_PHY_PINS);
 		setbits_le32(FY_EPHY_REF, BIT(0));
 		clrsetbits_le32(FY_AHB_CLK, FY_AHB_GMAC_IF_MASK,

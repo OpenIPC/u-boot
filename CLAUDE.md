@@ -16,8 +16,8 @@ tree is **mainline U-Boot v2022.10**, the same release as
 - the Fullhan support, written from the vendor SDKs' U-Boots (2010.06) and
   kernels (3.0.8 and 4.9.129), and from camera flash dumps.
 
-No vendor driver comes along. Two vendor first stages (ramboots) and the
-DDR scripts of the boot header are carried as data (see "Boot").
+No vendor driver or first stage comes along. Only the DDR scripts of the
+boot header are carried, as data (see "Boot").
 
 CI and user docs live on the `openipc` branch:
 
@@ -148,36 +148,43 @@ size, flash offset, load, entry, type and `~crc32` of the data.
      FH8626V100 and FH8632. FH8632's SDK image has an SPL there, which
      loaded U-Boot from 0x50000 -- past the OpenIPC environment -- so this
      tree has the ROM load U-Boot as FH885x V100/FH8626V100 cameras do;
-   - **our own first stage** in SRAM, on FH8852V201 and FH8626V200: `openipc/fullhan-spl`,
-     below;
-   - **a vendor ramboot** in SRAM, on FH865x and FH885x V100. It loads the
-     **type-0x11** U-Boot from wherever the header says, with its own SPI
-     driver. Run under Unicorn on these images, both reach U-Boot with the
-     right bytes at `0xA0800000`:
-     - the FH865x one is needed: the ROM has run the package's type-0x43
-       script, and the ramboot writes the DDR size (PMU 0x334), copies the
-       eFuse trims (the internal PHY's to PMU 0x340), and for external DDR3
-       (FH8658) probes the size and runs the matching 0x1x53 script. It
-       checks U-Boot's CRC and starts it with r1 = 9999, r2 = 0xA0000100;
-     - the V100 one runs the type-0x43 script of the package itself (an
-       "adaptive DDR" header, one image for the FH8852 and FH8856), sets
-       the flash's quad-enable bit on Winbond and GigaDevice parts, and
-       does not check U-Boot's CRC. The FH8852 cameras seen boot without
-       it, from a type-0x23 script the ROM runs; it is kept so that one
-       image serves both packages;
+   - **our own first stage** in SRAM, `openipc/fullhan-spl`, below, on
+     FH865x, FH885x V100, FH8852V201 and FH8626V200. It loads the
+     **type-0x11** U-Boot from wherever the header says;
 3. DDR is up before U-Boot runs: no SPL of U-Boot's, an empty `lowlevel_init`.
 
-`openipc/fullhan-spl` (C, about 2.4 KB; `build.sh` builds it for a `.boot`
-whose stage says `file=fullhan-spl`) does what the FH8852V201 cameras'
-ramboot does on the way from NOR, written from its disassembly: PMU 0x234
-bit 0, SPI0, and the PMU words behind 0x32C -- 0x340 the PHY's trim (eFuse
-bytes 61, 62), 0x344 the temperature sensor's (byte 60, times 16), 0x33C the
-chip (package 0/1: 0x200003, FH8852V202; else 3, or 0x10003, FH8636, on
-package 3 without a trim) and 0x334 the DDR size (package 0/1: 128 MiB, else
-64). Then the type-0x11 record: header, load, CRC, r1 = 9999, r2 =
-0xA0000100. Of its own it has a banner, a DDR test and a slower second and
-third try. Left out: NAND, eMMC and secure boot. The DDR scripts stay the
-ROM's to run.
+`openipc/fullhan-spl` (C, 2.4 to 4.4 KB; `build.sh` builds it for a `.boot`
+whose stage says `file=fullhan-spl`) does what the vendor ramboots do on the
+way from NOR, written from their disassembly. On every chip: PMU 0x234 bit 0,
+SPI0, the type-0x11 record, its CRC, r1 = 9999, r2 = 0xA0000100. The PMU words
+are behind 0x32C. Per chip:
+
+- **FH8852V201, FH8626V200:** 0x340 the PHY's trim (eFuse bytes 61, 62), 0x344
+  the temperature sensor's (byte 60, times 16), 0x33C the chip (package 0/1:
+  0x200003, FH8852V202; else 3, or 0x10003, FH8636, on package 3 without a
+  trim) and 0x334 the DDR size (package 0/1: 128 MiB, else 64).
+- **FH865x:** 0x340 and 0x364 from eFuse byte 62 (bits 4:0 and 7:5), 0x344 and
+  0x348 bytes 60 and 61, 0x334 the DDR size; SD0's pads as GPIO 19-23, low. The
+  ROM has run and trained the package's type-0x43 script; on FH8656 the read
+  strobe delays (DDRC 0x214, 0x294) then move 6 steps down. On FH8658 (external
+  DDR3) the controller's self-test over 2^29 to 2^26 bytes sizes the DDR, the
+  controller is reset, the 0x1453 (4 Gbit), 0x1253 (2 Gbit) or 0x1153 (1 Gbit)
+  script run and trained, and the delays moved 14 down. A size without a script
+  keeps what the ROM set up. A bad U-Boot falls back to a type-0x91 record, if
+  the header has one; `fullhan-image.py` writes none.
+- **FH885x V100:** the ROM has run no script (an "adaptive DDR" header, one
+  image for the FH8852 and FH8856). PLL0 and PLL1, the package's type-0x43
+  script, the self-test over the record's `w38` (log2 of the DDR size), and the
+  training: each lane's strobe delay, then its data delay, to the middle of the
+  first window of more than 10 passes. FH8852 cameras seen in the field boot
+  without a first stage, from a type-0x23 script the ROM runs.
+
+Of its own it has a banner, a DDR test, a CRC check on V100 too, and a slower
+third try. Left out: NAND, eMMC, secure boot, compressed images, starting a
+kernel or an RTOS directly, and on V100 the flash's quad-enable bit, which the
+vendor's stage set at every boot with a write that also cleared the block
+protection: U-Boot and the kernel read over one line. The package ID is
+compared by its low 16 bits (an FH8626V200 reads 0x8503 for 0x78503).
 
 The FH885xV200 cameras' own images put a vendor ramboot (type 0x10) before
 U-Boot, as FH865x does; this tree's V200 image, from the SDK's, has none.
@@ -197,7 +204,7 @@ is the ROM's type-0x43 script alone, not checked on an FH8858.
 **FY01** (Molchip) shares none of this. Its ROM reads `PERF`, an address
 and a length at flash 0 and copies that much to SRAM (`0x38B00000`, 32 KiB
 at most). That is `board/fullhan/fy01boot`: PLLs, DDR training with the
-SDK's PHY firmware (`ddr.fw`), then U-Boot from flash `0x8000` to
+SDK's PHY firmware (`ddr.fw`, or ours, below), then U-Boot from flash `0x8000` to
 `0x81600000`. One image serves the MC6630 and the MC6830, whose DDR tables
 are the same. `fy01-image.py` lays it out. The board is `board/fullhan/fy01`,
 the memory map `include/configs/fy01.h`, the device tree
@@ -207,6 +214,13 @@ model, unlike the cameras'.
 - `fy01-image.py` writes U-Boot's length into the first stage, after the mark
   `UBOOTLEN`: a first stage alone, without it, stops. On NAND the 640 KiB for
   U-Boot leave room for bad blocks; with too many it stops as well.
+- The ROM's header also holds the NAND page layout and a BCH code of the first
+  512 bytes, on NOR too, as the SDK's `mc-image-builder` writes them. What the
+  ROM does with them is not known.
+- The DDR set-up is for one DDR3-1866 chip, 512 MiB at most. The SDK has other
+  tables for DDR3-1600 and, not in our copy, for 1 GiB on two chips.
+- The first stage leaves the RGMII pads on another function; the Ethernet
+  driver switches them when `phy-mode` is `rgmii`. Not tried on such a board.
 - `timer_init()` measures the generic timer, which counts the CPU's clock,
   and leaves its rate in CNTFRQ: the kernel's device tree names none.
 - The kernel's command line comes from the ATAGs at `bi_boot_params`, for
@@ -220,29 +234,33 @@ model, unlike the cameras'.
   the plane in the column. The first stage finds the planes the same way. The ROM reads U-Boot's
   image from NAND the same way, so a programmer must write the spare area too:
   a dump of a page has ECC in bytes 18 to 31 and 50 to 63.
+- `ddr.fw` is a program for the Cortex-M0 in the PHY. `fy01boot/ddrfw` is the
+  same training from source: `FY01_DDRFW=source ./build.sh fy01` puts it in.
+  **It has not trained a real DDR**, so the SDK's stays the default. `make -C
+  board/fullhan/fy01boot check O=<dir> CROSS_COMPILE=...` runs both on an
+  emulated Cortex-M0 and compares every register access. The low byte of the
+  status the first stage prints tells them apart: `b4` the SDK's, `01` ours.
 - qemu-bench's `fy01` machine runs the first stage, but its DDR needs no
   training: **the DDR set-up has not run on silicon**.
 
 `openipc/<generation>.boot` holds, as text, the header of a camera's flash
 or SDK image (`fullhan-image.py extract` wrote them; the comment at the top
 of each says which): the root header, every DDR script entry by entry, the
-image records' fields. `openipc/fh865x.ramboot` (from an FH8652 camera)
-and `openipc/fh885xv100.ramboot` (the SDK's `RamBoot_FH8856_FH8852.bin`)
-are the vendor ramboots, byte for byte.
+image records' fields.
 
 `fullhan-image.py` lays the boot partition out again: header at 0, then
-each script, the ramboot and U-Boot at 4 KiB boundaries from 0x1000, with
-sizes and CRCs recomputed. Every DDR script and ramboot record rebuilds to
-its vendor CRC. The image must end before the environment at 0x40000; the
+each script, the first stage and U-Boot at 4 KiB boundaries from 0x1000, with
+sizes and CRCs recomputed. Every DDR script record rebuilds to its
+vendor CRC. The image must end before the environment at 0x40000; the
 tool refuses one that does not, and says how much room is left:
 
 | Generation | U-Boot at | Room for u-boot.bin |
 | --- | --- | --- |
 | FH885xV200 (7 DDR scripts) | 0xA000 | 216 KiB |
-| FH865x (6 scripts, ramboot) | 0x13000 | 180 KiB (Thumb-2) |
+| FH865x (6 scripts, fullhan-spl) | 0xE000 | 200 KiB (Thumb-2) |
 | FH8852V201 (3 scripts, fullhan-spl) | 0x6000 | 232 KiB (Thumb-2) |
 | FH8626V200 (1 script, fullhan-spl) | 0x4000 | 240 KiB (Thumb-2) |
-| FH885x V100 (2 scripts, ramboot) | 0x6000 | 232 KiB |
+| FH885x V100 (2 scripts, fullhan-spl) | 0x4000 | 240 KiB |
 | FH8626V100, FH8632 (1 script) | 0x2000 | 248 KiB |
 
 **V200 is the tight one** (1 KiB to spare on ARM1176 with LTO and GCC 15,
@@ -346,7 +364,11 @@ U-Boot itself (QEMU's DDR needs no training), so **the first stages do not
 run under QEMU** unless put there: `fullhan-spl` was, with `-device loader`
 and a decoy type-0x12 record that keeps QEMU from loading U-Boot itself. It
 loads U-Boot from the flash, refuses one with a bad CRC, and its PMU writes
-are the vendor ramboot's, value by value, with a blank eFuse.
+are the vendor ramboot's, value by value, with a blank eFuse. On FH865x and
+V100 it and the vendor's ramboot (in the history, 9bb607f1) were run side by
+side under Unicorn: the same DDR controller and PMU writes in the same order,
+UART0's and SPI0's set-up aside, for every package the headers list, three
+flash makers and non-zero eFuse bytes.
 
 - **CI smoke:** two boots of an 8 MiB image holding only U-Boot, on every
   machine. The second must load the environment the first saved.
@@ -374,8 +396,9 @@ are the vendor ramboot's, value by value, with a blank eFuse.
   0x7850b: 0x400 and 0x100001), and the kernel finds its chip on
   fh8852v200, fh8856v200 and fh8652, where the old U-Boot had it "UNKNOWN".
 - **Not checked by QEMU, and not on silicon yet:**
-  - the first stages (FH865x, V100, fullhan-spl), and the FH8632 ROM loading U-Boot
-    directly (its SDK always went through the SPL);
+  - fullhan-spl (only fh8852v201's has started on a camera), with it the DDR
+    set-up of V100 and FH8658, and the FH8632 ROM loading U-Boot directly
+    (its SDK always went through the SPL);
   - DDR scripts (vendor data, low risk), PLLs and dividers, pad values;
   - the internal PHY's training and the external PHYs' set-up;
   - SD clock phase and timing.

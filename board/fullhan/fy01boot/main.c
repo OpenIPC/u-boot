@@ -13,6 +13,9 @@ extern const u32 ddr_fw[], ddr_fw_end[];
 
 #define DDR_PHY_FW_PORT		0x2c200204
 #define DDR_PHY_STATUS		0x2c200004
+#define DDR_PHY_CA_WINDOW	0x2c20000c
+#define DDR_PHY_RX_WINDOW	0x2c200010
+#define DDR_PHY_TX_WINDOW	0x2c200014
 #define DDR_PHY_RESULT		0x2c200508
 
 /* The low bits of the address, which every register has clear, say what */
@@ -120,10 +123,10 @@ static void ddr_init(void)
 		} else if (r->addr & OP_WAIT) {
 			/*
 			 * Calibration: keep off the bus while the PHY's own
-			 * controller uses it (the SDK waits as long)
+			 * controller uses it (the SDK waits 500)
 			 */
 			if (a == DDR_PHY_STATUS)
-				delay_ms(500);
+				delay_ms(DDRFW_MS);
 			for (t = ms(); (readl(a) & r->mask) != r->val;)
 				if (ms() - t > 2000) {
 					put("wait ");
@@ -139,6 +142,19 @@ static void ddr_init(void)
 			writel((readl(a) & ~r->mask) | r->val, a);
 		}
 	}
+}
+
+static void ddr_report(void)
+{
+	put("DDR PHY ");
+	put_hex(readl(DDR_PHY_STATUS));
+	put(", windows: read ");
+	put_hex(readl(DDR_PHY_RX_WINDOW));
+	put(", write ");
+	put_hex(readl(DDR_PHY_TX_WINDOW));
+	put(", command ");
+	put_hex(readl(DDR_PHY_CA_WINDOW));
+	put("\n");
 }
 
 static void ddr_check(void)
@@ -168,6 +184,7 @@ void fy01boot(void)
 	ddr_init();
 	/* The table moves clocks the console may have been taking its own from */
 	uart_init();
+	ddr_report();
 	ddr_check();
 
 	flash_init();
