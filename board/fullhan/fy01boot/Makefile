@@ -32,7 +32,10 @@ $(O)/fy01boot.bin: $(O)/fy01boot.elf
 $(O)/fy01boot.elf: $(OBJS) fy01boot.lds
 	$(CC) $(LDFLAGS) -T fy01boot.lds -o $@ $(OBJS)
 
-$(O)/head.o: head.S $(DDRFW)
+$(O)/ddrfw.sel: FORCE
+	@echo $(DDRFW) | cmp -s - $@ || echo $(DDRFW) > $@
+
+$(O)/head.o: head.S $(DDRFW) $(O)/ddrfw.sel
 	$(CC) $(CFLAGS) -marm -DDDRFW='"$(DDRFW)"' -c -o $@ $<
 
 $(O)/ddrfw.bin: $(O)/ddrfw.elf
@@ -42,7 +45,7 @@ $(O)/ddrfw.elf: ddrfw/start.S ddrfw/ddrfw.c ddrfw/ddrfw.lds
 	$(CC) $(M0FLAGS) $(LDFLAGS) -T ddrfw/ddrfw.lds -o $@ \
 		ddrfw/start.S ddrfw/ddrfw.c
 
-$(O)/main.o: main.c ddr.h fy01boot.h
+$(O)/main.o: main.c ddr.h fy01boot.h $(O)/ddrfw.sel
 	$(CC) $(CFLAGS) -DDDRFW_MS=$(DDRFW_MS) -c -o $@ $<
 
 # The parts are the shared layer's, which build.sh has laid over the tree
@@ -56,4 +59,4 @@ $(O)/ddrfw-check: ddrfw/check.c
 check: $(O)/ddrfw-check $(O)/ddrfw.bin
 	$(O)/ddrfw-check ddr.fw $(O)/ddrfw.bin $(RUNS)
 
-.PHONY: check
+.PHONY: check FORCE
