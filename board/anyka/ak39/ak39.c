@@ -301,7 +301,8 @@ int board_eth_init(struct bd_info *bis)
  * the PHY clock out on GPIO 47, the MAC clock, a MAC reset.
  *
  * - EV300 (SDK, and the same shared-pin layout on the EV330): RMII, the
- *   PHY clock 50 MHz, and a PHY reset pulse on GPIO 0.
+ *   PHY clock 50 MHz, and a PHY reset pulse on GPIO 0. The EV330's vendor
+ *   U-Boots turn the 50 MHz on with bit 28 and leave bit 16 alone.
  * - EV200 (the V380E2 camera's U-Boot, traced): MII, 25 MHz, no PHY reset.
  *   Its shared-pin register 0 is one bit narrower at the bottom, so GPIO
  *   47's field is bits 10:9 (the 4.4 kernel port's pinctrl table agrees);
@@ -317,7 +318,11 @@ int board_eth_init(struct bd_info *bis)
 #define AK_ETH_MODE		PHY_INTERFACE_MODE_RMII
 #define AK_GPIO47_SHIFT		10
 #define AK_MAC_PINS		0x1450525	/* RMII */
+#ifdef CONFIG_AK39_EV330
+#define AK_MAC_CLK_SET		(BIT(28) | BIT(23) | BIT(21) | BIT(18))
+#else
 #define AK_MAC_CLK_SET		(BIT(23) | BIT(21) | BIT(18) | BIT(16))
+#endif
 #define AK_MAC_CLK_CLR		BIT(22)
 #endif
 
